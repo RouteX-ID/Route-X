@@ -74,7 +74,6 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).toContain("t('anggaran.setelUlangMingguan')"); expect(kamusId['anggaran.setelUlangMingguan']).toBe('Setel Ulang Mingguan');
     expect(src).toContain("t('anggaran.setelUlangBulanan')"); expect(kamusId['anggaran.setelUlangBulanan']).toBe('Setel Ulang Bulanan');
     expect(src).toContain("{t('anggaran.setelUlangPeriode')}"); expect(kamusId['anggaran.setelUlangPeriode']).toBe('Setel Ulang Periode');
-    expect(src).toContain("t('anggaran.frekuensiSiklus'"); expect(kamusId['anggaran.frekuensiSiklus']).toBe('Frekuensi siklus setel ulang: {periode}');
   });
 
   it('CreateBudgetDrawer: label + deskripsi opsi memakai "Setel Ulang"', () => {
@@ -397,9 +396,9 @@ describe('B-1118 (render): BudgetCard menampilkan "Setel Ulang Bulanan" + "Setel
         onDelete={noop}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: /^Detail anggaran/ }));
     expect(screen.getByText('Setel Ulang Bulanan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Setel Ulang Periode' })).toBeInTheDocument();
-    expect(screen.getByTitle('Frekuensi siklus setel ulang: Bulanan')).toBeInTheDocument();
     expect(screen.queryByText(/Reset Harian|Reset Bulanan|Reset Periode/)).not.toBeInTheDocument();
   });
 });

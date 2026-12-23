@@ -80,7 +80,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: (data: unknown) => mockCreateBudget(data),
         reset: vi.fn(async () => ({ success: true })),
         toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
@@ -115,7 +115,7 @@ const siapkanApiKeysBasi = async () => {
   renderHalaman();
   expect(await screen.findByText('Anggaran-W34')).toBeInTheDocument();
   mockListKeys.mockRejectedValue(new Error('daftar kunci w34 503'));
-  fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan anggaran' }));
+  fireEvent.click(screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ }));
   expect(await screen.findByText(/Daftar referensi gagal dimuat: kunci API/)).toBeInTheDocument();
 };
 

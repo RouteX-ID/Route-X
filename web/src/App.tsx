@@ -366,7 +366,14 @@ const Shell: React.FC = () => {
       case RUTE.anggaran:
         return {
           title,
-          content: <Budgets initialTab={searchParams.get('tab') === 'limits' ? 'limits' : 'budgets'} />,
+          content: (
+            <Budgets
+              initialTab={searchParams.get('tab') === 'limits' ? 'limits' : 'budgets'}
+              onTabChange={(tab) =>
+                navigate(tab === 'limits' ? `${RUTE.anggaran}?tab=limits` : RUTE.anggaran, true)
+              }
+            />
+          ),
         };
       case RUTE.kesehatan:
         return { title, content: <SystemHealth onNavigate={navigate} /> };

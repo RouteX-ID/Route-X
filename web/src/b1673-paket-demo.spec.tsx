@@ -19,9 +19,9 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
     expect(s).not.toContain("}s` : '30s'");
   });
 
-  it('BudgetCard: lencana di baris sendiri, fon lencana 11px', () => {
+  it('BudgetCard: judul memakai sisa lebar baris, fon lencana 11px (tahap 4: baris daftar)', () => {
     const s = baca('components/budgets/BudgetCard.tsx');
-    expect(s).toContain('flex items-center gap-1.5 mt-3');
+    expect(s).toContain('leading-tight truncate min-w-0');
     expect(s).not.toContain('rounded-full text-[10px]');
   });
 

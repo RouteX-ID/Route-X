@@ -150,6 +150,19 @@ export function percentageOfDecimal(spent: string, limit: string): number {
 }
 
 /**
+ * Persen pemakaian untuk TEKS: pembulatan yang sama dengan
+ * percentageOfDecimal tetapi tanpa dipotong di 100 — pemakaian 250%
+ * harus terbaca 250%, bukan 100%. Lebar batang tetap memakai
+ * percentageOfDecimal.
+ */
+export function persenTanpaBatasAtas(value: string, total: string): number {
+  const diskala = skalaDesimal(value, total);
+  if (diskala === null || diskala.denominator === 0n) return 0;
+  const { numerator, denominator } = diskala;
+  return Number((numerator * 100n + denominator / 2n) / denominator);
+}
+
+/**
  * Apakah pemakaian mentah sudah mencapai ambang persen tertentu —
  * perbandingan cross-multiply eksak spent*100 >= limit*ambang,
  * sama seperti ShouldAlertThreshold backend (policy/budgets.go).

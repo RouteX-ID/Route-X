@@ -86,7 +86,7 @@ vi.mock('./api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: vi.fn(async () => ({ items: [BUDGET] })),
+        listAll: vi.fn(async () => ({ items: [BUDGET] })),
         create: vi.fn(async () => ({ id: 'b-baru' })),
         reset: (id: string) => mockResetBudget(id),
         toggle: vi.fn(async () => ({})),
@@ -155,6 +155,7 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockResetBudget.mockImplementation(() => d.promise);
     bungkus(<Budgets />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Detail anggaran/ }))[0]);
     const tombol = await screen.findByRole('button', { name: /Setel Ulang Periode/ });
     act(() => {
       fireEvent.click(tombol);
@@ -169,6 +170,7 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockResetBudget.mockImplementation(() => d.promise);
     bungkus(<Budgets />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Detail anggaran/ }))[0]);
     const tombol = await screen.findByRole('button', { name: /Setel Ulang Periode/ });
     fireEvent.click(tombol);
     await klikKonfirmasi(/Ya, Setel Ulang/);
@@ -258,7 +260,8 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockDeleteBudget.mockImplementation(() => d.promise);
     bungkus(<Budgets />);
-    // Tombol hapus kartu anggaran hanya-ikon: aria-label "Hapus anggaran".
+    // Tahap 4: Hapus hidup di drawer Detail anggaran.
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Detail anggaran/ }))[0]);
     const tombol = await screen.findByRole('button', { name: /Hapus anggaran/i });
     fireEvent.click(tombol);
     await klikKonfirmasi(/Ya, Hapus Anggaran/);

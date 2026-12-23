@@ -372,14 +372,10 @@ const KUNCI_UJI = [
 ] as unknown as APIKey[];
 
 describe('B-1219: "Guard" menjadi "Pelindung" pada batas laju', () => {
-  it('sumber RateLimitCard: "Token Guard" hilang, "Pelindung Token" tampil', () => {
+  it('sumber RateLimitCard: "Token Guard" hilang; klaim pelindung ganda dibuang (tahap 4)', () => {
     const src = baca('components/budgets/RateLimitCard.tsx');
     expect(src).not.toContain('Token Guard');
-    // PR-I5: label kini kunci kamus; nilai id identik literal lama.
-    expect(src).toContain("t('anggaran.pelindungTokenAktif')");
-    expect(kamusId['anggaran.pelindungTokenAktif']).toBe('Pelindung Token Aktif');
-    expect(src).toContain("t('anggaran.pelindungTokenNonaktif')");
-    expect(kamusId['anggaran.pelindungTokenNonaktif']).toBe('Pelindung Token Nonaktif');
+    expect(src).not.toContain('pelindungToken');
   });
 
   it('sumber CreateRateLimitDrawer: "Spike Guard" hilang, "Pelindung Lonjakan" tampil', () => {
@@ -389,27 +385,20 @@ describe('B-1219: "Guard" menjadi "Pelindung" pada batas laju', () => {
     expect(kamusId['anggaran.pelindungLonjakan']).toBe('Pelindung Lonjakan');
   });
 
-  it('RateLimitCard merender "Pelindung Token Aktif" saat aturan aktif', () => {
-    render(
-      <RateLimitCard
-        limit={LIMIT_UJI}
-        scopeDisplay={{ label: 'Global', isRaw: false }}
-        onDelete={vi.fn()}
-      />,
+  it('RateLimitCard menyatakan status sekali lewat lencana', () => {
+    const { rerender } = render(
+      <RateLimitCard limit={LIMIT_UJI} scopeDisplay={{ label: 'Global', isRaw: false }} onDelete={vi.fn()} />,
     );
-    expect(screen.getByText('Pelindung Token Aktif')).toBeInTheDocument();
-    expect(screen.queryByText(/Token Guard/)).not.toBeInTheDocument();
-  });
-
-  it('RateLimitCard merender "Pelindung Token Nonaktif" saat aturan nonaktif', () => {
-    render(
+    expect(screen.getAllByText('Aktif')).toHaveLength(1);
+    rerender(
       <RateLimitCard
         limit={{ ...LIMIT_UJI, enabled: false }}
         scopeDisplay={{ label: 'Global', isRaw: false }}
         onDelete={vi.fn()}
       />,
     );
-    expect(screen.getByText('Pelindung Token Nonaktif')).toBeInTheDocument();
+    expect(screen.getAllByText('Nonaktif')).toHaveLength(1);
+    expect(screen.queryByText(/Token Guard/)).not.toBeInTheDocument();
   });
 
   it('CreateRateLimitDrawer merender preset "Pelindung Lonjakan"', () => {

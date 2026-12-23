@@ -2,13 +2,16 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Budget, APIKey, Model, RateLimit } from '../types';
-import { Card } from '../components/common/Card';
+import { KpiStrip } from '../components/common/KpiStrip';
+import { SelKpi } from '../components/common/SelKpi';
+import { kelasSegmen, kelasTrekSegmen } from '../components/common/kelasSegmen';
+import { usePendingPerId } from '../lib/usePendingPerId';
 import { EmptyState } from '../components/common/EmptyState';
 import { Button } from '../components/common/Button';
 import { PageHeader } from '../components/common/PageHeader';
-import { Coins, Plus, Sparkles, Gauge, AlertCircle } from 'lucide-react';
+import { Coins, Plus, Gauge, AlertCircle, RefreshCw } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
-import { parseJumlahUsd } from '../utils/money';
+import { parseJumlahUsd, persenMentahMencapai } from '../utils/money';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { QueryError } from '../components/common/QueryError';
@@ -33,9 +36,20 @@ import {
 
 export interface BudgetsProps {
   initialTab?: BudgetTab;
+  // Tahap 4 refaktor UI/UX: tab ikut alamat (?tab=limits) agar muat
+  // ulang, Kembali, dan tautan bersama membuka tab yang sama.
+  onTabChange?: (tab: BudgetTab) => void;
 }
 
-export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
+const KELAS_PANEL_DAFTAR =
+  'bg-bg-surface-1/40 border border-border/60 rounded-xl divide-y divide-border/60';
+
+const DAFTAR_TAB: { id: BudgetTab; label: KunciBahasa }[] = [
+  { id: 'budgets', label: 'anggaran.tabAnggaran' },
+  { id: 'limits', label: 'anggaran.tabBatas' },
+];
+
+export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets', onTabChange }) => {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
   const queryClient = useQueryClient();
@@ -71,20 +85,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     budgetsAdaRef.current = budgets.length > 0;
   }, [budgets]);
   const [budgetsBasi, setBudgetsBasi] = useState(false);
-  // B-984: anggaran yang sedang ditoggle (PUT berjalan) — tombol
-  // toggle kartu itu nonaktif selama pending, mengikuti pola
-  // togglingProviderId di Providers.
-  const [togglingBudgetId, setTogglingBudgetId] = useState<string | null>(null);
-  // B-1072 (Putaran #20 K-02): anggaran yang sedang dihapus —
-  // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
-  // render ulang; state-nya menonaktifkan tombol Hapus kartu.
-  const [deletingBudgetId, setDeletingBudgetId] = useState<string | null>(null);
-  const deletingBudgetIdRef = useRef<string | null>(null);
-  // B-1090 (Putaran #21 K-01): anggaran yang sedang direset —
-  // pola B-1050/B-1072: ref sinkron menahan klik kedua bahkan sebelum
-  // render ulang; state-nya menonaktifkan tombol Reset kartu.
-  const [resettingBudgetId, setResettingBudgetId] = useState<string | null>(null);
-  const resettingBudgetIdRef = useRef<string | null>(null);
+  // B-984/B-1072/B-1090: aksi yang sedang berjalan dicatat PER ID —
+  // penanda tunggal lama membuat selesainya aksi A membebaskan tombol
+  // B yang masih berjalan, dan aksi atas baris lain ditolak diam-diam.
+  // mulai() sinkron, jadi klik kedua tertahan sebelum render ulang.
+  const pendingToggle = usePendingPerId();
+  const pendingHapus = usePendingPerId();
+  const pendingReset = usePendingPerId();
+  const pendingHapusBatas = usePendingPerId();
   // B-713 (Fase 36): keadaan basi PER SUMBER untuk daftar
   // limits — sejajar budgetsBasi; sebelumnya halaman ini tidak
   // mencatat basi limits sama sekali sehingga Hapus limit
@@ -102,10 +110,6 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   // aksiTerkunci Egress.
   const budgetsTerkunci = budgetsBasi || isLoading;
   const limitsTerkunci = limitsBasi || isLoading;
-  // B-1072 (Putaran #20 K-02): aturan limit yang sedang dihapus —
-  // pola yang sama dengan hapus anggaran di halaman ini.
-  const [deletingLimitId, setDeletingLimitId] = useState<string | null>(null);
-  const deletingLimitIdRef = useRef<string | null>(null);
   // Sumber referensi formulir (kunci/model) yang terpotong saat dimuat
   // (sisa V-FF-28): pilihan cakupan anggaran/batas yang tidak terbaca
   // utuh wajib menampilkan peringatan.
@@ -130,15 +134,20 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     }
   }, [initialTab]);
 
+  // Token urutan: hanya muatan TERAKHIR yang boleh menulis state —
+  // jawaban lama yang tiba belakangan tidak boleh menimpa yang baru.
+  const urutanMuatRef = useRef(0);
   const loadData = useCallback(async () => {
+    const urutan = ++urutanMuatRef.current;
     setIsLoading(true);
     try {
       const [bRes, lRes, kRes, mRes] = await Promise.allSettled([
-        api.budgets.list(),
+        api.budgets.listAll(),
         api.rateLimits.list(),
         api.apiKeys.listAll(),
         api.models.listAll(),
       ]);
+      if (urutan !== urutanMuatRef.current) return;
 
       if (bRes.status === 'fulfilled' && bRes.value) {
         setBudgets(bRes.value.items || []);
@@ -156,11 +165,11 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       const terpotong: string[] = [];
       if (kRes.status === 'fulfilled' && kRes.value?.terpotong) terpotong.push('kunciApi');
       if (mRes.status === 'fulfilled' && mRes.value?.terpotong) terpotong.push('model');
-      // B-1441: daftar anggaran & batas laju di halaman ini hanya membaca
-      // halaman pertama; next_cursor pada jawabannya berarti butir ke-51+
-      // tidak tampil. Dulu kursor itu gugur di tipe klien ({items} saja)
-      // sehingga pemotongan kedua sumber ini tidak pernah ditandai.
-      if (bRes.status === 'fulfilled' && bRes.value?.next_cursor) terpotong.push('anggaran');
+      // B-1441: anggaran kini dimuat seluruh halamannya (listAll), jadi
+      // penandanya hanya tampil bila pemuatan menyerah di batas halaman.
+      // Batas laju masih satu halaman: next_cursor berarti ada aturan
+      // yang tidak tampil.
+      if (bRes.status === 'fulfilled' && bRes.value?.terpotong) terpotong.push('anggaran');
       if (lRes.status === 'fulfilled' && lRes.value?.next_cursor) terpotong.push('batasLaju');
       setSumberTerpotong(terpotong);
 
@@ -182,10 +191,11 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       // B-713: hal yang sama untuk daftar limits.
       setLimitsBasi(lRes.status === 'rejected' && limitsAdaRef.current);
     } catch (err: unknown) {
+      if (urutan !== urutanMuatRef.current) return;
       setBudgetsError({ galat: err });
       setLimitsError({ galat: err });
     } finally {
-      setIsLoading(false);
+      if (urutan === urutanMuatRef.current) setIsLoading(false);
     }
   }, []);
 
@@ -202,9 +212,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // konfirmasi, pola B-1050 — reset kedua selagi konfirmasi/
     // reset pertama berjalan tidak membuka konfirmasi tandingan
     // dan tidak menerbitkan reset kedua.
-    if (resettingBudgetIdRef.current !== null) return;
-    resettingBudgetIdRef.current = id;
-    setResettingBudgetId(id);
+    if (!pendingReset.mulai(id)) return;
     try {
       const ok = await confirmModal({
         title: t('anggaran.setelUlangJudul'),
@@ -222,8 +230,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     } catch (err: unknown) {
       toast.error(t('anggaran.gagalSetelUlang', { pesan: getErrorMessage(err) }));
     } finally {
-      resettingBudgetIdRef.current = null;
-      setResettingBudgetId(null);
+      pendingReset.selesai(id);
     }
   };
 
@@ -234,8 +241,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // B-984: pertahanan lapis kedua di belakang tombol kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas anggaran yang sama
     // selama PUT pertamanya berjalan.
-    if (togglingBudgetId === b.id) return;
-    setTogglingBudgetId(b.id);
+    if (!pendingToggle.mulai(b.id)) return;
     try {
       await api.budgets.toggle(b.id, !b.enabled);
       toast.success(t(!b.enabled ? 'anggaran.diaktifkanPesan' : 'anggaran.dinonaktifkanPesan', { nama: b.name }), t('anggaran.statusDiubah'));
@@ -244,7 +250,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     } catch (err: unknown) {
       toast.error(t('anggaran.gagalUbahStatus', { pesan: getErrorMessage(err) }));
     } finally {
-      setTogglingBudgetId(null);
+      pendingToggle.selesai(b.id);
     }
   };
 
@@ -255,9 +261,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
     // dan tidak menerbitkan DELETE kedua.
-    if (deletingBudgetIdRef.current !== null) return;
-    deletingBudgetIdRef.current = id;
-    setDeletingBudgetId(id);
+    if (!pendingHapus.mulai(id)) return;
     try {
       const target = budgets.find((b) => b.id === id);
       const confirmed = await confirmModal({
@@ -278,8 +282,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     } catch (err: unknown) {
       toast.error(t('anggaran.gagalHapus', { pesan: getErrorMessage(err) }));
     } finally {
-      deletingBudgetIdRef.current = null;
-      setDeletingBudgetId(null);
+      pendingHapus.selesai(id);
     }
   };
 
@@ -388,9 +391,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     if (limitsTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — lihat handleDeleteBudget.
-    if (deletingLimitIdRef.current !== null) return;
-    deletingLimitIdRef.current = id;
-    setDeletingLimitId(id);
+    if (!pendingHapusBatas.mulai(id)) return;
     try {
       const target = limits.find((l) => l.id === id);
       const labelTarget = target
@@ -413,8 +414,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     } catch (err: unknown) {
       toast.error(t('anggaran.gagalHapusBatas', { pesan: getErrorMessage(err) }));
     } finally {
-      deletingLimitIdRef.current = null;
-      setDeletingLimitId(null);
+      pendingHapusBatas.selesai(id);
     }
   };
 
@@ -429,6 +429,58 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         } as Record<string, KunciBahasa>
       )[kode] ?? 'anggaran.sumberModel',
     );
+
+  const pilihTab = (tab: BudgetTab) => {
+    setActiveTab(tab);
+    onTabChange?.(tab);
+  };
+  // Pola tab WAI-ARIA: satu tab dalam urutan Tab, panah/Home/End
+  // memindahkan fokus sekaligus pilihan.
+  const tanganiTombolTab = (e: React.KeyboardEvent<HTMLButtonElement>, indeks: number) => {
+    const n = DAFTAR_TAB.length;
+    const tujuan =
+      e.key === 'ArrowRight' ? (indeks + 1) % n
+      : e.key === 'ArrowLeft' ? (indeks - 1 + n) % n
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? n - 1
+      : null;
+    if (tujuan === null) return;
+    e.preventDefault();
+    pilihTab(DAFTAR_TAB[tujuan].id);
+    document.getElementById(`tab-${DAFTAR_TAB[tujuan].id}`)?.focus();
+  };
+
+  // Strip KPI hanya memakai sumber yang sudah tiba dan tidak galat;
+  // selain itu "—". Ambang/terlampaui hanya menghitung anggaran AKTIF
+  // karena yang nonaktif tidak menegakkan apa pun.
+  const anggaranTerukur = budgets.length > 0 && !budgetsError;
+  const batasTerukur = limits.length > 0 && !limitsError;
+  const anggaranAktif = budgets.filter((b) => b.enabled);
+  const capai = (b: Budget, ambang: number) =>
+    persenMentahMencapai(b.spent_usd || '0', b.max_spend_usd || '0', ambang);
+  const jumlahTerlampaui = anggaranAktif.filter((b) => capai(b, 100)).length;
+  const jumlahAmbang = anggaranAktif.filter(
+    (b) => !capai(b, 100) && capai(b, b.alert_threshold ?? b.alert_threshold_pct ?? 80),
+  ).length;
+  // Daftar yang tidak terbaca utuh: hitungan adalah batas bawah.
+  const hitung = (terukur: boolean, terpotong: boolean, n: number) =>
+    terukur ? (terpotong ? `≥${n}` : n) : null;
+  const anggaranTerpotong = sumberTerpotong.includes('anggaran');
+  const batasTerpotong = sumberTerpotong.includes('batasLaju');
+  const galatTabAktif = activeTab === 'budgets' ? budgetsError : limitsError;
+  const kerangkaMuat = (testId: string) => (
+    <div className={`${KELAS_PANEL_DAFTAR} animate-pulse`} data-testid={testId} aria-hidden="true">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="p-3 sm:px-5 sm:py-4 grid gap-x-6 gap-y-3 lg:grid-cols-2 lg:items-center">
+          <div className="space-y-2">
+            <div className="h-4 bg-bg-surface-2 rounded w-1/2" />
+            <div className="h-3 bg-bg-surface-2 rounded w-1/3" />
+          </div>
+          <div className="h-3 bg-bg-surface-2 rounded w-3/4" />
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -446,98 +498,100 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           // daftar terisi ATAU gagal muat; selama muat awal ia
           // sengaja disembunyikan agar tidak muncul-lalu-terlepas
           // (kedip) begitu daftar kosong selesai dimuat.
-          activeTab === 'budgets' ? (
-            budgets.length > 0 || (!isLoading && Boolean(budgetsError)) ? (
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadData()}
+              isLoading={isLoading}
+              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              className="max-sm:flex-1 justify-center"
+            >
+              {t('umum.segarkan')}
+            </Button>
+            {activeTab === 'budgets' ? (
+              budgets.length > 0 || (!isLoading && Boolean(budgetsError)) ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setBudgetInitialValues(undefined);
+                    setIsCreateBudgetOpen(true);
+                  }}
+                  icon={<Plus className="w-4 h-4" />}
+                  className="max-sm:flex-1 justify-center"
+                >
+                  {t('anggaran.alokasikan')}
+                </Button>
+              ) : null
+            ) : limits.length > 0 || (!isLoading && Boolean(limitsError)) ? (
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => {
-                  setBudgetInitialValues(undefined);
-                  setIsCreateBudgetOpen(true);
+                  setLimitInitialValues(undefined);
+                  setIsCreateLimitOpen(true);
                 }}
                 icon={<Plus className="w-4 h-4" />}
-                className="w-full sm:w-auto justify-center"
+                className="max-sm:flex-1 justify-center"
               >
-                {t('anggaran.alokasikan')}
+                {t('anggaran.tambahBatas')}
               </Button>
-            ) : null
-          ) : limits.length > 0 || (!isLoading && Boolean(limitsError)) ? (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setLimitInitialValues(undefined);
-                setIsCreateLimitOpen(true);
-              }}
-              icon={<Plus className="w-4 h-4" />}
-              className="w-full sm:w-auto justify-center"
-            >
-              {t('anggaran.tambahBatas')}
-            </Button>
-          ) : null
+            ) : null}
+          </>
         }
       />
 
-      {/* Tab Switcher Pills */}
-      {/* Lebar-konsol 320px: wadah membungkus (flex-wrap), bukan
-          gulir mendatar — total kedua tab ~345px sehingga tab
-          "Batas Laju Trafik (RPM / TPM)" terpotong di kanan
-          viewport (right 361) walau wadahnya bisa digulir. Di
-          390px total itu muat satu baris (348px < 358px konten,
-          B-1720) dan di desktop juga, jadi bungkus hanya terjadi
-          di lebar yang memang tidak muat; lantai 44px per tab
-          tidak berubah. */}
-      <div className="flex flex-wrap border-b border-border/80 gap-2" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          id="tab-budgets"
-          aria-controls="panel-budgets"
-          aria-selected={activeTab === 'budgets'}
-          onClick={() => setActiveTab('budgets')}
-          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-label sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
-            activeTab === 'budgets'
-              ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
-              : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
-          }`}
-        >
-          <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text" />
-          <span>{t('anggaran.tabAnggaran')}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-limits"
-          aria-controls="panel-limits"
-          aria-selected={activeTab === 'limits'}
-          onClick={() => setActiveTab('limits')}
-          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-label sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
-            activeTab === 'limits'
-              ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
-              : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
-          }`}
-        >
-          <Gauge className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text" />
-          <span>{t('anggaran.tabBatas')}</span>
-        </button>
+      {/* Segmen tab. flex-wrap: di 320px kedua tab tidak muat sebaris,
+          jadi membungkus — bukan gulir mendatar. */}
+      <div className={`${kelasTrekSegmen} flex-wrap w-fit`} role="tablist" aria-label={t('anggaran.tabAria')}>
+        {DAFTAR_TAB.map((tab, indeks) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`tab-${tab.id}`}
+            aria-controls={`panel-${tab.id}`}
+            aria-selected={activeTab === tab.id}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => pilihTab(tab.id)}
+            onKeyDown={(e) => tanganiTombolTab(e, indeks)}
+            className={kelasSegmen(activeTab === tab.id, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
+          >
+            {t(tab.label)}
+          </button>
+        ))}
       </div>
 
-      {(budgetsError || limitsError) && (
-        <QueryError
-          // Ronde 1 Neon PR #71 (4): dedupe pesan identik — kedua
-          // sumber bisa gagal dengan pesan yang sama (mis. 502 /
-          // blok catch mengisi keduanya dengan string yang sama).
-          // Dedupe SESUDAH terjemahan: kegagalan identik dari dua
-          // sumber tetap tampil sekali dalam bahasa aktif.
-          message={Array.from(
-            new Set(
-              [budgetsError, limitsError].flatMap((e) =>
-                e ? [pesanGalatTampil(e.galat)] : [],
-              ),
-            ),
-          ).join(' ')}
-          onRetry={() => void loadData()}
-        />
+      {/* FE-23: galat tampil di tab pemilik sumbernya saja — tab yang
+          sehat tidak lagi memuat pesan gagal milik tab lain. */}
+      {galatTabAktif && (
+        <QueryError message={pesanGalatTampil(galatTabAktif.galat)} onRetry={() => void loadData()} />
+      )}
+
+      {activeTab === 'budgets' && (budgets.length > 0 || isLoading || budgetsError) && (
+        <KpiStrip data-testid="ringkasan-anggaran" aria-busy={isLoading || undefined}>
+          <SelKpi label={t('anggaran.kpiTotalAnggaran')} nilai={hitung(anggaranTerukur, anggaranTerpotong, budgets.length)} />
+          <SelKpi label={t('anggaran.kpiAnggaranAktif')} nilai={hitung(anggaranTerukur, anggaranTerpotong, anggaranAktif.length)} />
+          <SelKpi
+            label={t('anggaran.kpiMencapaiAmbang')}
+            nilai={hitung(anggaranTerukur, anggaranTerpotong, jumlahAmbang)}
+            nada={jumlahAmbang > 0 ? 'peringatan' : 'netral'}
+          />
+          <SelKpi
+            label={t('anggaran.kpiTerlampaui')}
+            nilai={hitung(anggaranTerukur, anggaranTerpotong, jumlahTerlampaui)}
+            nada={jumlahTerlampaui > 0 ? 'galat' : 'netral'}
+          />
+        </KpiStrip>
+      )}
+      {activeTab === 'limits' && (limits.length > 0 || isLoading || limitsError) && (
+        <KpiStrip data-testid="ringkasan-batas" aria-busy={isLoading || undefined}>
+          <SelKpi label={t('anggaran.kpiTotalAturan')} nilai={hitung(batasTerukur, batasTerpotong, limits.length)} />
+          <SelKpi label={t('anggaran.kpiAturanAktif')} nilai={hitung(batasTerukur, batasTerpotong, limits.filter((l) => l.enabled).length)} />
+          <SelKpi label={t('anggaran.kpiPerKunci')} nilai={hitung(batasTerukur, batasTerpotong, limits.filter((l) => l.scope === 'api_key').length)} />
+          <SelKpi label={t('anggaran.kpiGlobalIp')} nilai={hitung(batasTerukur, batasTerpotong, limits.filter((l) => l.scope !== 'api_key').length)} />
+        </KpiStrip>
       )}
 
       {/* B-668: penanda "data terakhir" persisten standar B-650 —
@@ -551,14 +605,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         (activeTab === 'limits' && limitsError != null && limits.length > 0)) && <PenandaDataTerakhir />}
 
       {sumberTerpotong.length > 0 && (
-        <PeringatanDaftarTerpotong sumber={sumberTerpotong.map(labelSumber).join(', ')} className="mb-4" />
+        <PeringatanDaftarTerpotong sumber={sumberTerpotong.map(labelSumber).join(', ')} />
       )}
 
       {/* B-554: penanda kegagalan sumber referensi sekunder. */}
       {sumberGagal.length > 0 && (
         <div
           role="alert"
-          className="mb-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
+          className="p-3 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
           <div className="flex-1">
@@ -571,24 +625,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       {activeTab === 'budgets' && (
         <div role="tabpanel" id="panel-budgets" aria-labelledby="tab-budgets" className="space-y-6">
           {isLoading && budgets.length === 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="budgets-loading-skeleton">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-bg-surface-2" />
-                    <div className="space-y-1.5 flex-1">
-                      <div className="h-4 bg-bg-surface-2 rounded w-1/2" />
-                      <div className="h-3 bg-bg-surface-2 rounded w-1/3" />
-                    </div>
-                  </div>
-                  <div className="h-2 bg-bg-surface-2 rounded-full" />
-                  <div className="space-y-2">
-                    <div className="h-3 bg-bg-surface-2 rounded w-3/4" />
-                    <div className="h-3 bg-bg-surface-2 rounded w-1/2" />
-                  </div>
-                </Card>
-              ))}
-            </div>
+            kerangkaMuat('budgets-loading-skeleton')
           ) : budgetsError && budgets.length === 0 ? (
             // W2-10: muat GAGAL + daftar kosong — bukan "belum ada
             // anggaran", melainkan belum terukur. Teks netral sejajar
@@ -612,42 +649,21 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
               title={t('anggaran.kosongJudul')}
               description={t('anggaran.kosongDeskripsi')}
               action={
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setBudgetInitialValues(undefined);
-                      setIsCreateBudgetOpen(true);
-                    }}
-                    icon={<Plus className="w-4 h-4" />}
-                  >
-                    {t('anggaran.alokasikan')}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setBudgetInitialValues({
-                        name: t('anggaran.templatDevNama'),
-                        scope: 'global',
-                        scope_id: '',
-                        period: 'monthly',
-                        max_spend_usd: '10.00',
-                        alert_threshold: 80,
-                        action: 'block',
-                      });
-                      setIsCreateBudgetOpen(true);
-                    }}
-                    icon={<Sparkles className="w-3.5 h-3.5 text-accent-text" />}
-                  >
-                    {t('anggaran.templatDev')}
-                  </Button>
-                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setBudgetInitialValues(undefined);
+                    setIsCreateBudgetOpen(true);
+                  }}
+                  icon={<Plus className="w-4 h-4" />}
+                >
+                  {t('anggaran.alokasikan')}
+                </Button>
               }
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="budgets-grid">
+            <ul className={KELAS_PANEL_DAFTAR} data-testid="budgets-grid">
               {budgets.map((b) => (
                 <BudgetCard
                   key={b.id}
@@ -658,12 +674,12 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                   onDelete={handleDeleteBudget}
                   toggleTerkunci={budgetsTerkunci}
                   aksiTerkunci={budgetsTerkunci}
-                  isToggling={togglingBudgetId === b.id}
-                  isDeleting={deletingBudgetId === b.id}
-                  isResetting={resettingBudgetId === b.id}
+                  isToggling={pendingToggle.ids.has(b.id)}
+                  isDeleting={pendingHapus.ids.has(b.id)}
+                  isResetting={pendingReset.ids.has(b.id)}
                 />
               ))}
-            </div>
+            </ul>
           )}
         </div>
       )}
@@ -672,23 +688,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       {activeTab === 'limits' && (
         <div role="tabpanel" id="panel-limits" aria-labelledby="tab-limits" className="space-y-6">
           {isLoading && limits.length === 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="limits-loading-skeleton">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-bg-surface-2" />
-                    <div className="space-y-1.5 flex-1">
-                      <div className="h-4 bg-bg-surface-2 rounded w-1/2" />
-                      <div className="h-3 bg-bg-surface-2 rounded w-1/3" />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="h-3 bg-bg-surface-2 rounded w-3/4" />
-                    <div className="h-3 bg-bg-surface-2 rounded w-1/2" />
-                  </div>
-                </Card>
-              ))}
-            </div>
+            kerangkaMuat('limits-loading-skeleton')
           ) : limitsError && limits.length === 0 ? (
             // W2-10: cabang gagal+kosong yang sama untuk tab limits.
             <div className="py-12 px-4 text-center space-y-3" data-testid="limits-error-state">
@@ -722,7 +722,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="limits-grid">
+            <ul className={KELAS_PANEL_DAFTAR} data-testid="limits-grid">
               {limits.map((l) => (
                 <RateLimitCard
                   key={l.id}
@@ -730,10 +730,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                   scopeDisplay={getScopeDisplay(l.scope, l.scope_id, apiKeys, models)}
                   onDelete={handleDeleteLimit}
                   hapusTerkunci={limitsTerkunci}
-                  isDeleting={deletingLimitId === l.id}
+                  isDeleting={pendingHapusBatas.ids.has(l.id)}
                 />
               ))}
-            </div>
+            </ul>
           )}
         </div>
       )}

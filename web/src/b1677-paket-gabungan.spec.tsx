@@ -54,9 +54,11 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
   it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3 (panel preset anggaran B-1706 dan batas laju B-1716: p-3 sm:p-5)', () => {
     expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40');
     expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
-    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
+    // Tahap 4 Akses: panel preset CreateBudgetDrawer tanpa kotak beraksen — warna hanya untuk status dan aksi.
+    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('bg-accent/5');
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('p-4 rounded-xl bg-accent/5');
-    expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
+    // Tahap 4 Akses: panel preset CreateRateLimitDrawer tanpa kotak beraksen — warna hanya untuk status dan aksi.
+    expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).not.toContain('bg-accent/5');
     expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).not.toContain('p-4 rounded-xl bg-accent/5');
     expect(baca('components/apikeys/APIKeyRevealModal.tsx')).toContain('p-4 bg-bg-surface-2 rounded-inner');
     expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('justify-between p-3 hover:bg');
@@ -134,7 +136,6 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   it('istilah Inggris lain yang jelas padanannya sudah terganti', () => {
     expect(baca('pages/Egress.tsx')).toContain('egress.tambahPoolSekarang'); expect(kamusId['egress.tambahPoolSekarang']).toContain('Tambah Pool Egress Sekarang');
     expect(baca('pages/Egress.tsx')).toContain('egress.belumAdaPool'); expect(kamusId['egress.belumAdaPool']).toContain('Belum Ada Pool Proksi Egress');
-    expect(baca('pages/Budgets.tsx')).toContain("t('anggaran.templatDev')"); expect(kamusId['anggaran.templatDev']).toContain('Templat Dev');
     // Refaktor UI/UX Des 2026: pil "Pemantauan Berkala Aktif/Nonaktif" menjadi Toggle berlabel tetap.
     expect(baca('pages/Requests.tsx')).toContain("t('permintaan.segarkanOtomatis')"); expect(kamusId['permintaan.segarkanOtomatis']).toBe('Segarkan otomatis');
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('berkas konfigurasi');

@@ -52,7 +52,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: vi.fn(async () => ({ id: 'b-baru' })),
         reset: vi.fn(async () => ({ success: true })),
         toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
@@ -98,7 +98,7 @@ describe('Budgets — penanda data terakhir (B-668)', () => {
 
     // Toggle berhasil → loadData ulang → daftar anggaran gagal.
     mockListBudgets.mockRejectedValue(new Error('daftar anggaran 502'));
-    fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan anggaran' }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ }));
 
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
     expect(screen.getByText('Anggaran-B668')).toBeInTheDocument();

@@ -50,7 +50,7 @@ vi.mock('../api/client', async () => {
     setCsrfToken: vi.fn(),
     getCsrfToken: vi.fn(() => ''),
     api: {
-      budgets: { list: () => mockBudgetsList(), create: async () => ({}), delete: async () => ({}), toggle: async () => ({}), reset: async () => ({}) },
+      budgets: { listAll: () => mockBudgetsList(), create: async () => ({}), delete: async () => ({}), toggle: async () => ({}), reset: async () => ({}) },
       rateLimits: { list: () => mockLimitsList(), create: async () => ({}), delete: async () => ({}) },
       apiKeys: { listAll: async () => ({ items: [] }) },
       models: { listAll: async () => ({ items: [] }) },
@@ -78,8 +78,8 @@ describe('B-1441 — next_cursor daftar anggaran & batas laju', () => {
     expect(screen.queryByText(/tidak lengkap/i)).toBeNull();
   });
 
-  it('next_cursor anggaran hadir → peringatan daftar tidak lengkap tampil', async () => {
-    mockBudgetsList.mockResolvedValue({ items: [BUDGET1], next_cursor: 'kursor-halaman-2' });
+  it('anggaran menyerah di batas halaman (terpotong) → peringatan daftar tidak lengkap tampil', async () => {
+    mockBudgetsList.mockResolvedValue({ items: [BUDGET1], terpotong: true });
     renderHalaman();
     expect(await screen.findByText('Anggaran B1441')).toBeInTheDocument();
     expect(await screen.findByText(/tidak lengkap/i)).toBeInTheDocument();

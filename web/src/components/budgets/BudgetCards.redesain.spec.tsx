@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { aturBahasaAktif } from '../../lib/bahasa/inti';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { RateLimitCard } from './RateLimitCard';
 import { BudgetCard } from './BudgetCard';
 import type { Budget, RateLimit } from '../../types';
@@ -44,22 +44,19 @@ const buatBudget = (overrides: Partial<Budget>): Budget => ({
 });
 
 describe('RateLimitCard — status mengikuti enabled (W2-03)', () => {
-  it('enabled → lencana Aktif + klaim Pelindung Token Aktif', () => {
+  it('enabled → satu lencana Aktif, tanpa klaim ganda', () => {
     render(
       <RateLimitCard limit={buatLimit({ enabled: true })} scopeDisplay={scopeDisplay} onDelete={noop} />,
     );
     expect(screen.getByText('Aktif')).toBeInTheDocument();
-    expect(screen.getByText('Pelindung Token Aktif')).toBeInTheDocument();
     expect(screen.queryByText('Nonaktif')).not.toBeInTheDocument();
   });
 
-  it('nonaktif → lencana Nonaktif netral, TANPA klaim guard aktif', () => {
+  it('nonaktif → lencana Nonaktif netral, tanpa klaim aktif', () => {
     render(
       <RateLimitCard limit={buatLimit({ enabled: false })} scopeDisplay={scopeDisplay} onDelete={noop} />,
     );
     expect(screen.getByText('Nonaktif')).toBeInTheDocument();
-    expect(screen.getByText('Pelindung Token Nonaktif')).toBeInTheDocument();
-    expect(screen.queryByText('Pelindung Token Aktif')).not.toBeInTheDocument();
     expect(screen.queryByText('Aktif')).not.toBeInTheDocument();
   });
 });
@@ -130,6 +127,7 @@ describe('BudgetCard — periode total jujur (FE-24)', () => {
       />,
     );
     expect(screen.getByText('Total')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Detail anggaran/ }));
     expect(screen.getByText('Tanpa Setel Ulang Otomatis')).toBeInTheDocument();
     expect(screen.queryByText('Bulanan')).not.toBeInTheDocument();
     expect(screen.queryByText('Setel Ulang Bulanan')).not.toBeInTheDocument();
@@ -146,6 +144,7 @@ describe('BudgetCard — periode total jujur (FE-24)', () => {
       />,
     );
     expect(screen.getByText('Bulanan')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Detail anggaran/ }));
     expect(screen.getByText('Setel Ulang Bulanan')).toBeInTheDocument();
   });
 });

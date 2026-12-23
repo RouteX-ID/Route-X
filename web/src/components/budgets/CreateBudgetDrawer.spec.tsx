@@ -38,8 +38,8 @@ beforeEach(() => {
 // dari skala panel yang berlaku — ponsel 12px (p-3), desktop 20px
 // (sm:p-5) — mengikuti pola Card / ProviderCard.tsx:89. Skala itu
 // dikunci di sini: kelas padding panel preset harus p-3 sm:p-5.
-describe('CreateBudgetDrawer — panel preset mengikuti skala panel p-3 sm:p-5 (B-1706)', () => {
-  it('panel preset memakai p-3 sm:p-5, bukan p-4', () => {
+describe('CreateBudgetDrawer — panel preset netral tanpa kotak beraksen (B-1706, tahap 4)', () => {
+  it('panel preset tanpa latar/garis aksen', () => {
     render(
       <CreateBudgetDrawer
         isOpen={true}
@@ -53,9 +53,7 @@ describe('CreateBudgetDrawer — panel preset mengikuti skala panel p-3 sm:p-5 (
     const panel = label.closest('div');
     expect(panel).not.toBeNull();
     const kelas = (panel as HTMLElement).className.split(/\s+/);
-    expect(kelas).toContain('p-3');
-    expect(kelas).toContain('sm:p-5');
-    expect(kelas).not.toContain('p-4');
+    expect(kelas.filter((k) => k.includes('accent'))).toEqual([]);
   });
 
   // Disposisi Neon ronde 1 PR #36: grid 4 kolom di drawer 372px

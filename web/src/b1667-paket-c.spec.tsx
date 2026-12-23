@@ -102,11 +102,7 @@ describe('B-1667: elipsis Log Audit + tab Pengaturan + Anggaran', () => {
     );
   });
 
-  it('tab Anggaran gap-2 semua lebar (B-1901 jarak antar-target 8px)', () => {
-    // Tahap 2 Pantau: Anggaran (Akses) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    expect(baca('pages/Budgets.tsx')).toContain(
-      'border-b border-border/80 gap-2" role="tablist"',
-    );
+  it('tab Anggaran memakai trek segmen bersama dan membungkus di layar sempit (tahap 4 Akses)', () => {
+    expect(baca('pages/Budgets.tsx')).toContain('${kelasTrekSegmen} flex-wrap w-fit`} role="tablist"');
   });
 });

@@ -90,7 +90,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: vi.fn(async () => ({})),
         reset: vi.fn(async () => ({})),
         toggle: vi.fn(async () => ({})),

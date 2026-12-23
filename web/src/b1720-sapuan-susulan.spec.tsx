@@ -19,8 +19,8 @@ const POLA_LANTAI = 'min-h-[44px] sm:min-h-[38px]';
 
 describe('B-1707: footer CreateBudgetDrawer mengikuti konvensi Button md', () => {
   const src = baca('components/budgets/CreateBudgetDrawer.tsx');
-  it('kedua tombol footer sm:min-h-[38px]; override 36px punah', () => {
-    expect(hitung(src, 'sm:min-h-[38px]')).toBeGreaterThanOrEqual(2);
+  it('kedua tombol footer sm:pointer-fine:min-h-[38px]; override 36px punah', () => {
+    expect(hitung(src, 'sm:pointer-fine:min-h-[38px]')).toBeGreaterThanOrEqual(2);
     expect(src).not.toContain('sm:min-h-[36px]');
   });
 });
@@ -231,46 +231,24 @@ describe('B-1732: aria-label hapus penyedia', () => {
   });
 });
 
-describe('B-1720: tab-bar Anggaran satu baris di 390px', () => {
+describe('B-1720: tab-bar Anggaran tidak meluber di layar sempit', () => {
   const src = baca('pages/Budgets.tsx');
-  it('wadah membungkus di 320px (satu baris tetap di 390px/desktop); kedua tab 11px ponsel + px-2 + nowrap + ikon shrink-0', () => {
-    // Pembaruan sadar penjaga (lebar-konsol 320px, CI e2e-singkat):
-    // pola lama tanpa-bungkus + gulir mendatar membuat tab kedua
-    // terpotong kanan viewport di 320px (right 361 dari total
-    // ~345px) — gulir tidak membuat tombol utuh terlihat. Kini
-    // wadah flex-wrap: di 320px tab kedua turun baris utuh
-    // (lebar alaminya ~206px + tepi konten 16px jauh di dalam
-    // 320px), sedangkan di 390px total 348px < 358px konten
-    // sehingga tetap satu baris persis seperti B-1720, dan
-    // desktop tidak berubah.
-    // Tahap 2 Pantau: Anggaran (Akses) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    expect(src).toContain('flex flex-wrap border-b border-border/80 gap-2');
-    expect(src).not.toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2');
-    expect(hitung(src, 'text-label sm:text-xs')).toBe(2);
-    expect(hitung(src, 'px-2 sm:px-4')).toBe(2);
-    expect(hitung(src, 'whitespace-nowrap')).toBe(2);
-    expect(src).toContain('w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text');
-  });
-  it('pengukuran Noto Sans SemiBold: total kedua tab 348px < 358px lebar konten (390px − p-4 main)', () => {
-    // Label utuh tanpa elipsis: "Batas Anggaran (USD)" 129,1px +
-    // "Batas Laju Trafik (RPM / TPM)" 171,6px pada 11px; + ikon 14px,
-    // gap 4px, padding px-2 16px per tab, gap antar-tab 4px = 348px.
-    // Pola flex-1/grid TERBUKTI mustahil: tab kedua butuh 191px
-    // sementara separuh konten hanya 179px — lebar alami yang dipakai.
-    // PR-I5: label tab kini kunci kamus; nilai id identik sehingga
-    // pengukuran lebar di atas tetap berlaku kata-per-kata.
-    expect(src).toContain("<span>{t('anggaran.tabAnggaran')}</span>");
+  it('trek segmen membungkus (bukan gulir mendatar); label tab utuh dari kamus', () => {
+    // Tahap 4 Akses: tab memakai kelasSegmen bersama. Di 320px kedua
+    // tab tidak muat sebaris, jadi trek WAJIB membungkus.
+    expect(src).toContain('${kelasTrekSegmen} flex-wrap w-fit');
+    expect(src).not.toContain('overflow-x-auto');
+    expect(src).toContain("label: 'anggaran.tabAnggaran'");
     expect(kamusId['anggaran.tabAnggaran']).toBe('Batas Anggaran (USD)');
-    expect(src).toContain("<span>{t('anggaran.tabBatas')}</span>");
+    expect(src).toContain("label: 'anggaran.tabBatas'");
     expect(kamusId['anggaran.tabBatas']).toBe('Batas Laju Trafik (RPM / TPM)');
   });
 });
 
 describe('B-1733: footer CreateRateLimitDrawer mengikuti konvensi Button md (ronde 1 Neon)', () => {
   const src = baca('components/budgets/CreateRateLimitDrawer.tsx');
-  it('kedua tombol footer sm:min-h-[38px]; override 36px punah', () => {
-    expect(hitung(src, 'sm:min-h-[38px]')).toBeGreaterThanOrEqual(2);
+  it('kedua tombol footer sm:pointer-fine:min-h-[38px]; override 36px punah', () => {
+    expect(hitung(src, 'sm:pointer-fine:min-h-[38px]')).toBeGreaterThanOrEqual(2);
     expect(src).not.toContain('sm:min-h-[36px]');
   });
 });
