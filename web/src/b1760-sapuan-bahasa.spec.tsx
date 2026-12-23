@@ -71,9 +71,11 @@ describe('Sapuan bahasa (sumber)', () => {
     expect(s).not.toContain('Base URL endpoint wajib diisi.');
     expect(s).not.toContain('Base URL harus diawali');
     // PR-I3: SettingsTab lewat kunci kamus (nilai id dikunci di atas).
+    // Ronde 11 temuan 1: SettingsTab memakai validator
+    // bersama galatUrlDasar (kunci dikunci di
+    // providerMatching di atas), bukan parser lokal.
     const pengaturan = baca('components/providers/SettingsTab.tsx');
-    expect(pengaturan).toContain("'penyedia.urlDasarWajib'");
-    expect(pengaturan).toContain("'penyedia.urlDasarSkema'");
+    expect(pengaturan).toContain('galatUrlDasar(baseUrl)');
     expect(pengaturan).not.toContain('Base URL endpoint wajib diisi.');
     expect(pengaturan).not.toContain('Base URL harus diawali');
     expect(pengaturan).toContain("{t('penyedia.urlDasarEndpoint')}</label>");

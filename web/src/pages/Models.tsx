@@ -18,6 +18,7 @@ import { namaPenyedia, saringBaris, type BarisKatalog } from '../components/mode
 import { useToast } from '../context/ToastContext';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { RUTE } from '../lib/navigasi';
+import { useIdentitasSesi } from '../lib/identitasSesi';
 
 // Halaman Model & Harga (Refaktor UI/UX Des 2026). Dulu model dan
 // harga hanya hidup di dalam laci tiap Penyedia (tab Model +
@@ -33,7 +34,17 @@ export interface ModelsProps {
   onNavigate: (path: string) => void;
 }
 
+// Sapuan ronde 11 temuan 2: batas umur state halaman
+// per identitas sesi — drawer harga/tambah model +
+// saringan sesi lama tidak tampil di sesi pengganti.
 export const Models: React.FC<ModelsProps> = ({ onNavigate }) => {
+  const sesiHalaman = useIdentitasSesi();
+  return (
+    <IsiModels key={sesiHalaman ?? 'tanpa-sesi'} onNavigate={onNavigate} />
+  );
+};
+
+const IsiModels: React.FC<ModelsProps> = ({ onNavigate }) => {
   const { t, tJamak } = useBahasa();
   const { toast } = useToast();
   const katalog = useKatalogModel();

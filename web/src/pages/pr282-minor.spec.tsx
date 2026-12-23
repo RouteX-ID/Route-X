@@ -10456,11 +10456,15 @@ describe('Blacksmith PR h-black01#1 ronde 10 — hasil baru, invalidasi halaman,
     });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Konfigurasi' }));
     await vi.waitFor(() => expect(mockUpdateProvider).toHaveBeenCalled());
-    const panggilanDaftarSebelum = mockListAll.mock.calls.length;
     act(() => {
       catatIdentitasSesi(null);
       catatIdentitasSesi('sesi-r10-b');
     });
+    // Ronde 11 temuan 2: halaman sesi B memuat daftarnya
+    // sendiri saat mount; galat PUT A tidak menambah
+    // reload di atas muatan B itu.
+    await act(async () => {});
+    const panggilanDaftarSebelum = mockListAll.mock.calls.length;
     await act(async () => {
       tolakPut(new Error('put gagal'));
     });

@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -24,7 +24,7 @@ import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage, pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
 import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
-import { identitasSesiKini } from '../../lib/identitasSesi';
+import { identitasSesiKini, useIdentitasSesi } from '../../lib/identitasSesi';
 import {
   kunciPendingOperasi,
   usePendingOperasiModul,
@@ -137,6 +137,36 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     onClose();
   };
 
+  // Ronde 11 temuan 7: identitas berganti selagi drawer
+  // terbuka/tertutup — generasi lama dibatalkan dan
+  // seluruh draf autentikasi + hasil + indikator sesi
+  // lama dibersihkan, bukan hanya guard finally (yang
+  // bisa meninggalkan isLoading=true). Refresh sesi
+  // sama tidak memicu.
+  const sesiKiniDrawer = useIdentitasSesi();
+  const sesiSebelumnyaRef = useRef(sesiKiniDrawer);
+  useEffect(() => {
+    if (sesiSebelumnyaRef.current === sesiKiniDrawer) return;
+    sesiSebelumnyaRef.current = sesiKiniDrawer;
+    generasiLapisan.batalkan();
+    resetForm();
+    setActiveTab('cloudflare');
+    setCfAccountId('');
+    setCfApiToken('');
+    setCfGatewayId('routex-ai-gateway');
+    setCfPoolName('');
+    setCfCollectLogs(true);
+    setCfEnableCache(true);
+    setShowCfToken(false);
+    setDenoToken('');
+    const proyekDenoBaru = `routex-relay-${Math.random().toString(36).substring(2, 7)}`;
+    denoProjectAwalRef.current = proyekDenoBaru;
+    setDenoProjectName(proyekDenoBaru);
+    setDenoPoolName('');
+    setShowDenoToken(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesiKiniDrawer]);
+
   // B-1082 (Putaran #20 K-01, pola B-1067): klaim "Tersalin"
   // WAJIB menunggu hasil clipboard — state tersalin + toast
   // sukses hanya disetel SESUDAH salin berhasil; kegagalan
@@ -144,11 +174,14 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   // dan tanpa unhandled rejection. Timer reset label 2 detik
   // tetap clear-before-set (pola B-921).
   const handleCopy = async (text: string) => {
+    const sesiAsalSalin = identitasSesiKini();
     try {
       await copyTextToClipboard(text);
+      if (identitasSesiKini() !== sesiAsalSalin) return;
       tandaiIsCopied(true);
       toast.success(t('egress.urlProksiDisalin'), t('egress.disalin'));
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsalSalin) return;
       toast.error(
         t('egress.gagalMenyalin', { pesan: getErrorMessage(err) }),
       );
@@ -237,7 +270,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
         pendingSebar.selesai(kunciSebar);
       }
 
-      if (generasiLapisan.masihAktif(generasi)) {
+      if (
+        generasiLapisan.masihAktif(generasi) &&
+        identitasSesiKini() === sesiAsalSebar
+      ) {
         setProgressMsg('egress.progresSimpanPool');
         setSuccessResult({
           provider: 'Cloudflare AI Gateway',
@@ -310,7 +346,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
         pendingSebar.selesai(kunciSebar);
       }
 
-      if (generasiLapisan.masihAktif(generasi)) {
+      if (
+        generasiLapisan.masihAktif(generasi) &&
+        identitasSesiKini() === sesiAsalSebar
+      ) {
         setProgressMsg('egress.progresSimpanPool');
         setSuccessResult({
           provider: 'Deno Deploy Streaming Relay',

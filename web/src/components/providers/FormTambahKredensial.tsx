@@ -53,6 +53,13 @@ export interface FormTambahKredensialProps {
   // draf form ini tetap bisa disunting (fieldset hanya
   // beku selama simpan form ini sendiri).
   submitTertahan?: boolean;
+  // Ronde 11 temuan 3+5: alasan submit tertahan tampil
+  // di form (metode berubah / pool yatim / pool sedang
+  // dihapus); pemilih pool tetap aktif untuk koreksi
+  // selama sumbernya tidak terkunci.
+  metodeBerubah?: boolean;
+  poolInlineYatim?: boolean;
+  poolInlineDihapus?: boolean;
 }
 
 export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
@@ -80,6 +87,9 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
   resetInlineForm,
   isSavingKey,
   submitTertahan = false,
+  metodeBerubah = false,
+  poolInlineYatim = false,
+  poolInlineDihapus = false,
 }) => {
   const { t } = useBahasa();
   const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
@@ -220,7 +230,17 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
                 type={showNewKeySecret ? 'text' : 'password'}
                 required
                 autoComplete="off"
-                placeholder={matchedPreset?.apiKeyPlaceholderKey ? t(matchedPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderSecretKey')}
+                placeholder={
+                  // Ronde 11 temuan 12: form inline selalu
+                  // menambah kredensial (wajib) — placeholder
+                  // preset lokal "bisa dikosongkan" tidak
+                  // dipakai di pintu ini.
+                  matchedPreset?.authLoginType === 'local_socket'
+                    ? t('penyedia.placeholderSecretKey')
+                    : matchedPreset?.apiKeyPlaceholderKey
+                      ? t(matchedPreset.apiKeyPlaceholderKey)
+                      : t('penyedia.placeholderSecretKey')
+                }
                 value={newKeyForm.api_key}
                 onChange={(e) => setNewKeyForm({ ...newKeyForm, api_key: e.target.value })}
                 aria-invalid={galatSecret ? true : undefined}
@@ -275,6 +295,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
             <div>
               <textarea
                 rows={2}
+                required
                 aria-label={t('penyedia.salinRedirectAria')}
                 placeholder={t('penyedia.placeholderRedirectKodePendek')}
                 value={authFallbackInput}
@@ -333,13 +354,23 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
             {t('penyedia.kredensialSedangDisimpan')}
           </p>
         )}
+        {metodeBerubah && (
+          <p role="alert" className="text-label text-status-error pt-1">
+            {t('penyedia.metodeAutentikasiBerubah')}
+          </p>
+        )}
+        {poolInlineYatim && (
+          <p role="alert" className="text-label text-status-error pt-1">
+            {t('penyedia.poolTidakTersedia', { id: inlineEgressPoolId })}
+          </p>
+        )}
         <div className="flex items-center justify-between pt-1">
           <span className="text-label text-text-muted flex items-center gap-1">
             <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> {t('penyedia.enkripsiAes')}
           </span>
           <div className="flex gap-2">
             <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[30px] text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">{t('penyedia.batal')}</button>
-            <button type="submit" disabled={isSavingKey || poolsTerkunci || submitTertahan} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
+            <button type="submit" disabled={isSavingKey || poolsTerkunci || submitTertahan || metodeBerubah || poolInlineYatim || poolInlineDihapus} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
               {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
               {isAntigravity ? t('penyedia.verifikasiHubungkanAkun') : t('penyedia.simpanKredensial')}
             </button>

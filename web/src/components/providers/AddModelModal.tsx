@@ -11,7 +11,7 @@ import { Plus } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { segarkanKatalogPemetaan } from '../models/useKatalogModel';
-import { identitasSesiKini } from '../../lib/identitasSesi';
+import { identitasSesiKini, useIdentitasSesi } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
 import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import {
@@ -81,15 +81,63 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   // toast + invalidasi tetap disampaikan ke pemrakarsa.
   const sesiModalRef = useRef(0);
   const modalTerbukaRef = useRef(false);
+  // Ronde 11 temuan 9: draf nama model terikat ID
+  // penyedia pemiliknya — batal di A lalu buka di B
+  // tidak membawa nama/galat A. Pembukaan ulang
+  // penyedia yang sama mempertahankan draf; mode
+  // pemilih katalog (selectedProvider null) tidak
+  // diubah perilakunya.
+  const idPemilikDrafRef = useRef<string | null>(null);
   useEffect(() => {
     if (isOpen && !modalTerbukaRef.current) {
       sesiModalRef.current += 1;
       // Ronde 6 temuan 2: indikator simpan sesi modal
       // baru tidak mewarisi simpan sesi sebelumnya.
       setIsSavingModel(false);
+      if (
+        selectedProvider &&
+        idPemilikDrafRef.current !== null &&
+        idPemilikDrafRef.current !== selectedProvider.id
+      ) {
+        setNewModelName('');
+        setGalatNamaModel(false);
+      }
+      if (selectedProvider) {
+        idPemilikDrafRef.current = selectedProvider.id;
+      }
+    } else if (
+      isOpen &&
+      selectedProvider &&
+      idPemilikDrafRef.current !== null &&
+      idPemilikDrafRef.current !== selectedProvider.id
+    ) {
+      // Penyedia berganti selagi modal terbuka.
+      sesiModalRef.current += 1;
+      setIsSavingModel(false);
+      setNewModelName('');
+      setGalatNamaModel(false);
+      idPemilikDrafRef.current = selectedProvider.id;
     }
     modalTerbukaRef.current = isOpen;
-  }, [isOpen]);
+  }, [isOpen, selectedProvider]);
+  // Sapuan ronde 11 temuan 2/9: identitas sesi berganti
+  // (komponen mandiri di luar key halaman) membuang draf
+  // nama/pilihan penyedia sesi lama walau ID penyedia
+  // sama; penyelesaian simpan lama tidak menutup modal
+  // sesi pengganti (generasi naik).
+  const sesiKiniModal = useIdentitasSesi();
+  const sesiSebelumnyaModalRef = useRef(sesiKiniModal);
+  useEffect(() => {
+    if (sesiSebelumnyaModalRef.current === sesiKiniModal) return;
+    sesiSebelumnyaModalRef.current = sesiKiniModal;
+    sesiModalRef.current += 1;
+    idPemilikDrafRef.current = null;
+    setNewModelName('');
+    setIdPenyediaPilihan('');
+    setGalatNamaModel(false);
+    setGalatPenyedia(false);
+    setIsSavingModel(false);
+  }, [sesiKiniModal]);
   // Ronde 6 temuan 6: penjaga DELETE di pemilik
   // mutasi — katalog memilih penyedia yang DELETE-nya
   // berjalan tidak boleh menambah model ke sana.
@@ -136,6 +184,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   useEntitasTerhapus('penyedia', (id) => {
     if (selectedProvider?.id !== id && idPenyediaPilihan !== id) return;
     sesiModalRef.current += 1;
+    idPemilikDrafRef.current = null;
     setNewModelName('');
     setIdPenyediaPilihan('');
     setGalatNamaModel(false);

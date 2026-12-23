@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useIdentitasSesi } from './identitasSesi';
 
 // Generasi sesi lapisan (modal/drawer) — sapuan review
 // Blacksmith PR h-black01#1 ronde 5 temuan 4: penyelesaian
@@ -32,6 +33,23 @@ export function useGenerasiLapisan(
   const onSesiBaruRef = useRef(onSesiBaru);
   onSesiBaruRef.current = onSesiBaru;
   const terbukaSebelumnyaRef = useRef(false);
+  // Sapuan ronde 11 temuan 2/7: identitas sesi berganti
+  // selagi lapisan terbuka adalah sesi lapisan baru —
+  // generasi naik (penyelesaian lama tidak menulis
+  // state/menutup lapisan sesi pengganti) dan indikator
+  // simpan diinisialisasi ulang lewat onSesiBaru.
+  // Halaman Gateway juga mereset seluruh state-nya per
+  // sesi; ini menjaga pemakaian komponen mandiri.
+  const sesiKini = useIdentitasSesi();
+  const sesiSebelumnyaRef = useRef(sesiKini);
+  useEffect(() => {
+    if (sesiSebelumnyaRef.current === sesiKini) return;
+    sesiSebelumnyaRef.current = sesiKini;
+    if (terbukaSebelumnyaRef.current) {
+      generasiRef.current += 1;
+      onSesiBaruRef.current?.();
+    }
+  }, [sesiKini]);
   const kunciSebelumnyaRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     const baruBuka = terbuka && !terbukaSebelumnyaRef.current;

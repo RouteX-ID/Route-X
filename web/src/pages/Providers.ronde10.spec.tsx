@@ -212,11 +212,16 @@ describe('ronde 10 — konfirmasi + penyelesaian terikat sesi', () => {
     });
     fireEvent.click(sakelar);
     await vi.waitFor(() => expect(mockRoutingToggle).toHaveBeenCalled());
-    const panggilanDaftar = mockRoutingListAll.mock.calls.length;
     act(() => {
       catatIdentitasSesi(null);
       catatIdentitasSesi('sesi-r10-b');
     });
+    // Ronde 11 temuan 2 (sapuan): halaman sesi B
+    // memuat daftarnya sendiri saat mount; yang diuji
+    // di sini penyelesaian toggle A tidak menambah
+    // reload di atas muatan B itu.
+    await act(async () => {});
+    const panggilanDaftar = mockRoutingListAll.mock.calls.length;
     await act(async () => {
       tolakToggle(new Error('toggle gagal'));
     });

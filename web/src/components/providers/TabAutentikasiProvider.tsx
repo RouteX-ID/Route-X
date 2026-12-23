@@ -42,6 +42,11 @@ export interface TabAutentikasiProviderProps {
   // preset lokal hanya pembuatan penyedia; tambah
   // akun existing wajib kunci.
   kunciWajibTambahAkun?: boolean;
+  // Ronde 11 temuan 12: kewajiban kunci mengikuti
+  // perilaku submit — create_new boleh tanpa
+  // kredensial (label opsional, tanpa required),
+  // add_to_pool wajib.
+  kunciWajib?: boolean;
   handleTestSocket: () => Promise<void>;
   // Review 6446646794: hasil dan pending uji socket terpisah —
   // tombol nonaktif dari pending, bukan dari objek hasil yang
@@ -68,6 +73,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
   setShowApiKey,
   galatToken,
   kunciWajibTambahAkun = false,
+  kunciWajib = false,
   handleTestSocket,
   socketPingStatus,
   socketTesting,
@@ -146,7 +152,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="quick-api-key" className="block text-label font-medium uppercase tracking-wider text-text-muted">
-                {t('penyedia.kunciRahasiaApi')}
+                {t(kunciWajib ? 'penyedia.kunciRahasiaApi' : 'penyedia.kunciApiOpsional')}
               </label>
               {currentPreset?.apiKeyHelpKey && (
                 <span className="text-label text-accent-text font-mono flex items-center gap-1">
@@ -160,7 +166,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
               <input
                 id="quick-api-key"
                 type={showApiKey ? 'text' : 'password'}
-                required
+                required={kunciWajib}
                 autoComplete="off"
                 placeholder={!kunciWajibTambahAkun && currentPreset?.apiKeyPlaceholderKey ? t(currentPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderKunciRahasia')}
                 value={quickApiKey}
@@ -210,9 +216,11 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
                 <span>{t('penyedia.socketLokalJudul')}</span>
               </div>
               <p className="text-label text-text-muted">
-                {currentPreset?.authInstructionsKey
-                  ? t(currentPreset.authInstructionsKey)
-                  : t('penyedia.petunjukSocketLokal')}
+                {kunciWajibTambahAkun
+                  ? t('penyedia.petunjukSocketLokalTambahAkun')
+                  : currentPreset?.authInstructionsKey
+                    ? t(currentPreset.authInstructionsKey)
+                    : t('penyedia.petunjukSocketLokal')}
               </p>
               <div className="pt-1 flex flex-wrap items-center gap-2">
                 <Button
@@ -300,10 +308,12 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
               <div className="flex-1 space-y-1.5">
                 <label className="block text-label font-medium uppercase tracking-wider text-text-muted" htmlFor="oauth-fallback-input">
                   {t('penyedia.salinUrlRedirectLabel')}
+                  {kunciWajib ? ' *' : ''}
                 </label>
                 <textarea
                   id="oauth-fallback-input"
                   rows={2}
+                  required={kunciWajib}
                   value={authFallbackInput}
                   onChange={(e) => handleFallbackInputChange(e.target.value)}
                   aria-invalid={galatToken ? true : undefined}

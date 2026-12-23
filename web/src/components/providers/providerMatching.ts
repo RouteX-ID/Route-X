@@ -219,6 +219,16 @@ export function galatUrlDasar(baseUrlMentah: string): GalatProviderBaru | null {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return buatGalat('base_url', 'penyedia.urlDasarSkema');
   }
+  // Ronde 11 temuan 1: bentuk skema tanpa // (mis.
+  // "https:provider.example/v1" atau
+  // "https:/provider.example/v1") lolos parser URL
+  // dengan host provider, tetapi fetch string mentah
+  // meresolusikannya terhadap origin dashboard —
+  // permintaan pertama justru ke dashboard sendiri.
+  // Hanya bentuk absolut //host yang sah.
+  if (!/^https?:\/\/[^/\\\s]/i.test(baseUrl)) {
+    return buatGalat('base_url', 'penyedia.urlDasarTidakValid', { url: baseUrl });
+  }
   return null;
 }
 

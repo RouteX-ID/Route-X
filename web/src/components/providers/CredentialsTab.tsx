@@ -26,6 +26,7 @@ import { daftarkanPenjagaKeluarDokumen } from '../../lib/penjagaNavigasi';
 import {
   identitasSesiKini,
   dengarkanPerubahanIdentitasSesi,
+  useIdentitasSesi,
 } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
 import {
@@ -37,6 +38,7 @@ import {
   kunciPendingOperasi,
   pendingOperasiBerjalan,
   tambahKredensialTerjaga,
+  useIdsPoolSedangDihapus,
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../../lib/pendingOperasiModul';
@@ -494,6 +496,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 }) => {
   const { t } = useBahasa();
   const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
+  // Ronde 11 temuan 3: jenis form ditangkap saat dibuka
+  // — rincian OAuth yang tiba belakangan tidak mengganti
+  // kontrol yang terlihat/metode dispatch di tengah
+  // ketikan; perubahan jenis menahan submit sampai form
+  // dibuka ulang. Pemilik penyedia ikut ditangkap
+  // (sapuan: draf tidak terkirim ke penyedia lain).
+  const [modeDrafOAuth, setModeDrafOAuth] = useState(false);
+  const [pemilikDrafId, setPemilikDrafId] = useState<string | null>(null);
   const [inlineAuthTab, setInlineAuthTab] = useState<'apikey' | 'authlogin'>('apikey');
   const [newKeyForm, setNewKeyForm] = useState({ api_key: '' });
   // PR-I3 (temuan Blacksmith #2): label bawaan belum-tersentuh
@@ -854,6 +864,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     (selectedProvider?.display_name || '').toLowerCase().includes('antigravity') ||
     (oauthSessions && oauthSessions.length > 0);
   const isCustomProvider = !matchedPreset;
+  const metodeBerubah =
+    isAddingKeyInline &&
+    (modeDrafOAuth !== Boolean(isAntigravity) ||
+      (pemilikDrafId !== null && pemilikDrafId !== selectedProvider.id));
+  // Ronde 11 temuan 5: pool pilihan yang hilang dari
+  // daftar terbaru (refetch sukses konsol lain) yatim —
+  // submit tertahan, pilihan tidak dikosongkan diam-diam,
+  // pemilih tetap bisa dipakai koreksi. DELETE berjalan
+  // juga menonaktifkan tombol, bukan hanya handler.
+  const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
+  const poolInlineYatim =
+    inlineEgressPoolId !== '' &&
+    !egressPools.some((pool) => pool.id === inlineEgressPoolId);
+  const poolInlineDihapus = idsPoolSedangDihapus.has(inlineEgressPoolId);
 
   const directCredentials = useMemo(
     () => (credentials || []).filter(
@@ -916,6 +940,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // sebagai teks terbuka.
     setShowNewKeySecret(false);
     setIsAddingKeyInline(false);
+    setModeDrafOAuth(Boolean(isAntigravity));
+    setPemilikDrafId(selectedProvider.id);
     setInlineAuthTab(isAntigravity ? 'authlogin' : 'apikey');
     setAuthFallbackInput('');
     setAuthExtractedToken('');
@@ -945,6 +971,19 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     resetInlineForm();
     setIsAddingKeyInline(true);
   };
+
+  // Sapuan ronde 11 temuan 2/3: identitas sesi berganti
+  // (komponen mandiri di luar key halaman) menutup dan
+  // membersihkan draf inline sesi lama — kunci/token
+  // yang diketik sesi A tidak tampil/terkirim di sesi B.
+  const sesiKiniInline = useIdentitasSesi();
+  const sesiSebelumnyaInlineRef = useRef(sesiKiniInline);
+  useEffect(() => {
+    if (sesiSebelumnyaInlineRef.current === sesiKiniInline) return;
+    sesiSebelumnyaInlineRef.current = sesiKiniInline;
+    resetInlineForm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesiKiniInline]);
 
   // Review 6464864035: `terlihat` diteruskan selector
   // pemrakarsa dari baris yang ditampilkannya sendiri
@@ -2727,6 +2766,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // diam-diam: kredensial tersimpan tanpa pool yang operator
     // kira terpilih adalah sukses yang tidak jujur.
     if (poolsTerkunci) return;
+    // Ronde 11 temuan 3+5: metode berubah sesudah form
+    // dibuka / pool yatim / pool sedang dihapus menahan
+    // submit di handler juga (klik + fireEvent.submit).
+    if (metodeBerubah || poolInlineYatim || poolInlineDihapus) return;
     // Sapuan ronde 6 temuan 6: pool pilihan form inline
     // yang DELETE-nya berjalan tidak menerima
     // kredensial baru.
@@ -2742,7 +2785,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     ) {
       return;
     }
-    const keyLabel = labelEdit === null ? labelTampil : labelEdit.trim() || (isAntigravity ? t('penyedia.tokenSesiAntigravity') : inlineAuthTab === 'authlogin' ? t('penyedia.kredensialMasukAuth') : t('penyedia.namaBawaanKunciUtama'));
+    const keyLabel = labelEdit === null ? labelTampil : labelEdit.trim() || (modeDrafOAuth ? t('penyedia.tokenSesiAntigravity') : inlineAuthTab === 'authlogin' ? t('penyedia.kredensialMasukAuth') : t('penyedia.namaBawaanKunciUtama'));
     const keySecret = inlineAuthTab === 'apikey'
       ? newKeyForm.api_key.trim()
       : (authExtractedToken.trim() || authFallbackInput.trim());
@@ -2771,7 +2814,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         provId,
         sesiAsal,
         async () => {
-          if (isAntigravity) {
+          if (modeDrafOAuth) {
             const oauthRes = await api.providers.oauthExchange(provId, {
               code: keySecret,
               egress_pool_id: inlineEgressPoolId || undefined,
@@ -2925,7 +2968,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       {/* Form Tambah Kredensial / Akun Baru Inline */}
       {isAddingKeyInline && (
         <FormTambahKredensial
-          isAntigravity={isAntigravity}
+          isAntigravity={modeDrafOAuth}
+          metodeBerubah={metodeBerubah}
+          poolInlineYatim={poolInlineYatim}
+          poolInlineDihapus={poolInlineDihapus}
           isCustomProvider={isCustomProvider}
           inlineAuthTab={inlineAuthTab}
           setInlineAuthTab={setInlineAuthTab}

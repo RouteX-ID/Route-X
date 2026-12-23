@@ -9,7 +9,7 @@ import { formatUSD } from '../../utils/money';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
-import { identitasSesiKini } from '../../lib/identitasSesi';
+import { identitasSesiKini, useIdentitasSesi } from '../../lib/identitasSesi';
 import {
   kunciPendingOperasi,
   pendingOperasiBerjalan,
@@ -153,7 +153,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   // pemilik mutasi (pintu katalog maupun tab Model).
   // Hook sebelum early return mapping null di bawah.
   const pendingOperasi = usePendingOperasiModul();
-  const sesiKini = identitasSesiKini();
+  const sesiKini = useIdentitasSesi();
   const kunciHapusHarga = mapping
     ? [
         kunciPendingOperasi('hapusPenyedia', sesiKini, mapping.provider_id),
@@ -239,6 +239,10 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   const pernahMuatRef = useRef<string | undefined>(undefined);
   const muat = useCallback(async () => {
     if (!mappingId) return;
+    // Sapuan ronde 11 temuan 6: riwayat/acuan yang
+    // dimuat sesi lama tidak mendarat di drawer sesi
+    // pengganti untuk pemetaan yang sama.
+    const sesiAsalMuat = identitasSesiKini();
     const reqId = ++muatReqRef.current;
     setMemuatRiwayat(true);
     if (pernahMuatRef.current !== mappingId) setMemuat(true);
@@ -249,11 +253,13 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         api.models.pricingReference(mappingId),
       ]);
       if (muatReqRef.current !== reqId || mappingIdRef.current !== mappingId) return;
+      if (identitasSesiKini() !== sesiAsalMuat) return;
       pernahMuatRef.current = mappingId;
       setRiwayat(hist.items ?? []);
       setAcuan(ref);
     } catch (err) {
       if (muatReqRef.current !== reqId) return;
+      if (identitasSesiKini() !== sesiAsalMuat) return;
       const pesanGalat = getErrorMessage(err, '');
       setGalat(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalMuatHarga' });
     } finally {
@@ -268,6 +274,36 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   useEffect(() => {
     if (mappingId) void muat();
   }, [mappingId, muat]);
+
+  // Ronde 11 temuan 6: identitas berganti selagi drawer
+  // terbuka — generasi lama dibatalkan, draf/hasil/
+  // indikator sesi lama dibersihkan, penanda transisi
+  // kunci simpan direset (hilangnya kunci A bukan
+  // selesainya simpan di B), lalu riwayat dimuat ulang
+  // sebagai sesi baru. Refresh sesi sama tidak memicu.
+  const sesiSebelumnyaRef = useRef(sesiKini);
+  useEffect(() => {
+    if (sesiSebelumnyaRef.current === sesiKini) return;
+    sesiSebelumnyaRef.current = sesiKini;
+    generasiLapisan.batalkan();
+    muatReqRef.current += 1;
+    pernahMuatRef.current = undefined;
+    simpanSendiriRef.current = false;
+    simpanHargaSebelumnyaRef.current = false;
+    setRiwayat([]);
+    setAcuan(null);
+    setGalat(null);
+    setInput('');
+    setOutput('');
+    setCached('');
+    setGalatForm(null);
+    setGalatValidasiHarga(false);
+    setMenyimpan(false);
+    setMemuat(false);
+    setMemuatRiwayat(false);
+    if (mappingId) void muatRef.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesiKini]);
 
   // B-1238 (Putaran Bersih UI/UX #27): field harga TIDAK boleh
   // bertahan lintas pemetaan — isian harga adalah pekerjaan untuk
@@ -317,9 +353,15 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       setGalatValidasiHarga(true);
       return;
     }
+    // Ronde 11 temuan 6: sesi asal ditangkap sekali
+    // sebelum kunci diambil; penyelesaian (toast,
+    // invalidasi, muat ulang, galat) hanya untuk sesi
+    // itu — kunci asal tetap dilepas finally POST.
+    const sesiAsalSimpan = identitasSesiKini();
+    const sesiSama = () => identitasSesiKini() === sesiAsalSimpan;
     const kunciSimpan = kunciPendingOperasi(
       'simpanHarga',
-      identitasSesiKini(),
+      sesiAsalSimpan,
       mapping.provider_id,
       mapping.id,
     );
@@ -347,6 +389,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       } finally {
         pendingOperasi.selesai(kunciSimpan);
       }
+      if (!sesiSama()) return;
       toast.success(t('penyedia.hargaDiperbaruiPesan', { nama: mapping.upstream_model_name }), t('penyedia.hargaDiperbarui'));
       const masihSama =
         generasiLapisan.masihAktif(generasi) &&
@@ -360,15 +403,23 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       // & Harga lewat kunci harga pemetaan ini saja.
       void queryClient
         ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
-        .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
+        .then(() => {
+          if (sesiSama()) {
+            return queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] });
+          }
+          return undefined;
+        });
       // Ronde 7 temuan 8: rekonsiliasi data server
       // terpisah dari kepemilikan draf — drawer yang
       // dibuka ulang untuk pemetaan yang sama tetap
       // memuat riwayat terbaru walau generasinya
       // berganti; draf sesi baru hanya dibersihkan
       // cabang masihSama di atas.
-      if (mappingIdRef.current === mapping.id) await muat();
+      if (mappingIdRef.current === mapping.id && sesiSama()) await muat();
     } catch (err) {
+      // Ronde 11 temuan 6: galat sesi lama tidak
+      // menggalatkan/menyegarkan sesi pengganti.
+      if (!sesiSama()) return;
       if (
         generasiLapisan.masihAktif(generasi) &&
         mappingIdRef.current === mapping.id
@@ -385,8 +436,13 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       // dan harga lama tampil sebagai harga kini.
       void queryClient
         ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
-        .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
-      if (mappingIdRef.current === mapping.id) await muat();
+        .then(() => {
+          if (sesiSama()) {
+            return queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] });
+          }
+          return undefined;
+        });
+      if (mappingIdRef.current === mapping.id && sesiSama()) await muat();
     } finally {
       if (generasiLapisan.masihAktif(generasi)) setMenyimpan(false);
     }
@@ -496,7 +552,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   inputMode="decimal"
                   required
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => { setInput(e.target.value); if (galatValidasiHarga) { setGalatForm(null); setGalatValidasiHarga(false); } }}
                   aria-invalid={galatValidasiHarga ? true : undefined}
                   aria-describedby={galatForm ? 'harga-form-galat' : undefined}
                   placeholder={t('penyedia.contohHargaInput')}
@@ -513,7 +569,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   inputMode="decimal"
                   required
                   value={output}
-                  onChange={(e) => setOutput(e.target.value)}
+                  onChange={(e) => { setOutput(e.target.value); if (galatValidasiHarga) { setGalatForm(null); setGalatValidasiHarga(false); } }}
                   aria-invalid={galatValidasiHarga ? true : undefined}
                   aria-describedby={galatForm ? 'harga-form-galat' : undefined}
                   placeholder={t('penyedia.contohHargaOutput')}

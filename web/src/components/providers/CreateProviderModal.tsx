@@ -103,6 +103,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     authExtractionHint,
     socketPingStatus,
     socketTesting,
+    socketTestingTarget,
     selectedEgressPoolId,
     setSelectedEgressPoolId,
     syncAfterSave,
@@ -356,6 +357,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           showApiKey={showApiKey}
           setShowApiKey={setShowApiKey}
           galatToken={galatToken}
+          kunciWajib={isAddToPoolMode}
           kunciWajibTambahAkun={isAddToPoolMode && currentPreset?.authLoginType === 'local_socket'}
           handleTestSocket={handleTestSocket}
           socketPingStatus={socketPingStatus}
@@ -405,7 +407,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         <SeksiLangkahTambahProvider indeks={3} langkahAktif={langkahAktif}>
           <VerifikasiTambahProvider
             socketPingStatus={socketPingStatus}
-            socketTesting={socketTesting}
+            socketTesting={socketTestingTarget}
             adaGalat={galatProvider != null || galatToken}
             keLangkah={keLangkah}
           />
@@ -423,7 +425,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             selectedEgressPoolId={selectedEgressPoolId}
             syncAfterSave={akanSinkron}
             socketPingStatus={socketPingStatus}
-            socketTesting={socketTesting}
+            socketTesting={socketTestingTarget}
           />
         </SeksiLangkahTambahProvider>
 

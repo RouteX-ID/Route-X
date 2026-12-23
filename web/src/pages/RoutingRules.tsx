@@ -26,7 +26,7 @@ import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../utils/error';
 import { RUTE } from '../lib/navigasi';
-import { identitasSesiKini } from '../lib/identitasSesi';
+import { identitasSesiKini, useIdentitasSesi } from '../lib/identitasSesi';
 import {
   umumkanEntitasTerhapus,
   useEntitasTerhapus,
@@ -42,7 +42,15 @@ import {
   usePenerimaMutasiHalaman,
 } from '../lib/penerimaMutasiHalaman';
 
+// Sapuan ronde 11 temuan 2: batas umur state halaman
+// per identitas sesi — drawer aturan/simulasi + draf
+// sesi lama tidak tampil di sesi pengganti.
 export const RoutingRules: React.FC = () => {
+  const sesiHalaman = useIdentitasSesi();
+  return <IsiRoutingRules key={sesiHalaman ?? 'tanpa-sesi'} />;
+};
+
+const IsiRoutingRules: React.FC = () => {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
   const [rules, setRules] = useState<RoutingRule[]>([]);

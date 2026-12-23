@@ -61,6 +61,7 @@ import {
 import {
   dengarkanPerubahanIdentitasSesi,
   identitasSesiKini,
+  useIdentitasSesi,
 } from '../lib/identitasSesi';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
@@ -79,7 +80,20 @@ import {
 
 export { matchPresetForProvider, matchExistingProvider };
 
+// Ronde 11 temuan 2: identitas sesi adalah batas umur
+// seluruh state halaman — pilihan penyedia, drawer
+// terbuka, wisaya, hasil uji, dan draf inline sesi lama
+// tidak terbawa ke sesi pengganti hanya karena halaman
+// tidak unmount. Refresh sesi yang sama mempertahankan
+// semuanya (identitas tidak berubah, key sama). Data
+// query bersama tetap milik cache; overlay konfigurasi
+// sudah ber kunci sesi.
 export const Providers: React.FC = () => {
+  const sesiHalaman = useIdentitasSesi();
+  return <IsiProviders key={sesiHalaman ?? 'tanpa-sesi'} />;
+};
+
+const IsiProviders: React.FC = () => {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
 

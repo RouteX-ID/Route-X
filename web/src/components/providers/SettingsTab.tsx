@@ -10,7 +10,7 @@ import { Globe, Trash2, Check, AlertTriangle } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
-import { identitasSesiKini } from '../../lib/identitasSesi';
+import { identitasSesiKini, useIdentitasSesi } from '../../lib/identitasSesi';
 import {
   kunciPendingOperasi,
   useIdsPoolSedangDihapus,
@@ -20,6 +20,7 @@ import {
   umumkanGalatKonfigurasi,
   umumkanKonfigurasiAktif,
 } from '../../lib/penerimaKonfigurasiPenyedia';
+import { galatUrlDasar } from './providerMatching';
 
 export interface SettingsTabProps {
   selectedProvider: Provider | null;
@@ -288,6 +289,34 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     }
   }, [selectedProvider]);
 
+  // Sapuan ronde 11 temuan 2: identitas sesi berganti
+  // (komponen mandiri di luar key halaman) menginisialisasi
+  // ulang draf konfigurasi dari prop kini — suntingan sesi
+  // lama tidak terbawa ke sesi pengganti walau ID penyedia
+  // sama; merge field di atas lalu memajukan field belum
+  // disentuh ke nilai sesi baru saat propnya tiba.
+  const sesiKiniPengaturan = useIdentitasSesi();
+  const sesiSebelumnyaPengaturanRef = useRef(sesiKiniPengaturan);
+  useEffect(() => {
+    if (sesiSebelumnyaPengaturanRef.current === sesiKiniPengaturan) return;
+    sesiSebelumnyaPengaturanRef.current = sesiKiniPengaturan;
+    generasiTargetRef.current += 1;
+    potretDasarRef.current = {
+      display_name: selectedProvider?.display_name || '',
+      base_url: selectedProvider?.base_url || '',
+      priority: selectedProvider?.priority ?? 100,
+      weight: selectedProvider?.weight ?? 100,
+    };
+    setConfigForm({ ...potretDasarRef.current });
+    setKolomTakSah(new Set());
+    setGalatNamaTampilan(null);
+    setGalatBaseUrl(null);
+    setGalatSimpan(null);
+    setIsSavingConfig(false);
+    setMenyimpanSystemAsUser(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesiKiniPengaturan]);
+
   const handleSaveConfig = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
@@ -301,19 +330,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     const namaTampilan = configForm.display_name.trim();
     const baseUrl = configForm.base_url.trim();
     const galatNama: KunciBahasa | null = namaTampilan ? null : 'penyedia.namaTampilanWajib';
-    let galatUrl: { kunci: KunciBahasa; url?: string } | null = null;
-    if (!baseUrl) {
-      galatUrl = { kunci: 'penyedia.urlDasarWajib' };
-    } else {
-      try {
-        const parsed = new URL(baseUrl);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          galatUrl = { kunci: 'penyedia.urlDasarSkema' };
-        }
-      } catch {
-        galatUrl = { kunci: 'penyedia.urlDasarTidakValid', url: baseUrl };
-      }
-    }
+    // Ronde 11 temuan 1: validator URL bersama wisaya —
+    // bentuk skema tanpa // yang ditolak wisaya tidak
+    // dapat disimpan lewat Pengaturan.
+    const galatUrlMentah = galatUrlDasar(baseUrl);
+    const galatUrl: { kunci: KunciBahasa; url?: string } | null =
+      galatUrlMentah
+        ? { kunci: galatUrlMentah.kunci, url: galatUrlMentah.nilai?.url }
+        : null;
     setGalatNamaTampilan(galatNama);
     setGalatBaseUrl(galatUrl);
     setGalatSimpan(null);
@@ -529,7 +553,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     <div className="space-y-4">
       {isManualProvider && (
         <form noValidate onSubmit={handleSaveConfig} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Ronde 11 temuan 8: kontrol pembentuk payload
+              beku selama simpan instance ini — koreksi
+              kembali ke nilai awal selagi PUT tertahan
+              dulu dianggap field belum disentuh merge
+              overlay dan ditimpa nilai terkonfirmasi.
+              Simpan instance lain (simpanKonfigurasiBerjalan)
+              tidak membekukan draf drawer penerus. */}
+          <fieldset
+            disabled={isSavingConfig}
+            className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-3 border-0 p-0 m-0"
+          >
             <div>
               <label htmlFor="provider-settings-display-name" className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.namaTampilan')}</label>
               <input
@@ -597,7 +631,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
             </div>
-          </div>
+          </fieldset>
           {galatSimpan && (
             <GalatField id="provider-settings-simpan-galat" className="text-label text-status-error">
               {t('penyedia.gagalSimpanKonfigurasi', { pesan: galatSimpan })}

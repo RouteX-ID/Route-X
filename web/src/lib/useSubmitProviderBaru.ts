@@ -152,6 +152,15 @@ export function useSubmitProviderBaru({
   // generasi di bawah tetap membuang hasil URL lama.
   const [socketPingStatus, setSocketPingStatus] = useState<{ latency: number; ok: boolean } | null>(null);
   const [socketTesting, setSocketTesting] = useState(false);
+  // Ronde 11 temuan 10: kunci pending uji terpisah dari
+  // status target — URL berubah selagi GET A tertahan,
+  // tombol tetap terkunci (socketTesting) tetapi target
+  // B belum sedang diuji (targetUji dibersihkan efek
+  // identitas di bawah, A->B->A tidak menghidupkan bukti
+  // lama). Controller kandidat aktif disimpan agar
+  // tutup/unmount modal membatalkan fallback berikutnya.
+  const [targetUjiSocket, setTargetUjiSocket] = useState<string | null>(null);
+  const controllerSocketRef = useRef<AbortController | null>(null);
   // B-1051: ref sinkron penjaga lapis 1 handleTestSocket.
   const socketTestingRef = useRef(false);
   // Sapuan review 6445528173: hasil uji socket hanya sah untuk
@@ -320,6 +329,7 @@ export function useSubmitProviderBaru({
       baseUrlTeramatiRef.current = identitasSocket;
       generasiSocketRef.current += 1;
       setSocketPingStatus(null);
+      setTargetUjiSocket(null);
     }
   }, [identitasSocket]);
 
@@ -328,15 +338,23 @@ export function useSubmitProviderBaru({
   // saat preset aktif null (Tambah Kunci penyedia kustom lalu
   // "Buat entitas penyedia baru terpisah") — tanpa ini cabang
   // kedua membuka form basi sisa sesi modal sebelumnya.
-  const terapkanFormKustom = () => {
-    pasangLabelBawaan({ kunci: 'penyedia.kunciUtama' });
-    const terpakaiKustom = new Set(providers.map((p) => p.name));
+  // Ronde 11 temuan 13: pembentuk nama kustom bebas
+  // bersama — dipakai penerapan awal DAN pemulihan
+  // daftar pertama (nama otomatis dihitung ulang dari
+  // daftar yang baru tiba, draf lain tidak disentuh).
+  const namaKustomBebas = (daftar: Provider[]) => {
+    const terpakaiKustom = new Set(daftar.map((p) => p.name));
     let nomorKustom = 2;
     let namaKustom = 'custom-provider';
     while (terpakaiKustom.has(namaKustom)) {
       namaKustom = `custom-provider-${nomorKustom}`;
       nomorKustom += 1;
     }
+    return namaKustom;
+  };
+  const terapkanFormKustom = () => {
+    pasangLabelBawaan({ kunci: 'penyedia.kunciUtama' });
+    const namaKustom = namaKustomBebas(providers);
     const provBaru = {
       name: namaKustom,
       display_name: t('penyedia.penyediaKustom'),
@@ -543,6 +561,7 @@ export function useSubmitProviderBaru({
       // permintaan lama selesai.
       generasiSocketRef.current += 1;
       setSocketPingStatus(null);
+      setTargetUjiSocket(null);
       setIsSaving(false);
       setSavingStep('');
       setGalatProvider(null);
@@ -552,6 +571,18 @@ export function useSubmitProviderBaru({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialPreset, targetProviderOverride]);
+
+  // Ronde 11 temuan 10: tutup/unmount modal membatalkan
+  // percobaan socket berjalan — kandidat fallback
+  // berikutnya tidak dimulai sesudah modal tidak aktif.
+  // Pending dilepas pemilik percobaan (finally handler).
+  useEffect(() => {
+    if (!isOpen) return;
+    return () => {
+      generasiSocketRef.current += 1;
+      controllerSocketRef.current?.abort();
+    };
+  }, [isOpen]);
 
   const handleFallbackInputChange = (val: string) => {
     setAuthFallbackInput(val);
@@ -578,6 +609,7 @@ export function useSubmitProviderBaru({
     }
     socketTestingRef.current = true;
     setSocketTesting(true);
+    setTargetUjiSocket(identitasSocket);
     const generasiSocket = generasiSocketRef.current;
     setSocketPingStatus(null);
     const start = performance.now();
@@ -587,7 +619,6 @@ export function useSubmitProviderBaru({
     // fallback tak pernah sempat dicoba; dan fallback hanya berjalan saat
     // fetch MENOLAK, padahal jawaban HTTP 404 (endpoint tidak ada) justru
     // alasan utama mencoba endpoint berikutnya.
-    const targetUrl = urlSocketBersih.replace(/\/+$/, '');
     const kandidat = ['/models', '/api/tags', '/v1/models'];
     let berhasil = false;
     for (const suffix of kandidat) {
@@ -595,9 +626,18 @@ export function useSubmitProviderBaru({
       // fallback ke target lama tidak diteruskan.
       if (generasiSocketRef.current !== generasiSocket) break;
       const controller = new AbortController();
+      controllerSocketRef.current = controller;
       const timer = setTimeout(() => controller.abort(), 4000);
       try {
-        const res = await fetch(`${targetUrl}${suffix}`, { method: 'GET', signal: controller.signal });
+        // Ronde 11 temuan 1: kandidat dibentuk dari objek
+        // URL — suffix masuk pathname, bukan query/
+        // fragment hasil penggabungan string; search
+        // dipertahankan, hash dibuang.
+        const endpoint = new URL(urlSocketBersih);
+        endpoint.pathname =
+          endpoint.pathname.replace(/\/+$/, '') + suffix;
+        endpoint.hash = '';
+        const res = await fetch(endpoint.href, { method: 'GET', signal: controller.signal });
         if (res.ok) {
           berhasil = true;
           break;
@@ -607,11 +647,17 @@ export function useSubmitProviderBaru({
         // Jaringan/abort pada kandidat ini: lanjut ke kandidat berikutnya.
       } finally {
         clearTimeout(timer);
+        if (controllerSocketRef.current === controller) {
+          controllerSocketRef.current = null;
+        }
       }
     }
     const latency = Math.round(performance.now() - start);
     socketTestingRef.current = false;
     setSocketTesting(false);
+    setTargetUjiSocket((prev) =>
+      prev === identitasSocket ? null : prev,
+    );
     // Base_url berubah selagi uji berjalan: hasil ini milik
     // URL lama — jangan tampilkan di samping URL baru. Pending
     // di atas tetap dilepas: tombol aktif lagi untuk URL baru.
@@ -726,14 +772,18 @@ export function useSubmitProviderBaru({
   // berikutnya (galat baru tidak dimunculkan di sini).
   useEffect(() => {
     if (!galatProvider) return;
+    // Ronde 11 temuan 11: penyebab galat berubah pada
+    // field yang sama (kosong -> skema salah, tabrakan
+    // slug A -> B) memperbarui pesan tampil; field lain
+    // tidak dimunculkan sebelum submit. Daftar penyedia
+    // yang berubah ikut dinilai (tabrakan bisa hilang/
+    // berganti pemilik tanpa edit input).
     const kini = galatProviderBaru(newProv, providers);
-    if (!kini || kini.field !== galatProvider.field) {
-      setGalatProvider(null);
-    }
-    // providers sengaja bukan dependensi: hanya edit
-    // input yang membersihkan galat tampil.
+    setGalatProvider(
+      kini?.field === galatProvider.field ? kini : null,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newProv]);
+  }, [newProv, providers]);
 
   // B-488: simpan terblokir selama sumber referensi gagal dimuat.
   const sumberGagalBagian: string[] = [];
@@ -759,9 +809,45 @@ export function useSubmitProviderBaru({
     const sebelumnya = daftarBelumTermuatRef.current;
     daftarBelumTermuatRef.current = daftarBelumTermuat;
     if (!isOpen || !sebelumnya || daftarBelumTermuat) return;
-    if (!currentPreset || modalMode !== 'create_new') return;
+    if (modalMode !== 'create_new') return;
+    if (!currentPreset) {
+      // Ronde 11 temuan 13: jalur kustom CTA umum —
+      // nama otomatis yang belum diedit manual dihitung
+      // ulang dari daftar yang baru tiba; nama tampilan/
+      // URL/jenis/draf lain tidak disentuh (bukan
+      // terapkanFormKustom penuh).
+      const awal = potretFormRef.current;
+      if (awal && newProv.name === awal.name) {
+        const name = namaKustomBebas(providers);
+        if (name !== newProv.name) {
+          setNewProv((prev) => ({ ...prev, name }));
+          potretFormRef.current = { ...awal, name };
+        }
+      }
+      return;
+    }
     const matched = matchExistingProvider(currentPreset, providers);
-    if (!matched || penyediaTerhapusRef.current.has(matched.id)) return;
+    if (!matched || penyediaTerhapusRef.current.has(matched.id)) {
+      // Sapuan temuan 13: nama preset otomatis yang
+      // bertabrakan dengan penyedia tak-cocok pada daftar
+      // yang baru tiba diberi suffix bebas, sama seperti
+      // switchToCreateNew; nama manual tidak ditimpa.
+      const awal = potretFormRef.current;
+      if (awal && newProv.name === awal.name) {
+        const terpakai = new Set(providers.map((p) => p.name));
+        if (terpakai.has(slugNamaProvider(newProv.name))) {
+          let nomor = 2;
+          let name = `${currentPreset.name}-${nomor}`;
+          while (terpakai.has(slugNamaProvider(name))) {
+            nomor += 1;
+            name = `${currentPreset.name}-${nomor}`;
+          }
+          setNewProv((prev) => ({ ...prev, name }));
+          potretFormRef.current = { ...awal, name };
+        }
+      }
+      return;
+    }
     setTargetExistingProvider(matched);
     setModalMode('add_to_pool');
     if (accountLabelEdit === null) {
@@ -777,6 +863,17 @@ export function useSubmitProviderBaru({
     // dari render transisi itu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [daftarBelumTermuat, isOpen]);
+
+  // Ronde 11 temuan 4: cermin daftar terbaru untuk
+  // pemeriksaan keanggotaan tahap lanjutan submit —
+  // pool/target yang hilang dari daftar termuat ulang
+  // (konsol lain, tanpa pengumuman DELETE lokal) tidak
+  // menerima tahap berikutnya. Daftar pool belum
+  // termuat dibedakan dari kosong terkonfirmasi.
+  const poolsRef = useRef<EgressPool[] | undefined>(undefined);
+  poolsRef.current = daftarPoolBelumTermuat ? undefined : egressPools;
+  const providersRef = useRef<Provider[]>(providers);
+  providersRef.current = providers;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -839,13 +936,27 @@ export function useSubmitProviderBaru({
     const versiPoolAwal = poolPilihanId
       ? versiEntitasTerhapus('poolEgress', poolPilihanId, sesiAsalSubmit)
       : 0;
-    const poolTidakSah = () =>
-      poolPilihanId !== '' &&
-      (pendingOperasiBerjalan(
-        kunciPendingOperasi('hapusPool', sesiAsalSubmit, poolPilihanId),
-      ) ||
+    const poolTidakSah = () => {
+      if (poolPilihanId === '') return false;
+      if (
+        pendingOperasiBerjalan(
+          kunciPendingOperasi('hapusPool', sesiAsalSubmit, poolPilihanId),
+        ) ||
         versiEntitasTerhapus('poolEgress', poolPilihanId, sesiAsalSubmit) !==
-          versiPoolAwal);
+          versiPoolAwal
+      ) {
+        return true;
+      }
+      // Ronde 11 temuan 4: keanggotaan daftar terbaru —
+      // cache query bisa lebih segar dari prop render
+      // terakhir; keduanya daftar otoritatif termuat.
+      const kini =
+        queryClient?.getQueryData<EgressPool[]>(['egressPools']) ??
+        poolsRef.current;
+      return (
+        kini !== undefined && !kini.some((p) => p.id === poolPilihanId)
+      );
+    };
     // Penjaga penghapusan target penyedia yang sudah
     // diketahui: pending + versi terkonfirmasi + catatan
     // pengumuman selagi hook terpasang (target create_new
@@ -927,7 +1038,19 @@ export function useSubmitProviderBaru({
     };
 
     if (modalMode === 'add_to_pool' && targetExistingProvider) {
-      const targetTidakSah = buatPenjagaTarget(targetExistingProvider.id);
+      const targetTidakSahDasar = buatPenjagaTarget(targetExistingProvider.id);
+      // Sapuan temuan 4: target yang ada di daftar saat
+      // submit lalu hilang dari daftar terbaru (konsol
+      // lain) tidak menerima sinkronisasi lanjutan.
+      const targetAwalDiDaftar = providers.some(
+        (p) => p.id === targetExistingProvider.id,
+      );
+      const targetTidakSah = () =>
+        targetTidakSahDasar() ||
+        (targetAwalDiDaftar &&
+          !providersRef.current.some(
+            (p) => p.id === targetExistingProvider.id,
+          ));
       try {
         if (!effectiveApiKey) {
           setGalatToken(true);
@@ -1413,6 +1536,11 @@ export function useSubmitProviderBaru({
     authExtractionHint,
     socketPingStatus,
     socketTesting,
+    // Ronde 11 temuan 10: status menguji milik target
+    // kini saja (Verifikasi/Ringkasan); socketTesting
+    // mentah tetap kunci tombol uji.
+    socketTestingTarget:
+      socketTesting && targetUjiSocket === identitasSocket,
     selectedEgressPoolId,
     setSelectedEgressPoolId,
     syncAfterSave,

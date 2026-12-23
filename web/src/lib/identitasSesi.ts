@@ -13,6 +13,8 @@
 // terbit memakai cookie/CSRF sesi penerus di dokumen yang
 // sama. Null berarti tidak ada sesi yang diketahui (belum
 // masuk, sudah keluar, atau permukaan uji tanpa AuthProvider).
+import { useSyncExternalStore } from 'react';
+
 let identitasKini: string | null = null;
 
 const pendengarPerubahan = new Set<(identitas: string | null) => void>();
@@ -38,3 +40,15 @@ export const dengarkanPerubahanIdentitasSesi = (
     pendengarPerubahan.delete(pendengar);
   };
 };
+
+// Ronde 11 temuan 2: identitas sesi sebagai batas umur
+// state halaman/lapisan — komponen yang memakainya sebagai
+// key/effect mereset pilihan, drawer, dan draf sesi lama
+// begitu identitas berganti tanpa unmount halaman.
+// Refresh sesi yang sama tidak memicu render ulang
+// (catatIdentitasSesi hanya memberi tahu perubahan nyata).
+export const useIdentitasSesi = (): string | null =>
+  useSyncExternalStore(
+    (berubah) => dengarkanPerubahanIdentitasSesi(() => berubah()),
+    identitasSesiKini,
+  );

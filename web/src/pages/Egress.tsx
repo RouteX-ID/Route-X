@@ -23,7 +23,7 @@ import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { getErrorMessage } from '../utils/error';
 import { segarkanDaftarProvider } from '../lib/daftarProvider';
 import { segarkanRingkasanPool } from '../lib/useDataProviders';
-import { identitasSesiKini } from '../lib/identitasSesi';
+import { identitasSesiKini, useIdentitasSesi } from '../lib/identitasSesi';
 import {
   umumkanEntitasTerhapus,
   useEntitasTerhapus,
@@ -46,7 +46,15 @@ import {
   usePenerimaMutasiHalaman,
 } from '../lib/penerimaMutasiHalaman';
 
+// Sapuan ronde 11 temuan 2: batas umur state halaman
+// per identitas sesi — drawer sebar/edit + draf token
+// sesi lama tidak tampil di sesi pengganti.
 export const Egress: React.FC = () => {
+  const sesiHalaman = useIdentitasSesi();
+  return <IsiEgress key={sesiHalaman ?? 'tanpa-sesi'} />;
+};
+
+const IsiEgress: React.FC = () => {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
   const [pools, setPools] = useState<EgressPool[]>([]);
