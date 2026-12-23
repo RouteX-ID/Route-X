@@ -373,9 +373,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     if (payloadPenuh.display_name !== potret.display_name.trim()) {
       payload.display_name = payloadPenuh.display_name;
     }
-    if (payloadPenuh.base_url !== potret.base_url.trim()) {
+    // Ronde 20 temuan 2: perubahan URL ditentukan dari
+    // input SEBELUM normalisasi — URL kapital yang tidak
+    // disentuh bukan edit, jadi edit nama saja tidak
+    // menulis kembali URL lama di atas perubahan konsol
+    // lain. Koreksi eksplisit (input berubah, termasuk
+    // hanya kapitalnya) tetap mengirim URL kanonis.
+    if (baseUrl !== potret.base_url.trim()) {
       payload.base_url = payloadPenuh.base_url;
     }
+    // Potret/form sesudah simpan: URL hanya dimajukan ke
+    // bentuk kanonis bila benar-benar terkirim dan
+    // terkonfirmasi; bila tidak terkirim, potret tetap
+    // nilai mentah tersimpan.
+    const formSesudah = {
+      ...payloadPenuh,
+      base_url: payload.base_url ?? baseUrl,
+    };
     if (payloadPenuh.priority !== potret.priority) {
       payload.priority = payloadPenuh.priority;
     }
@@ -417,8 +431,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           identitasSesiKini() === sesiAsalSimpan &&
           generasiTargetRef.current === generasi
         ) {
-          potretDasarRef.current = { ...payloadPenuh };
-          setConfigForm({ ...payloadPenuh });
+          potretDasarRef.current = { ...formSesudah };
+          setConfigForm({ ...formSesudah });
         }
       } catch (errSimpan) {
         // no_changes: nilai form sudah terkonfirmasi di
@@ -430,8 +444,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             identitasSesiKini() === sesiAsalSimpan &&
             generasiTargetRef.current === generasi
           ) {
-            potretDasarRef.current = { ...payloadPenuh };
-            setConfigForm({ ...payloadPenuh });
+            potretDasarRef.current = { ...formSesudah };
+            setConfigForm({ ...formSesudah });
           }
         }
         throw errSimpan;

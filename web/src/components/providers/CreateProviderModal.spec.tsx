@@ -1744,3 +1744,134 @@ describe('CreateProviderModal — konfirmasi preset vs target terhapus (ronde 8)
     ).toBeNull();
   });
 });
+
+// Blacksmith ronde 20 temuan 1+9.
+describe('ronde 20 — wisaya Azure/OpenAI', () => {
+  const presetAzure = KNOWN_PROVIDERS.find((p) => p.id === 'azure')!;
+  const presetOpenAI = KNOWN_PROVIDERS.find((p) => p.id === 'openai')!;
+  const buatApi = () => ({
+    providers: {
+      create: vi.fn(async (data: Record<string, unknown>) => ({
+        id: 'prov-baru',
+        ...data,
+      })),
+      syncModels: vi.fn(async () => ({ count: 0 })),
+    },
+    credentials: {
+      create: vi.fn(async (_id: string, _data?: unknown) => ({})),
+    },
+  });
+  const prov = (o: Record<string, unknown>) =>
+    ({
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      ...o,
+    }) as unknown as Provider;
+
+  it('preset Azure create_new: Pengaturan Lanjutan terbuka, submit template nol POST', async () => {
+    const api = buatApi();
+    renderModal({
+      selectedPreset: presetAzure,
+      providers: [],
+      api: api as unknown as typeof ApiClient,
+    });
+    const pemicu = await screen.findByRole('button', {
+      name: /Pengaturan Lanjutan/,
+    });
+    expect(pemicu).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText(/URL Dasar/)).toHaveValue(presetAzure.baseUrl);
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-azure' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await act(async () => {});
+    expect(api.providers.create).not.toHaveBeenCalled();
+    expect(api.credentials.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'https://res.openai.azure.com/openai/deployments/DEPLOYMENT',
+    'https://RESOURCE.openai.azure.com/openai/deployments/mydep',
+  ])('template setengah diisi %s tetap nol POST', async (url) => {
+    const api = buatApi();
+    renderModal({
+      selectedPreset: presetAzure,
+      providers: [],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/URL Dasar/), {
+      target: { value: url },
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-azure' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await act(async () => {});
+    expect(api.providers.create).not.toHaveBeenCalled();
+    expect(api.credentials.create).not.toHaveBeenCalled();
+  });
+
+  it('URL deployment konkret diterima dan terkirim persis', async () => {
+    const api = buatApi();
+    renderModal({
+      selectedPreset: presetAzure,
+      providers: [],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/URL Dasar/), {
+      target: {
+        value: 'https://res.openai.azure.com/openai/deployments/mydep',
+      },
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-azure' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await waitFor(() => expect(api.providers.create).toHaveBeenCalledTimes(1));
+    expect(api.providers.create.mock.calls[0][0]).toMatchObject({
+      base_url: 'https://res.openai.azure.com/openai/deployments/mydep',
+    });
+  });
+
+  it('target POST mengikuti vendor endpoint, bukan nama', async () => {
+    const existing = prov({
+      id: 'prov-publik',
+      name: 'azure-openai',
+      display_name: 'Azure OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+    });
+    // Wisaya Azure: bukan target pool penyedia publik itu.
+    const apiAzure = buatApi();
+    const { unmount } = renderModal({
+      selectedPreset: presetAzure,
+      providers: [existing],
+      api: apiAzure as unknown as typeof ApiClient,
+    });
+    expect(
+      await screen.findByRole('button', { name: /Daftarkan Penyedia/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Tambahkan ke Pool/ }),
+    ).toBeNull();
+    unmount();
+
+    // Wisaya OpenAI: add_to_pool ke ID itu, tanpa buat baru.
+    const apiOpenAI = buatApi();
+    renderModal({
+      selectedPreset: presetOpenAI,
+      providers: [existing],
+      api: apiOpenAI as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-openai' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() =>
+      expect(apiOpenAI.credentials.create).toHaveBeenCalled(),
+    );
+    expect(apiOpenAI.credentials.create.mock.calls[0][0]).toBe('prov-publik');
+    expect(apiOpenAI.providers.create).not.toHaveBeenCalled();
+  });
+});

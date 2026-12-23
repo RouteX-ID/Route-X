@@ -459,6 +459,10 @@ export function useSubmitProviderBaru({
       } else {
         setTargetExistingProvider(null);
         setModalMode('create_new');
+        // Ronde 20 temuan 9: template Azure wajib diisi
+        // operator — Pengaturan Lanjutan (field URL)
+        // terbuka sejak awal untuk preset ini.
+        if (preset.id === 'azure') setShowAdvanced(true);
         setAuthTab(
           preset.authLoginType === 'oauth_fallback' &&
             mendukungGoogleOAuth(preset.kind, preset.baseUrl)
@@ -731,6 +735,7 @@ export function useSubmitProviderBaru({
     batalkanGenerasiWisaya();
     setModalMode('create_new');
     if (currentPreset) {
+      if (currentPreset.id === 'azure') setShowAdvanced(true);
       const existingCount = (providers || []).filter(
         (p) => p.kind === currentPreset.kind || p.name === currentPreset.name || p.name.startsWith(currentPreset.name + '-')
       ).length;

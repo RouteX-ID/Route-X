@@ -252,7 +252,11 @@ describe('CredentialsTab — tablist sub-tab autentikasi inline (B-1878)', () =>
   it('sub-tab aktif ber-aria-selected true, yang lain false, dan berganti saat diklik', () => {
     render(
       <CredentialsTab
-        selectedProvider={PROVIDER}
+        selectedProvider={{
+          ...PROVIDER,
+          name: 'openai-main',
+          base_url: 'https://api.openai.com/v1',
+        }}
         credentials={[]}
         oauthSessions={[]}
         handleToggleKey={vi.fn()}

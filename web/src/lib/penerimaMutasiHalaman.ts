@@ -27,6 +27,8 @@ export type RekonsiliasiMutasiHalaman = (
   termasukPenyedia?: boolean,
   idTerhapus?: string,
   jalurBerubah?: boolean,
+  // Ronde 20 temuan 10: jenis penanda mutasi pool.
+  jenisMutasi?: 'edit' | 'delete-confirmed' | 'ambiguous',
 ) => void;
 
 const penerimaPerKunci = new Map<
@@ -72,8 +74,20 @@ export function usePenerimaMutasiHalaman(
   callbackRef.current = callback;
   const penerimaRef = useRef<RekonsiliasiMutasiHalaman | null>(null);
   if (penerimaRef.current === null) {
-    penerimaRef.current = (idBerubah, termasukPenyedia, idTerhapus, jalurBerubah) =>
-      callbackRef.current(idBerubah, termasukPenyedia, idTerhapus, jalurBerubah);
+    penerimaRef.current = (
+      idBerubah,
+      termasukPenyedia,
+      idTerhapus,
+      jalurBerubah,
+      jenisMutasi,
+    ) =>
+      callbackRef.current(
+        idBerubah,
+        termasukPenyedia,
+        idTerhapus,
+        jalurBerubah,
+        jenisMutasi,
+      );
   }
   useEffect(() => {
     const penerima = penerimaRef.current;

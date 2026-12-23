@@ -482,6 +482,7 @@ const IsiProviders: React.FC = () => {
     providers,
     providersTerpotong,
     providersVersiPermintaan,
+    providersVersiBaris,
     poolsData,
     poolsDataUpdatedAt,
     poolsErrorUpdatedAt,
@@ -498,7 +499,8 @@ const IsiProviders: React.FC = () => {
     providerDetailsLoading,
     detailsProviderId,
     oauthSessionsError,
-    urutanRincian,
+    urutanRincianCred,
+    urutanRincianOAuth,
     oauthRincianSiap,
     togglingProviderIds,
     syncingIds,
@@ -784,13 +786,34 @@ const IsiProviders: React.FC = () => {
     credential_strategy: string;
     system_as_user: boolean;
     kind: string;
+    // Ronde 20 temuan 5: dialek Google efektif (nama
+    // teknis + URL + kind) menentukan adapter backend —
+    // masuk sidik inferensi, bukan hanya kesehatan.
+    // nama disimpan agar dialek dapat dihitung ulang
+    // dari komponen efektif sesudah overlay diterapkan;
+    // nama sendiri bukan pembentuk sidik (display_name
+    // apalagi tidak).
+    nama: string;
+    dialek: string;
   }
+  const dialekDariKomponen = (k: {
+    nama: string;
+    base_url: string;
+    kind: string;
+  }): string =>
+    presetGoogleEfektif({
+      name: k.nama,
+      base_url: k.base_url,
+      kind: k.kind,
+    } as Provider)?.id ?? '';
   const komponenSidik = (p: Provider): KomponenSidik => ({
     base_url: p.base_url,
     egress_pool_id: p.egress_pool_id ?? '',
     credential_strategy: p.credential_strategy ?? '',
     system_as_user: p.system_as_user ?? false,
     kind: p.kind,
+    nama: p.name ?? '',
+    dialek: presetGoogleEfektif(p)?.id ?? '',
   });
   const sidikDariKomponen = (k: KomponenSidik) =>
     [
@@ -799,6 +822,7 @@ const IsiProviders: React.FC = () => {
       k.credential_strategy,
       k.system_as_user ? '1' : '0',
       k.kind,
+      k.dialek,
     ].join('|');
   // Terapkan satu field termutasi ke komponen sidik (field di
   // luar sidik — nama/prioritas/bobot — tidak mengubahnya).
@@ -917,7 +941,13 @@ const IsiProviders: React.FC = () => {
           >) {
             const entri = lokal[kunci];
             if (!entri) continue;
-            if (providersVersiPermintaan <= entri.versiMutasi) {
+            // Ronde 20 temuan 4: kedaluwarsa overlay dinilai
+            // dari versi observasi baris ini, bukan versi
+            // gabungan daftar terpotong.
+            if (
+              (providersVersiBaris[p.id] ?? providersVersiPermintaan) <=
+              entri.versiMutasi
+            ) {
               // Bacaan pra-mutasi untuk field ini: nilai daftar
               // ditolak, komponen tercatat mempertahankan nilai
               // mutasi lokal dan overlay-nya tetap hidup.
@@ -946,6 +976,10 @@ const IsiProviders: React.FC = () => {
         // sebelum pengamatan pertama): uji yang dimulai sesudah
         // mutasi mengasumsikan nilai lokal, bukan nilai server
         // yang baru terbaca ini.
+        // Dialek dari komponen EFEKTIF (overlay pra-mutasi
+        // sudah diterapkan di atas), sumber yang sama
+        // untuk kesehatan dan invalidasi inferensi.
+        komponen.dialek = dialekDariKomponen(komponen);
         catatSidikKesehatanAwal(
           identitasSesiKini(),
           p.id,
@@ -955,7 +989,7 @@ const IsiProviders: React.FC = () => {
             egress_pool_id: komponen.egress_pool_id,
             credential_strategy: komponen.credential_strategy,
             system_as_user: komponen.system_as_user,
-            dialek: presetGoogleEfektif(p)?.id ?? '',
+            dialek: komponen.dialek,
           },
           p.updated_at,
         );
@@ -987,7 +1021,7 @@ const IsiProviders: React.FC = () => {
           egress_pool_id: komponenAwal.egress_pool_id,
           credential_strategy: komponenAwal.credential_strategy,
           system_as_user: komponenAwal.system_as_user,
-          dialek: presetGoogleEfektif(selectedProvider)?.id ?? '',
+          dialek: komponenAwal.dialek,
         },
         selectedProvider.updated_at,
       );
@@ -1020,7 +1054,7 @@ const IsiProviders: React.FC = () => {
     // cache (identitas items dipertahankan structural sharing)
     // tetap wajib diproses sebagai bacaan pasca-mutasi.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [providers, providersVersiPermintaan, selectedProvider]);
+  }, [providers, providersVersiPermintaan, providersVersiBaris, selectedProvider]);
   // Sapuan review 6446646794: mutasi sidik yang diketahui tab
   // pemrakarsanya (simpan SettingsTab, toggle system_as_user,
   // ubah strategi kredensial, preset egress) dicatat +
@@ -1079,6 +1113,7 @@ const IsiProviders: React.FC = () => {
     >) {
       terapkanFieldKeKomponen(komponenBaru, kunci, field[kunci]);
     }
+    komponenBaru.dialek = dialekDariKomponen(komponenBaru);
     if (catatSidik(providerId, komponenBaru)) {
       invalidasiHasilUjiProvider(providerId);
     }
@@ -1195,7 +1230,18 @@ const IsiProviders: React.FC = () => {
           ],
           {
             parsial: Boolean(providerDetailsError || oauthSessionsError),
-            urutan: urutanRincian,
+            poolUtama:
+              selectedProvider?.id === provId
+                ? selectedProvider.egress_pool_id ?? null
+                : undefined,
+            urutanPerSumber: {
+              ...(providerDetailsError
+                ? {}
+                : { 'cred:': urutanRincianCred }),
+              ...(oauthRincianSiap && !oauthSessionsError
+                ? { 'oauth:': urutanRincianOAuth }
+                : {}),
+            },
             awalanLengkap: [
               ...(providerDetailsError ? [] : ['cred:']),
               ...(oauthRincianSiap && !oauthSessionsError ? ['oauth:'] : []),

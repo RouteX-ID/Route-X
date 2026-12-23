@@ -28,6 +28,12 @@ export async function muatDaftarProvider(): Promise<{
   items: Provider[];
   terpotong: boolean;
   versiPermintaan: number;
+  // Ronde 20 temuan 4: versi observasi PER BARIS — hanya
+  // baris yang benar-benar dibaca permintaan ini yang
+  // versinya maju; baris retensi daftar terpotong
+  // mempertahankan versi observasi lamanya dan tidak
+  // menggugurkan overlay mutasi lokal.
+  versiBaris: Record<string, number>;
 }> {
   // Stempel diambil SEBELUM permintaan pertama listAll (yang
   // bisa berhalaman): bacaan yang dimulai pra-mutasi tetap
@@ -50,6 +56,9 @@ export async function muatDaftarProvider(): Promise<{
       !Array.isArray(res) &&
       !!(res as { terpotong?: boolean }).terpotong,
     versiPermintaan,
+    versiBaris: Object.fromEntries(
+      items.map((x) => [x.id, versiPermintaan]),
+    ),
   };
 }
 

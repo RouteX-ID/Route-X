@@ -59,6 +59,108 @@ const kompatibelProtokol = (
   return provider.kind === preset.kind;
 };
 
+
+// Ronde 20 temuan 1+9: satu klasifikasi vendor
+// Azure/OpenAI dua arah. Endpoint resmi konkret
+// mengalahkan nama teknis; nama hanya sinyal bila
+// endpoint ambigu (relay); display_name dan kind
+// saja tidak pernah memilih vendor. Resource harfiah
+// bernama "resource" / deployment "deployment" ikut
+// tertolak validator — pengorbanan sadar demi
+// placeholder template dikenali.
+type VendorOpenAI = 'azure' | 'openai';
+
+const segmenKonkretAzure = (
+  segmen: string | undefined,
+  placeholder: string,
+): boolean => {
+  if (!segmen) return false;
+  let terurai: string;
+  try {
+    terurai = decodeURIComponent(segmen);
+  } catch {
+    return false;
+  }
+  return (
+    terurai.trim() !== '' &&
+    terurai.toLowerCase() !== placeholder &&
+    !/[\s/{}]/.test(terurai)
+  );
+};
+
+interface InfoAzure {
+  resource: string;
+  deployment: string | undefined;
+  adaDeployments: boolean;
+}
+
+const infoAzure = (u: URL): InfoAzure | null => {
+  const host = u.hostname.toLowerCase();
+  if (!host.endsWith('.openai.azure.com')) return null;
+  const segmen = u.pathname.split('/');
+  const idx = segmen.findIndex((x) => x.toLowerCase() === 'deployments');
+  return {
+    resource: host.slice(0, -'.openai.azure.com'.length),
+    deployment: idx >= 0 ? segmen[idx + 1] : undefined,
+    adaDeployments: idx >= 0,
+  };
+};
+
+// Template preset Azure yang belum diisi: resource
+// RESOURCE dan/atau segmen deployment DEPLOYMENT/
+// kosong/belum konkret pada host Azure.
+const templateAzureBelumDiisi = (u: URL): boolean => {
+  const info = infoAzure(u);
+  if (!info) return false;
+  return (
+    !segmenKonkretAzure(info.resource, 'resource') ||
+    (info.adaDeployments &&
+      !segmenKonkretAzure(info.deployment, 'deployment'))
+  );
+};
+
+const endpointVendorResmi = (baseUrl: string): VendorOpenAI | null => {
+  let u: URL;
+  try {
+    u = new URL((baseUrl || '').trim());
+  } catch {
+    return null;
+  }
+  if (u.hostname.toLowerCase() === 'api.openai.com') return 'openai';
+  // Host Azure template (RESOURCE/DEPLOYMENT) bukan
+  // endpoint konkret: jatuh ke sinyal nama.
+  if (infoAzure(u) && !templateAzureBelumDiisi(u)) return 'azure';
+  return null;
+};
+
+const endpointAzureDeploymentKonkret = (baseUrl: string): boolean => {
+  let u: URL;
+  try {
+    u = new URL((baseUrl || '').trim());
+  } catch {
+    return false;
+  }
+  if (!infoAzure(u) || templateAzureBelumDiisi(u)) return false;
+  const segmen = u.pathname.split('/');
+  return (
+    segmen[1] === 'openai' &&
+    segmen[2] === 'deployments' &&
+    segmenKonkretAzure(segmen[3], 'deployment')
+  );
+};
+
+const vendorDariNama = (name: string): VendorOpenAI | null => {
+  const n = (name || '').trim().toLowerCase();
+  if (/^azure(-openai)?(-\d+)?$/.test(n)) return 'azure';
+  if (/^openai(-main)?(-\d+)?$/.test(n)) return 'openai';
+  return null;
+};
+
+const klasifikasiVendorOpenAI = (p: Provider): VendorOpenAI | null =>
+  p.kind !== 'openai'
+    ? null
+    : endpointVendorResmi(p.base_url || '') ?? vendorDariNama(p.name || '');
+
 export const matchPresetForProvider = (
   provider: Provider | null | undefined
 ): KnownProviderPreset | null => {
@@ -71,6 +173,16 @@ export const matchPresetForProvider = (
 
   const presetGoogle = presetGoogleEfektif(provider);
   if (presetGoogle) return presetGoogle;
+
+  // Ronde 20 temuan 1: kind openai dibagi Azure +
+  // OpenAI — vendor ditentukan klasifikasi bersama,
+  // bukan Pass nama/display/prefix/kind di bawah.
+  if (provider.kind === 'openai') {
+    const vendor = klasifikasiVendorOpenAI(provider);
+    return vendor
+      ? KNOWN_PROVIDERS.find((x) => x.id === vendor) ?? null
+      : null;
+  }
 
   // Pass 2: Kecocokan Persis (Exact Match)
   const byExact = KNOWN_PROVIDERS.find((p) => {
@@ -218,7 +330,9 @@ export const apakahPenyediaManual = (
   const presetAsli = KNOWN_PROVIDERS.some(
     (kp) =>
       p.kind === kp.kind &&
-      endpointCocokPreset(p.base_url || '', kp.baseUrl) &&
+      (kp.id === 'azure'
+        ? endpointAzureDeploymentKonkret(p.base_url || '')
+        : endpointCocokPreset(p.base_url || '', kp.baseUrl)) &&
       [kp.id, kp.name].some((nama) => {
         const dasar = nama.toLowerCase();
         return (
@@ -272,20 +386,30 @@ export const matchExistingProvider = (
     );
   }
 
+  // Ronde 20 temuan 1: target Azure/OpenAI hanya
+  // penyedia vendor sama menurut klasifikasi bersama.
+  // Urutan: endpoint resmi konkret (termasuk pola
+  // deployment Azure) > nama persis > nama bersuffix.
+  if (preset.id === 'azure' || preset.id === 'openai') {
+    const kandidatVendor = daftar.filter(
+      (p) => klasifikasiVendorOpenAI(p) === preset.id,
+    );
+    return (
+      kandidatVendor.find(
+        (p) => endpointVendorResmi(p.base_url || '') === preset.id,
+      ) ??
+      kandidatVendor.find(cocokNamaPersis) ??
+      kandidatVendor.find(
+        (p) => vendorDariNama(p.name || '') === preset.id,
+      ) ??
+      null
+    );
+  }
+
   // Ronde 18 temuan 2: kompatibilitas protokol disaring
   // sebelum nama/URL/prefix pada semua preset; endpoint
   // resmi kompatibel didahulukan dari nama persis.
-  const kandidat = daftar.filter((p) => {
-    if (!kompatibelProtokol(preset, p)) return false;
-    const host = (() => {
-      try { return new URL(p.base_url || '').hostname.toLowerCase(); }
-      catch { return ''; }
-    })();
-    const azure = host.endsWith('.openai.azure.com') || p.name === 'azure-openai';
-    if (preset.id === 'azure') return azure;
-    if (preset.id === 'openai') return !azure;
-    return true;
-  });
+  const kandidat = daftar.filter((p) => kompatibelProtokol(preset, p));
   const byBaseUrl = kandidat.find(cocokEndpoint);
   if (byBaseUrl) return byBaseUrl;
   const byExactName = kandidat.find(cocokNamaPersis);
@@ -375,6 +499,15 @@ export function galatUrlDasar(baseUrlMentah: string): GalatProviderBaru | null {
   // endpoint sah.
   if (/\{[^}]+\}|%7B[^%]+%7D/i.test(baseUrl)) {
     return buatGalat('base_url', 'penyedia.urlDasarTidakValid', { url: baseUrl });
+  }
+  // Ronde 20 temuan 9: template Azure belum diisi
+  // (RESOURCE/DEPLOYMENT, termasuk huruf kecil dan
+  // segmen deployment kosong) bukan endpoint sah —
+  // ditolak sebelum POST, sama seperti {account_id}.
+  if (templateAzureBelumDiisi(parsed)) {
+    return buatGalat('base_url', 'penyedia.urlDasarTidakValid', {
+      url: baseUrl,
+    });
   }
   // Ronde 15 temuan 8: jalur template Cloudflare wajib
   // account ID segmen konkret (tidak kosong/spasi/

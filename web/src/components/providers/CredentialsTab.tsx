@@ -34,6 +34,10 @@ import {
 } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
 import {
+  hapusBaselineEntitasPool,
+  perbaruiBaselineEnabledEntitasPool,
+} from '../../lib/kesehatanPenyedia';
+import {
   umumkanEntitasTerhapus,
   useEntitasTerhapus,
   versiEntitasTerhapus,
@@ -2729,7 +2733,36 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     const provId = selectedProvider.id;
     const sesiAsal = identitasSesiKini();
     try {
-      await api.providers.toggleOAuthSession(provId, session.id, !session.enabled);
+      const hasilToggle = await api.providers.toggleOAuthSession(
+        provId,
+        session.id,
+        !session.enabled,
+      );
+      // Ronde 20 temuan 7: backend mengubah sesi +
+      // kredensial terkait bersamaan — baseline kedua
+      // entitas diperbarui sebelum GET konfirmasi agar
+      // perubahan yang sama tidak dihitung kedua kali.
+      perbaruiBaselineEnabledEntitasPool(
+        sesiAsal,
+        provId,
+        `oauth:${session.id}`,
+        hasilToggle.enabled,
+        `${session.egress_pool_id ?? ''}|${hasilToggle.enabled ? 1 : 0}|${session.credential_id ?? ''}`,
+      );
+      if (session.credential_id) {
+        const terkait = credentials.find(
+          (c) => c.id === session.credential_id,
+        );
+        perbaruiBaselineEnabledEntitasPool(
+          sesiAsal,
+          provId,
+          `cred:${session.credential_id}`,
+          hasilToggle.enabled,
+          terkait
+            ? `${terkait.egress_pool_id ?? ''}|${hasilToggle.enabled ? 1 : 0}`
+            : `?|${hasilToggle.enabled ? 1 : 0}`,
+        );
+      }
       if (identitasSesiKini() !== sesiAsal) return;
       toast.success(!session.enabled ? t('penyedia.akunDiaktifkan', { email: session.account_email }) : t('penyedia.akunDialihkanSiaga', { email: session.account_email }), t('penyedia.statusAkunDiubah'));
       // FE-22: hitungan akun aktif pada ringkasan pool berubah.
@@ -2785,6 +2818,16 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // antrean PUT egress + muat kuota tertunda sesi
       // ini.
       umumkanEntitasTerhapus('sesiOAuth', session.id, sesiAsal);
+      // Ronde 20 temuan 7: baseline sesi + kredensial
+      // terkait yang ikut terhapus dibuang.
+      hapusBaselineEntitasPool(sesiAsal, provId, `oauth:${session.id}`);
+      if (session.credential_id) {
+        hapusBaselineEntitasPool(
+          sesiAsal,
+          provId,
+          `cred:${session.credential_id}`,
+        );
+      }
       invalidasiKuotaSesi(session.id, sesiAsal, provId);
       if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('penyedia.akunDihapusPesan', { email: session.account_email }), t('penyedia.akunDihapus'));

@@ -92,6 +92,15 @@ export function urutanHapusTerakhir(
 ): number {
   return urutanHapusPerEntitas.get(kunciVersiHapus(jenis, id, sesiAsal)) ?? 0;
 }
+
+// Pembungkus khusus penyedia untuk pemanggil .tsx
+// (literal jenis di sana tertangkap sensus i18n).
+export function urutanHapusPenyediaTerakhir(
+  id: string,
+  sesiAsal: string | null,
+): number {
+  return urutanHapusTerakhir('penyedia', id, sesiAsal);
+}
 const kunciVersiHapus = (
   jenis: JenisEntitasTerhapus,
   id: string,

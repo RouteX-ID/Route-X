@@ -23,8 +23,15 @@ import {
   catatSidikDefinisiPool,
   urutanDependensiBerikutnya,
   catatBaselineEntitasPool,
+  hapusBaselineEntitasPool,
 } from './kesehatanPenyedia';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
+import {
+  daftarPoolTerakhirDiterima,
+  terimaDaftarPool,
+  urutanDaftarPoolTerakhirDiterima,
+  urutanPermintaanPoolBerikutnya,
+} from './daftarPool';
 import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
 import {
   umumkanInvalidasiHasilUji,
@@ -185,6 +192,7 @@ export function useDataProviders(opsi: {
   const providers: Provider[] = provsData?.items ?? [];
   const providersTerpotong = !!provsData?.terpotong;
   const providersVersiPermintaan = provsData?.versiPermintaan ?? 0;
+  const providersVersiBaris = provsData?.versiBaris ?? {};
 
   // Review 6450553323: dataUpdatedAt ikut diekspos — reload
   // egress yang isinya identik (rotasi userinfo tertopeng hint
@@ -198,14 +206,26 @@ export function useDataProviders(opsi: {
   const { data: poolsData, dataUpdatedAt: poolsDataUpdatedAt, errorUpdatedAt: poolsErrorUpdatedAt, isError: isPoolsError, isFetching: poolsFetching } = useQuery({
     queryKey: ['egressPools'],
     queryFn: async () => {
+      // Ronde 20 temuan 8: satu pembaca daftar pool
+      // bersama halaman Egress — urutan diambil saat GET
+      // dimulai, hasil basi (bacaan lebih baru sudah
+      // diterima) tidak menimpa cache/registri.
+      const urutan = urutanPermintaanPoolBerikutnya();
       const res = await api.egress.list();
-      return res.items || [];
+      const items = res.items || [];
+      if (terimaDaftarPool(urutan, items)) return items;
+      return daftarPoolTerakhirDiterima()?.items ?? items;
     },
   });
   const egressPools: EgressPool[] = poolsData ?? [];
   useEffect(() => {
     if (poolsData && !isPoolsError) {
-      catatSidikDefinisiPool(identitasSesiKini(), poolsData, true, poolsDataUpdatedAt);
+      catatSidikDefinisiPool(
+        identitasSesiKini(),
+        poolsData,
+        true,
+        urutanDaftarPoolTerakhirDiterima(),
+      );
     }
   }, [poolsData, isPoolsError, poolsDataUpdatedAt]);
 
@@ -225,21 +245,31 @@ export function useDataProviders(opsi: {
 
       await Promise.all(
         providers.map(async (p) => {
-          const urutanRingkasan = urutanDependensiBerikutnya(
+          let gagalKredensial = false;
+          let gagalOAuth = false;
+          // Ronde 20 temuan 6: nomor tiap sumber
+          // dialokasikan tepat sebelum GET-nya dimulai.
+          const urutanCred = urutanDependensiBerikutnya(
             sesiAwalRingkasan,
             p.id,
           );
-          let gagalKredensial = false;
-          let gagalOAuth = false;
-          const [credsRes, oauthRes] = await Promise.all([
-            api.credentials.list(p.id).catch(() => {
-              gagalKredensial = true;
-              return { items: [] as Credential[] };
-            }),
-            api.providers.listOAuthSessions(p.id).catch(() => {
+          const janjiCred = api.credentials.list(p.id).catch(() => {
+            gagalKredensial = true;
+            return { items: [] as Credential[] };
+          });
+          const urutanOAuth = urutanDependensiBerikutnya(
+            sesiAwalRingkasan,
+            p.id,
+          );
+          const janjiOAuth = api.providers
+            .listOAuthSessions(p.id)
+            .catch(() => {
               gagalOAuth = true;
               return { items: [] as OAuthSession[] };
-            }),
+            });
+          const [credsRes, oauthRes] = await Promise.all([
+            janjiCred,
+            janjiOAuth,
           ]);
           const credentials = credsRes.items || [];
           const oauthSessions = oauthRes.items || [];
@@ -267,7 +297,11 @@ export function useDataProviders(opsi: {
               ],
               {
                 parsial: gagalKredensial || gagalOAuth,
-                urutan: urutanRingkasan,
+                poolUtama: p.egress_pool_id ?? null,
+                urutanPerSumber: {
+                  ...(gagalKredensial ? {} : { 'cred:': urutanCred }),
+                  ...(gagalOAuth ? {} : { 'oauth:': urutanOAuth }),
+                },
                 awalanLengkap: [
                   ...(gagalKredensial ? [] : ['cred:']),
                   ...(gagalOAuth ? [] : ['oauth:']),
@@ -363,7 +397,8 @@ export function useDataProviders(opsi: {
   // Error sesi OAuth TERPISAH dari daftarnya: kegagalan memuat tidak boleh
   // lagi ditelan menjadi daftar kosong (audit3 V-FJ-15).
   const [oauthSessionsError, setOauthSessionsError] = useState<string | null>(null);
-  const [urutanRincian, setUrutanRincian] = useState(0);
+  const [urutanRincianCred, setUrutanRincianCred] = useState(0);
+  const [urutanRincianOAuth, setUrutanRincianOAuth] = useState(0);
   const [oauthRincianSiap, setOauthRincianSiap] = useState(false);
   // Ronde 13 temuan 3: DELETE Pool Egress terkonfirmasi
   // memperbarui assignment akun yang SEDANG tampil di
@@ -582,7 +617,10 @@ export function useDataProviders(opsi: {
     // aktif di atas tidak menyentuh kuota provider mana pun.
     opsi.onReloadRincianDimulai(providerId);
     const reqId = ++providerDetailsReqRef.current;
-    setUrutanRincian(
+    // Ronde 20 temuan 6: nomor kredensial dialokasikan
+    // tepat sebelum GET kredensial; nomor OAuth nanti,
+    // tepat sebelum GET OAuth-nya sendiri.
+    setUrutanRincianCred(
       urutanDependensiBerikutnya(identitasSesiKini(), providerId),
     );
     setOauthRincianSiap(false);
@@ -635,6 +673,9 @@ export function useDataProviders(opsi: {
     // kosong — "belum ada sesi" dan "gagal memuat sesi" adalah dua keadaan
     // berbeda dan harus terlihat berbeda (audit3 V-FJ-15).
     if (!masihMilikRincian()) return;
+    setUrutanRincianOAuth(
+      urutanDependensiBerikutnya(identitasSesiKini(), providerId),
+    );
     try {
       const oauthRes = await api.providers.listOAuthSessions(providerId);
       if (!masihMilikRincian()) return;
@@ -853,12 +894,18 @@ export function useDataProviders(opsi: {
     const provId = selectedProvider.id;
     const sesiAsal = identitasSesiKini();
     try {
-      await api.credentials.toggle(provId, cred.id, !cred.enabled);
+      // Ronde 20 temuan 7: baseline dari DTO hasil
+      // toggle, bukan objek sebelum mutasi.
+      const hasilToggle = await api.credentials.toggle(
+        provId,
+        cred.id,
+        !cred.enabled,
+      );
       catatBaselineEntitasPool(
         sesiAsal,
         provId,
         `cred:${cred.id}`,
-        `${cred.egress_pool_id ?? ''}|${!cred.enabled ? 1 : 0}`,
+        `${hasilToggle.egress_pool_id ?? ''}|${hasilToggle.enabled ? 1 : 0}`,
       );
       invalidasiKonfigurasiAktif(provId, sesiAsal);
       if (identitasSesiKini() !== sesiAsal) return;
@@ -914,6 +961,7 @@ export function useDataProviders(opsi: {
       // kredensial ini yang dispatch sesudah DELETE
       // selesai.
       umumkanEntitasTerhapus('kredensial', cred.id, sesiAsal);
+      hapusBaselineEntitasPool(sesiAsal, provId, `cred:${cred.id}`);
       invalidasiKonfigurasiAktif(provId, sesiAsal);
       if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
@@ -1017,6 +1065,7 @@ export function useDataProviders(opsi: {
     providers,
     providersTerpotong,
     providersVersiPermintaan,
+    providersVersiBaris,
     poolsData,
     poolsDataUpdatedAt,
     poolsErrorUpdatedAt,
@@ -1033,7 +1082,8 @@ export function useDataProviders(opsi: {
     providerDetailsLoading,
     detailsProviderId,
     oauthSessionsError,
-    urutanRincian,
+    urutanRincianCred,
+    urutanRincianOAuth,
     oauthRincianSiap,
     togglingProviderIds: togglingProvider.ids,
     syncingIds,

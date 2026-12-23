@@ -342,10 +342,10 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
   it('CTA kosong penyedia biasa membuka tab apikey + label awal Kunci API Utama', () => {
     const PROVIDER = {
       id: 'prov-uji',
-      name: 'uji-provider',
+      name: 'openai-main',
       display_name: 'Provider Uji',
       kind: 'openai',
-      base_url: 'https://api.example.com/v1',
+      base_url: 'https://api.openai.com/v1',
       enabled: true,
       credential_strategy: 'round_robin',
       created_at: '2026-01-01T00:00:00Z',

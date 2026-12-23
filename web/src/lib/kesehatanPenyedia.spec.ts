@@ -5,6 +5,7 @@ import {
   catatPengukuranKesehatan,
   catatPerubahanDefinisiPool,
   catatDependensiPoolPenyedia,
+  catatBaselineEntitasPool,
   catatSnapshotKesehatanServer,
   bersihkanRegistriKesehatanSesi,
   catatSidikDefinisiPool,
@@ -289,5 +290,149 @@ describe('kesehatanPenyedia — baseline per sumber (ronde 19)', () => {
       pemetaanEntitas: { 'oauth:s1': '|1|cred-1' },
     });
     expect(generasiKesehatan(sesi, 'prov-r19')).toBe(g + 1);
+  });
+});
+
+// Blacksmith ronde 20 temuan 6, 7, 10, 11.
+describe('kesehatanPenyedia — watermark per sumber + penanda + batch (ronde 20)', () => {
+  it('#6 sumber basi dilewati, sumber lain tetap diterima; sumber gagal tidak memajukan watermark', () => {
+    const sesi = 'sesi-r20-wm';
+    catatIdentitasSesi(sesi);
+    const uCred1 = urutanDependensiBerikutnya(sesi, 'prov-r20-wm');
+    const uOAuth1 = urutanDependensiBerikutnya(sesi, 'prov-r20-wm');
+    catatDependensiPoolPenyedia(sesi, 'prov-r20-wm', ['pool-utama'], {
+      pemetaanEntitas: { 'cred:k1': 'pool-a|1', 'oauth:s1': 'pool-b|1|c1' },
+      awalanLengkap: ['cred:', 'oauth:'],
+      urutanPerSumber: { 'cred:': uCred1, 'oauth:': uOAuth1 },
+    });
+    const g0 = generasiKesehatan(sesi, 'prov-r20-wm');
+    // Cred basi (nomor lama) + OAuth segar berubah:
+    // hanya OAuth yang diterapkan + menginvalidasi.
+    const uOAuth2 = urutanDependensiBerikutnya(sesi, 'prov-r20-wm');
+    catatDependensiPoolPenyedia(sesi, 'prov-r20-wm', ['pool-utama'], {
+      pemetaanEntitas: { 'cred:k1': 'pool-z|1', 'oauth:s1': 'pool-c|1|c1' },
+      awalanLengkap: ['cred:', 'oauth:'],
+      urutanPerSumber: { 'cred:': uCred1 - 1, 'oauth:': uOAuth2 },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r20-wm')).toBe(g0 + 1);
+    // Baseline cred masih pool-a: bacaan segar nilai lama
+    // tidak menginvalidasi.
+    const uCred2 = urutanDependensiBerikutnya(sesi, 'prov-r20-wm');
+    catatDependensiPoolPenyedia(sesi, 'prov-r20-wm', ['pool-utama'], {
+      pemetaanEntitas: { 'cred:k1': 'pool-a|1' },
+      awalanLengkap: ['cred:'],
+      urutanPerSumber: { 'cred:': uCred2 },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r20-wm')).toBe(g0 + 1);
+    catatIdentitasSesi(null);
+  });
+
+  it('#7 baseline mutasi lokal: Set ikut, GET pra-mutasi ditolak, GET konfirmasi sama tidak invalidasi kedua', () => {
+    const sesi = 'sesi-r20-baseline';
+    catatIdentitasSesi(sesi);
+    const u1 = urutanDependensiBerikutnya(sesi, 'prov-r20-bl');
+    catatDependensiPoolPenyedia(sesi, 'prov-r20-bl', ['pool-utama'], {
+      pemetaanEntitas: { 'cred:k1': 'pool-a|1' },
+      awalanLengkap: ['cred:'],
+      urutanPerSumber: { 'cred:': u1 },
+    });
+    // GET pra-mutasi dialokasikan sebelum toggle lokal.
+    const uPra = urutanDependensiBerikutnya(sesi, 'prov-r20-bl');
+    catatBaselineEntitasPool(sesi, 'prov-r20-bl', 'cred:k1', 'pool-a|0');
+    const g0 = generasiKesehatan(sesi, 'prov-r20-bl');
+    // GET pra-mutasi tiba belakangan: ditolak watermark.
+    catatDependensiPoolPenyedia(sesi, 'prov-r20-bl', ['pool-utama'], {
+      pemetaanEntitas: { 'cred:k1': 'pool-a|1' },
+      awalanLengkap: ['cred:'],
+      urutanPerSumber: { 'cred:': uPra },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r20-bl')).toBe(g0);
+    // GET konfirmasi pascamutasi nilai sama: bukan perubahan.
+    const uKonf = urutanDependensiBerikutnya(sesi, 'prov-r20-bl');
+    catatDependensiPoolPenyedia(sesi, 'prov-r20-bl', ['pool-utama'], {
+      pemetaanEntitas: { 'cred:k1': 'pool-a|0' },
+      awalanLengkap: ['cred:'],
+      urutanPerSumber: { 'cred:': uKonf },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r20-bl')).toBe(g0);
+    // Set dependensi ikut baseline: edit pool-a
+    // menginvalidasi penyedia ini.
+    catatSidikDefinisiPool(
+      sesi,
+      [{ id: 'pool-a', kind: 'http', enabled: true }],
+      false,
+    );
+    catatPerubahanDefinisiPool(sesi, 'pool-a', 'edit');
+    expect(generasiKesehatan(sesi, 'prov-r20-bl')).toBe(g0 + 1);
+    catatIdentitasSesi(null);
+  });
+
+  it('#10 penanda edit/ambigu + absen invalidasi lagi; delete-confirmed tidak', () => {
+    const sesi = 'sesi-r20-penanda';
+    catatIdentitasSesi(sesi);
+    for (const [prov, pool, jenis] of [
+      ['prov-r20-edit', 'pool-edit', 'edit'],
+      ['prov-r20-del', 'pool-del', 'delete-confirmed'],
+      ['prov-r20-amb', 'pool-amb', 'ambiguous'],
+    ] as const) {
+      catatDependensiPoolPenyedia(sesi, prov, [pool], {
+        pemetaanEntitas: {},
+        awalanLengkap: ['cred:', 'oauth:'],
+      });
+      catatSidikDefinisiPool(sesi, [{ id: pool, kind: 'http', enabled: true }], false);
+      const g0 = generasiKesehatan(sesi, prov);
+      catatPerubahanDefinisiPool(sesi, pool, jenis);
+      expect(generasiKesehatan(sesi, prov)).toBe(g0 + 1);
+      // Daftar lengkap berikutnya: pool absen.
+      catatSidikDefinisiPool(sesi, [], true);
+      expect(generasiKesehatan(sesi, prov)).toBe(
+        jenis === 'delete-confirmed' ? g0 + 1 : g0 + 2,
+      );
+    }
+    catatIdentitasSesi(null);
+  });
+
+  it('#11 satu daftar banyak pool berubah: invalidasi + publikasi sekali per penyedia', () => {
+    const sesi = 'sesi-r20-batch';
+    catatIdentitasSesi(sesi);
+    const provs = Array.from({ length: 100 }, (_, i) => `prov-r20-b${i}`);
+    for (const prov of provs) {
+      catatDependensiPoolPenyedia(sesi, prov, ['pool-b1'], {
+        pemetaanEntitas: { 'cred:k1': 'pool-b2|1', 'oauth:s1': 'pool-b3|1|c1' },
+        awalanLengkap: ['cred:', 'oauth:'],
+      });
+    }
+    catatSidikDefinisiPool(
+      sesi,
+      [
+        { id: 'pool-b1', kind: 'http', enabled: true },
+        { id: 'pool-b2', kind: 'http', enabled: true },
+        { id: 'pool-b3', kind: 'http', enabled: true },
+      ],
+      false,
+    );
+    let render = 0;
+    renderHook(() => {
+      render += 1;
+      return usePenandaKesehatanBelumTerverifikasi();
+    });
+    const renderAwal = render;
+    const g0 = generasiKesehatan(sesi, provs[0]);
+    act(() => {
+      catatSidikDefinisiPool(
+        sesi,
+        [
+          { id: 'pool-b1', kind: 'http', enabled: false },
+          { id: 'pool-b2', kind: 'http', enabled: false },
+          { id: 'pool-b3', kind: 'http', enabled: false },
+        ],
+        false,
+      );
+    });
+    for (const prov of provs) {
+      expect(generasiKesehatan(sesi, prov)).toBe(g0 + 1);
+    }
+    expect(render).toBe(renderAwal + 1);
+    catatIdentitasSesi(null);
   });
 });

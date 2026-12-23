@@ -44,6 +44,10 @@ import {
 import { identitasSesiKini } from '../lib/identitasSesi';
 import { QueryClientContext } from '@tanstack/react-query';
 import { muatDaftarProvider } from '../lib/daftarProvider';
+import {
+  urutanHapusKini,
+  urutanHapusPenyediaTerakhir,
+} from '../lib/entitasTerhapus';
 import { presetGoogleEfektif } from '../components/providers/providerMatching';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
@@ -253,6 +257,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       const seq = ++loadSeqRef.current;
       const seqBersama = ++seqBersamaRef.current;
       const sesiAwalMuat = identitasSesiKini();
+      // Ronde 20 temuan 3: batas penghapusan ditangkap
+      // SEBELUM GET daftar dimulai — DELETE yang
+      // terkonfirmasi selagi sumber lain tertahan tidak
+      // boleh dihidupkan kembali hasil pra-DELETE ini.
+      const batasHapusAwal = urutanHapusKini();
       const jendelaDiminta = timeWindow;
       const metrikDiminta = metricType;
       // B-322: polling berkala adalah penyegaran LATAR — memakai
@@ -333,44 +342,98 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         }
 
         if (provOk && provRes.status === 'fulfilled') {
-          const pItems = provRes.value.items || [];
-          setProviders(pItems);
-          // Ronde 19 temuan 2: penerimaan daftar bersama
-          // berversi. Daftar lengkap mengganti keanggotaan
-          // (hapus terbukti), daftar terpotong digabung
-          // konservatif, bacaan lebih tua dilewati.
-          queryClientDasbor?.setQueryData(
-            ['providers'],
-            (lama: { items: Provider[]; terpotong?: boolean; versiPermintaan?: number } | undefined) => {
-              if (!lama?.items) return undefined;
-              if ((lama.versiPermintaan ?? 0) > provRes.value.versiPermintaan) {
-                return undefined;
-              }
-              const petaLama = new Map(lama.items.map((x) => [x.id, x]));
-              const pilihBaris = (baru: Provider): Provider => {
-                const ada = petaLama.get(baru.id);
-                return ada &&
-                  Date.parse(ada.updated_at || '') >
-                    Date.parse(baru.updated_at || '')
-                  ? ada
-                  : baru;
+          // Ronde 20 temuan 3: saring penyedia yang DELETE-
+          // nya terkonfirmasi sesudah GET ini dimulai;
+          // satu hasil penerimaan yang sama dipakai state
+          // lokal dan cache bersama.
+          const pItems = (provRes.value.items || []).filter(
+            (x) =>
+              urutanHapusPenyediaTerakhir(x.id, sesiAwalMuat) <=
+              batasHapusAwal,
+          );
+          type DataDaftar = {
+            items: Provider[];
+            terpotong?: boolean;
+            versiPermintaan?: number;
+            versiBaris?: Record<string, number>;
+          };
+          const lama = queryClientDasbor?.getQueryData<DataDaftar>([
+            'providers',
+          ]);
+          if (!lama?.items) {
+            setProviders(pItems);
+          } else if (
+            (lama.versiPermintaan ?? 0) > provRes.value.versiPermintaan
+          ) {
+            // Bacaan lebih tua dari cache: hasil penerimaan
+            // adalah cache itu sendiri, bukan bacaan ini —
+            // tetap disaring DELETE terkonfirmasi sesudah
+            // GET ini dimulai.
+            setProviders(
+              lama.items.filter(
+                (x) =>
+                  urutanHapusPenyediaTerakhir(x.id, sesiAwalMuat) <=
+                  batasHapusAwal,
+              ),
+            );
+          } else {
+            const petaLama = new Map(lama.items.map((x) => [x.id, x]));
+            const pilihBaris = (baru: Provider): Provider => {
+              const ada = petaLama.get(baru.id);
+              return ada &&
+                Date.parse(ada.updated_at || '') >
+                  Date.parse(baru.updated_at || '')
+                ? ada
+                : baru;
+            };
+            let hasil: DataDaftar;
+            if (!provRes.value.terpotong) {
+              hasil = {
+                items: pItems.map(pilihBaris),
+                terpotong: false,
+                versiPermintaan: provRes.value.versiPermintaan,
+                versiBaris: Object.fromEntries(
+                  pItems.map((x) => [x.id, provRes.value.versiPermintaan]),
+                ),
               };
-              if (!provRes.value.terpotong) {
-                return {
-                  items: pItems.map(pilihBaris),
-                  terpotong: false,
-                  versiPermintaan: provRes.value.versiPermintaan,
-                };
+            } else {
+              // Ronde 20 temuan 4: baris retensi yang tidak
+              // dibaca permintaan terpotong ini
+              // mempertahankan versi observasi lamanya —
+              // versi gabungan baru tidak menggugurkan
+              // overlay mutasi lokal atas baris itu.
+              const peta = new Map(
+                lama.items
+                  .filter(
+                    (x) =>
+                      urutanHapusPenyediaTerakhir(x.id, sesiAwalMuat) <=
+                      batasHapusAwal,
+                  )
+                  .map((x) => [x.id, x]),
+              );
+              const versiBaris: Record<string, number> = {
+                ...(lama.versiBaris ??
+                  Object.fromEntries(
+                    lama.items.map((x) => [
+                      x.id,
+                      lama.versiPermintaan ?? 0,
+                    ]),
+                  )),
+              };
+              for (const baru of pItems) {
+                peta.set(baru.id, pilihBaris(baru));
+                versiBaris[baru.id] = provRes.value.versiPermintaan;
               }
-              const peta = new Map(lama.items.map((x) => [x.id, x]));
-              for (const baru of pItems) peta.set(baru.id, pilihBaris(baru));
-              return {
+              hasil = {
                 items: [...peta.values()],
                 terpotong: true,
                 versiPermintaan: provRes.value.versiPermintaan,
+                versiBaris,
               };
-            },
-          );
+            }
+            setProviders(hasil.items);
+            queryClientDasbor?.setQueryData(['providers'], hasil);
+          }
           setProvidersPernahDimuat(true);
           setProvidersTerpotong(provRes.value.terpotong);
         } else {

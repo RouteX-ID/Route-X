@@ -11,7 +11,10 @@ import { useToast } from '../context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { QueryError } from '../components/common/QueryError';
 import { keadaanMuat } from '../lib/keadaanMuat';
-import { catatPerubahanDefinisiPool } from '../lib/kesehatanPenyedia';
+import {
+  catatPerubahanDefinisiPool,
+  type JenisPenandaMutasiPool,
+} from '../lib/kesehatanPenyedia';
 import {
   EgressProbeFeedback,
   EgressPoolCard,
@@ -26,6 +29,11 @@ import { segarkanDaftarProvider } from '../lib/daftarProvider';
 import { segarkanRingkasanPool } from '../lib/useDataProviders';
 import { identitasSesiKini, useIdentitasSesi } from '../lib/identitasSesi';
 import { catatSidikDefinisiPool } from '../lib/kesehatanPenyedia';
+import {
+  daftarPoolTerakhirDiterima,
+  terimaDaftarPool,
+  urutanPermintaanPoolBerikutnya,
+} from '../lib/daftarPool';
 import {
   umumkanEntitasTerhapus,
   useEntitasTerhapus,
@@ -510,11 +518,26 @@ const IsiEgress: React.FC = () => {
   const loadPools = async (rekonsiliasiProbe = false) => {
     const seq = ++loadSeqRef.current;
     const sesiAwalLoad = identitasSesiKini();
-    const urutanLoad = Date.now();
+    // Ronde 20 temuan 8: urutan pembaca bersama diambil
+    // saat GET dimulai (bukan Date.now() lokal halaman).
+    const urutanLoad = urutanPermintaanPoolBerikutnya();
     setIsLoading(true);
     try {
       const res = await api.egress.list();
       if (seq <= versiDataTampilRef.current) return;
+      // Ronde 20 temuan 8: bacaan yang dimulai lebih lama
+      // dari bacaan terakhir yang diterima jalur mana pun
+      // adalah basi — tidak menilai panel, tidak menimpa
+      // cache/registri; daftar tampil diselaraskan ke
+      // hasil diterima terakhir.
+      if (!terimaDaftarPool(urutanLoad, res.items || [])) {
+        const terakhir = daftarPoolTerakhirDiterima();
+        if (terakhir) {
+          poolsRef.current = terakhir.items;
+          setPools(terakhir.items);
+        }
+        return;
+      }
       versiDataTampilRef.current = seq;
       // Sapuan review 6450553323 + 6454452066: data reload
       // biasa yang diterapkan sesudah banner probe terpasang
@@ -728,6 +751,16 @@ const IsiEgress: React.FC = () => {
       });
       poolsRef.current = res.items || [];
       setPools(res.items || []);
+      // Ronde 20 temuan 8: hasil diterima (penjaga di
+      // kepala loadPools) diterapkan ke cache
+      // ['egressPools'] bersama + registri sidik —
+      // refresh Egress yang membuktikan pool terhapus
+      // langsung menghilangkan pool itu dari pilihan
+      // Penyedia/wisaya, tidak menunggu staleTime.
+      queryClient.setQueryData<EgressPool[]>(
+        ['egressPools'],
+        res.items || [],
+      );
       if (identitasSesiKini() === sesiAwalLoad) {
         catatSidikDefinisiPool(sesiAwalLoad, res.items || [], true, urutanLoad);
       }
@@ -869,11 +902,15 @@ const IsiEgress: React.FC = () => {
   // tetap di segarkanKueriEgress.
   usePenerimaMutasiHalaman(
     'egress',
-    (poolBerubahId, termasukPenyedia, idTerhapus, jalurBerubah) => {
+    (poolBerubahId, termasukPenyedia, idTerhapus, jalurBerubah, jenisMutasi) => {
       if (poolBerubahId) {
         tandaiProbeFeedbackHistoris(poolBerubahId);
         if (jalurBerubah !== false) {
-          catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+          catatPerubahanDefinisiPool(
+            identitasSesiKini(),
+            poolBerubahId,
+            idTerhapus ? 'delete-confirmed' : jenisMutasi,
+          );
         }
       }
       segarkanKueriEgress(termasukPenyedia, poolBerubahId, idTerhapus);
@@ -886,6 +923,7 @@ const IsiEgress: React.FC = () => {
     termasukPenyedia = false,
     idTerhapus?: string,
     jalurBerubah = true,
+    jenisMutasi: JenisPenandaMutasiPool = 'ambiguous',
   ) => {
     // Ronde 10 temuan 5: penyelesaian sesi lama tidak
     // menginvalidasi query bersama sesi pengganti.
@@ -895,13 +933,17 @@ const IsiEgress: React.FC = () => {
         ? penerimaMutasiHalamanAktif('egress', sesiAsal)
         : null;
     if (penerima) {
-      penerima(poolBerubahId, termasukPenyedia, idTerhapus, jalurBerubah);
+      penerima(poolBerubahId, termasukPenyedia, idTerhapus, jalurBerubah, jenisMutasi);
       return;
     }
     if (poolBerubahId) {
       tandaiProbeFeedbackHistoris(poolBerubahId);
       if (jalurBerubah) {
-        catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+        catatPerubahanDefinisiPool(
+          identitasSesiKini(),
+          poolBerubahId,
+          idTerhapus ? 'delete-confirmed' : jenisMutasi,
+        );
       }
     }
     segarkanKueriEgress(termasukPenyedia, poolBerubahId, idTerhapus);
@@ -1401,8 +1443,15 @@ const IsiEgress: React.FC = () => {
       <EditEgressDrawer
         pool={editingPool}
         onClose={() => setEditingPool(null)}
-        onSuccess={(sesiAsal, poolId, jalurBerubah) =>
-          tanganiMutasiPool(sesiAsal, poolId, false, undefined, jalurBerubah)
+        onSuccess={(sesiAsal, poolId, jalurBerubah, jenisMutasi) =>
+          tanganiMutasiPool(
+            sesiAsal,
+            poolId,
+            false,
+            undefined,
+            jalurBerubah,
+            jenisMutasi ?? 'edit',
+          )
         }
       />
 

@@ -3644,10 +3644,16 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
     // jadi keberadaannya bukan bukti uji baru mendarat —
     // tunggu labelnya benar-benar hilang (determinisme;
     // asersi sesaat di sini pernah flake di CI).
-    await vi.waitFor(() =>
-      expect(
-        screen.queryByText(/konfigurasi kini belum terverifikasi/),
-      ).toBeNull(),
+    // Ronde 20: vi.waitFor bawaan 1 dtk, jauh di bawah
+    // asyncUtilTimeout 10 dtk — di CI beban penuh rantai
+    // klik→uji→state melewati 1 dtk dan uji ini flake
+    // (run 51334981663). Asersi sama, tunggu sejajar.
+    await vi.waitFor(
+      () =>
+        expect(
+          screen.queryByText(/konfigurasi kini belum terverifikasi/),
+        ).toBeNull(),
+      { timeout: 10000 },
     );
     expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
     expect(
@@ -10821,8 +10827,15 @@ describe('Blacksmith ronde 14 — probe gagal, historis ambigu, hostname upperca
       ...PROV_A, last_health_status: 'healthy', last_latency_ms: 10,
     } as Provider;
     mockListAll.mockResolvedValue({ items: [provSehat, PROV_B] });
+    // Sesi unik: penanda kesehatan uji sebelumnya atas
+    // prov-a tidak boleh membuat kartu awal Netral.
+    const { catatIdentitasSesi } = await import('../lib/identitasSesi');
+    catatIdentitasSesi('sesi-r14-probe-gagal');
     render(bungkus(<Providers />));
-    await screen.findByTestId('provider-card-Provider Alpha');
+    const kartuAwal = await screen.findByTestId(
+      'provider-card-Provider Alpha',
+    );
+    await vi.waitFor(() => expect(kartuAwal.textContent).toContain('Sehat'));
     const { umumkanKonfigurasiAktif } = await import(
       '../lib/penerimaKonfigurasiPenyedia'
     );
@@ -10835,7 +10848,7 @@ describe('Blacksmith ronde 14 — probe gagal, historis ambigu, hostname upperca
     await vi.waitFor(() =>
       expect(
         screen.getByTestId('provider-card-Provider Alpha').textContent,
-      ).not.toContain('Sehat'),
+      ).toContain('Netral'),
     );
     mockProbe.mockRejectedValue(new Error('jaringan putus'));
     await act(async () => {
@@ -11057,5 +11070,142 @@ describe('Blacksmith ronde 14 — kuota pool terhapus lintas drawer', () => {
     expect(
       screen.queryByText('Tidak ada grup kuota pada respons ini.'),
     ).toBeNull();
+  });
+});
+
+// Blacksmith ronde 20 temuan 5.
+describe('Blacksmith ronde 20 — dialek Google masuk sidik inferensi', () => {
+  const provGoogle = (name: string, display_name = 'Provider Alpha'): Provider => ({
+    ...PROV_A,
+    name,
+    display_name,
+    kind: 'google',
+    base_url: 'https://generativelanguage.googleapis.com/v1beta',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({
+      items: [
+        {
+          id: 'pm-a',
+          model_id: 'model-alpha',
+          provider_id: 'prov-a',
+          upstream_model_name: 'model-alpha',
+          enabled: true,
+          created_at: '2026-01-01T00:00:00Z',
+        } as ProviderModel,
+      ],
+    });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+  });
+
+  const renderDenganKlien = () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>,
+    );
+    return queryClient;
+  };
+
+  const ujiSukses = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    const uji = await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    await vi.waitFor(() => expect(uji).not.toBeDisabled(), { timeout: 10000 });
+    await act(async () => {
+      fireEvent.click(uji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  };
+
+  it('nama teknis corp → antigravity-corp menggugurkan hasil uji lama', async () => {
+    mockListAll.mockResolvedValue({ items: [provGoogle('corp'), PROV_B] });
+    const queryClient = renderDenganKlien();
+    await ujiSukses();
+
+    mockListAll.mockResolvedValue({
+      items: [provGoogle('antigravity-corp'), PROV_B],
+    });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['providers'] });
+    });
+    await vi.waitFor(
+      () =>
+        expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull(),
+      { timeout: 10000 },
+    );
+  });
+
+  it('perubahan display_name saja tidak menggugurkan hasil uji', async () => {
+    mockListAll.mockResolvedValue({ items: [provGoogle('corp'), PROV_B] });
+    const queryClient = renderDenganKlien();
+    await ujiSukses();
+
+    mockListAll.mockResolvedValue({
+      items: [provGoogle('corp', 'Provider Alpha Baru'), PROV_B],
+    });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['providers'] });
+    });
+    await act(async () => {});
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  });
+});
+
+// Blacksmith ronde 20 temuan 8.
+describe('Blacksmith ronde 20 — refresh Egress menyegarkan cache pool Penyedia', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
+    mockModels.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+  });
+
+  it('pool terhapus eksternal hilang dari pilihan Pengaturan sesudah refresh Egress', async () => {
+    render(bungkus(<><Providers /><Egress /></>));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+
+    // Konsol lain menghapus Pool Alpha; refresh Egress
+    // membaca daftar tanpa pool itu.
+    mockEgressList.mockResolvedValue({ items: [POOL_B] });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Muat ulang daftar pool egress' }),
+      );
+    });
+    await vi.waitFor(
+      () => expect(screen.queryByText('Pool Alpha')).toBeNull(),
+      { timeout: 10000 },
+    );
+
+    // Kembali ke Penyedia dalam jendela staleTime: pool
+    // terhapus tidak tersedia sebagai pilihan aktif.
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    expect(
+      await screen.findByRole('button', { name: /Pool Beta/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Pool Alpha/ })).toBeNull();
   });
 });

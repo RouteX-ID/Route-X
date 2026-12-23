@@ -538,3 +538,62 @@ describe('SettingsTab — koreksi skema/host kapital (ronde 17)', () => {
     expect(screen.queryByLabelText(/URL Dasar/)).toBeNull();
   });
 });
+
+// Blacksmith ronde 20 temuan 2.
+describe('SettingsTab — URL kapital tak disentuh tidak ikut terkirim (ronde 20)', () => {
+  const propsKapital = (update: ReturnType<typeof vi.fn>) => ({
+    ...propsDasar(),
+    isManualProvider: true,
+    selectedProvider: {
+      ...PROVIDER,
+      kind: 'google',
+      name: 'antigravity-uji',
+      base_url: 'HTTPS://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+    },
+    api: { providers: { update } } as unknown as SettingsTabProps['api'],
+  });
+
+  it('edit nama saja menghasilkan tepat { display_name }', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsKapital(update)} />);
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama Baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-1', { display_name: 'Nama Baru' }),
+    );
+  });
+
+  it('koreksi kapital URL saja mengirim URL kanonis', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsKapital(update)} />);
+    fireEvent.change(screen.getByLabelText(/URL Dasar/), {
+      target: { value: 'https://daily-cloudcode-pa.googleapis.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-1', {
+        base_url: 'https://daily-cloudcode-pa.googleapis.com',
+      }),
+    );
+  });
+
+  it('koreksi URL bersama nama mengirim keduanya', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsKapital(update)} />);
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama Baru' },
+    });
+    fireEvent.change(screen.getByLabelText(/URL Dasar/), {
+      target: { value: 'https://daily-cloudcode-pa.googleapis.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-1', {
+        display_name: 'Nama Baru',
+        base_url: 'https://daily-cloudcode-pa.googleapis.com',
+      }),
+    );
+  });
+});

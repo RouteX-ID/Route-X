@@ -122,6 +122,7 @@ describe('EditEgressDrawer — payload parsial (ronde 17)', () => {
       null,
       'pool-1',
       false,
+      'edit',
     );
   });
 });

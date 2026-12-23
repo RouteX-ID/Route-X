@@ -33,7 +33,14 @@ export interface EditEgressDrawerProps {
   pool: EgressPool | null;
   isOpen?: boolean;
   onClose: () => void;
-  onSuccess: (sesiAsal: string | null, poolId: string, jalurBerubah: boolean) => void;
+  onSuccess: (
+    sesiAsal: string | null,
+    poolId: string,
+    jalurBerubah: boolean,
+    // Ronde 20 temuan 10: edit terkonfirmasi vs galat
+    // ambigu yang mungkin terapan di server.
+    jenisMutasi?: 'edit' | 'ambiguous',
+  ) => void;
 }
 
 const INITIAL_EDIT_FORM: EditEgressFormData = {
@@ -193,7 +200,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       if (identitasSesiKini() === sesiAsalSimpan) {
         toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
       }
-      onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah);
+      onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah, 'edit');
       if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalSimpan) onClose();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
@@ -217,7 +224,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       // berjalan agar bukti lama tidak diklaim bukti
       // konfigurasi baru.
       if (!galatTanpaPerubahan(err) || formKotorSaatSubmit) {
-        onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah);
+        onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah, 'ambiguous');
       }
     } finally {
       pendingSimpan.selesai(kunciSimpan);
