@@ -71,6 +71,39 @@ export async function rekonsiliasiPoolHilang(
   // menilai keadaan kini (panel probe Egress ber-urutan
   // sama tidak dipangkas bacaan pra-entri).
   if (urutanMulai < urutanPermintaanPoolTerakhirDiterbitkan()) return;
+  // Hanya assignment yang benar-benar direferensikan
+  // cache yang membenarkan cancel+patch; tanpa itu
+  // pengumuman saja (drawer/draf yatim), fetch daftar
+  // penyedia yang terbang tidak dibatalkan.
+  const direferensikan =
+    (dataPenyedia?.items ?? []).some(
+      (p) => p.egress_pool_id && target.has(p.egress_pool_id),
+    ) ||
+    queryClient
+      .getQueryCache()
+      .findAll({ queryKey: ['providersPoolSummary'] })
+      .some((kueri) => {
+        const data = kueri.state.data as
+          | Record<string, RingkasanCache>
+          | undefined;
+        if (!data || typeof data !== 'object') return false;
+        return Object.values(data).some((ringkasan) =>
+          [
+            ...(ringkasan.credentials ?? []),
+            ...(ringkasan.oauthSessions ?? []),
+          ].some(
+            (akun) =>
+              akun.egress_pool_id && target.has(akun.egress_pool_id),
+          ),
+        );
+      });
+  if (!direferensikan) {
+    for (const poolId of target) {
+      lepaskanOverlayPoolHilang(sesi, poolId);
+      umumkanEntitasTerhapus('poolEgress', poolId, sesi);
+    }
+    return;
+  }
   await Promise.all([
     queryClient.cancelQueries({ queryKey: ['providers'] }),
     queryClient.cancelQueries({ queryKey: ['providersPoolSummary'] }),
