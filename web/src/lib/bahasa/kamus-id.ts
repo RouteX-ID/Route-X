@@ -877,6 +877,7 @@ export const kamusId = {
   'penyedia.jalurKeluarOpsional': 'Jalur Keluar (Proksi Egress) Opsional',
   'penyedia.ikutiPenyediaLangsung': 'Ikuti Penyedia / Langsung (Bawaan)',
   'penyedia.poolTidakTersedia': 'Pool pilihan ({id}) tidak tersedia lagi — pilih jalur keluar lain.',
+  'penyedia.targetTidakTersedia': 'Penyedia tujuan ({nama}) tidak tersedia lagi — akun tidak ditambahkan. Muat ulang daftar lalu pilih penyedia lain.',
   'penyedia.kunciWajibTambahAkun': 'Kunci wajib diisi untuk menambah akun ke penyedia yang sudah ada.',
   'penyedia.ikutiPenyediaDeskripsiModal': 'Koneksi langsung dari server atau pool bawaan penyedia',
   'penyedia.protokolRegion': 'Protokol: {protokol} · Region: {region}',

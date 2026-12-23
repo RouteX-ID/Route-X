@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
-import type { KnownProviderPreset } from './ProviderIcons';
+import { KNOWN_PROVIDERS, type KnownProviderPreset } from './ProviderIcons';
 import type { PetunjukEkstraksi } from '../../utils/authExtractor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
@@ -60,6 +60,24 @@ export interface TabAutentikasiProviderProps {
   children?: React.ReactNode;
 }
 
+// Ronde 12 temuan 10: host loopback dinilai dari hostname
+// URL terurai — tulisan localhost di query/path host
+// remote bukan socket lokal.
+const merupakanHostLoopback = (url: string): boolean => {
+  try {
+    const host = new URL(url.trim()).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return (
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host === '::1' ||
+      host === '0.0.0.0' ||
+      /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
   authTab,
   setAuthTab,
@@ -84,6 +102,23 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
   children,
 }) => {
   const { t } = useBahasa();
+  // Ronde 12 temuan 5: panel Google OAuth hanya memakai
+  // panduan preset OAuth Google (Antigravity); preset
+  // console_token/local_socket lain tidak menyuruh
+  // membuat API key konsol di panel yang submit-nya
+  // oauthExchange. Petunjuk konsol tetap di panel API key
+  // lewat apiKeyHelpKey.
+  const panduanOAuth =
+    currentPreset?.id === 'antigravity'
+      ? currentPreset
+      : KNOWN_PROVIDERS.find((preset) => preset.id === 'antigravity');
+  // Ronde 12 temuan 10: satu keputusan socket lokal untuk
+  // banner + kewajiban kunci — penyedia kustom loopback
+  // tambah akun sama wajibnya dengan preset lokal.
+  const socketLokal =
+    currentPreset?.authLoginType === 'local_socket' ||
+    merupakanHostLoopback(baseUrl);
+  const wajibLokal = kunciWajibTambahAkun && socketLokal;
   return (
     <>
     {/* TAB AUTENTIKASI: API KEY VS GOOGLE OAUTH */}
@@ -168,7 +203,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
                 type={showApiKey ? 'text' : 'password'}
                 required={kunciWajib}
                 autoComplete="off"
-                placeholder={!kunciWajibTambahAkun && currentPreset?.apiKeyPlaceholderKey ? t(currentPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderKunciRahasia')}
+                placeholder={!wajibLokal && currentPreset?.apiKeyPlaceholderKey ? t(currentPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderKunciRahasia')}
                 value={quickApiKey}
                 onChange={(e) => setQuickApiKey(e.target.value)}
                 aria-invalid={galatToken ? true : undefined}
@@ -197,7 +232,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
                 {t('penyedia.tokenWajib')}
               </GalatField>
             )}
-            {kunciWajibTambahAkun && (
+            {wajibLokal && (
               <p className="text-label text-text-muted">
                 {t('penyedia.kunciWajibTambahAkun')}
               </p>
@@ -209,16 +244,17 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
           </div>
 
           {/* Local Socket Zero-Config Hint */}
-          {(currentPreset?.authLoginType === 'local_socket' || (!currentPreset && (baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1')))) && (
+          {socketLokal && (
             <div className="pt-2 border-t border-border/50 space-y-2">
               <div className="flex items-center gap-2 text-text-primary font-semibold text-xs">
                 <Server className="w-4 h-4 text-accent-text" aria-hidden="true" />
                 <span>{t('penyedia.socketLokalJudul')}</span>
               </div>
               <p className="text-label text-text-muted">
-                {kunciWajibTambahAkun
+                {wajibLokal
                   ? t('penyedia.petunjukSocketLokalTambahAkun')
-                  : currentPreset?.authInstructionsKey
+                  : currentPreset?.authLoginType === 'local_socket' &&
+                      currentPreset.authInstructionsKey
                     ? t(currentPreset.authInstructionsKey)
                     : t('penyedia.petunjukSocketLokal')}
               </p>
@@ -281,13 +317,13 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
               <div>
                 <p className="font-semibold text-text-primary">{t('penyedia.bukaOtorisasiGoogle')}</p>
                 <p className="text-label text-text-muted mt-0.5">
-                  {currentPreset?.authInstructionsKey
-                    ? t(currentPreset.authInstructionsKey)
+                  {panduanOAuth?.authInstructionsKey
+                    ? t(panduanOAuth.authInstructionsKey)
                     : t('penyedia.petunjukOtorisasiGoogle')}
                 </p>
                 <a
                   href={
-                    currentPreset?.authLoginUrl ||
+                    panduanOAuth?.authLoginUrl ||
                     'https://accounts.google.com/o/oauth2/v2/auth?client_id=1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com&redirect_uri=http://localhost:4567&response_type=code&scope=https://www.googleapis.com/auth/cloud-platform%20https://www.googleapis.com/auth/userinfo.email%20https://www.googleapis.com/auth/userinfo.profile%20openid&access_type=offline&prompt=consent'
                   }
                   target="_blank"
@@ -295,7 +331,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
                   className="inline-flex items-center gap-1.5 mt-2 px-3 py-2 rounded-lg bg-accent text-white font-semibold text-xs hover:opacity-90 transition-opacity min-h-[44px] sm:min-h-[38px]"
                   aria-label={t('penyedia.masukGoogleAria')}
                 >
-                  <span>{currentPreset?.authLoginLabelKey ? t(currentPreset.authLoginLabelKey) : t('penyedia.masukGoogle')}</span>
+                  <span>{panduanOAuth?.authLoginLabelKey ? t(panduanOAuth.authLoginLabelKey) : t('penyedia.masukGoogle')}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               </div>

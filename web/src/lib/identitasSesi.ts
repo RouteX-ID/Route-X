@@ -16,6 +16,13 @@
 import { useSyncExternalStore } from 'react';
 
 let identitasKini: string | null = null;
+// Ronde 12 temuan 3: generasi numerik sesi — naik pada
+// setiap perubahan identitas nyata (termasuk ke/dari null).
+// Lapis dedup GET memisahkan promise per generasi agar
+// respons sesi A tidak diserahkan ke halaman sesi B;
+// ID sesi mentah tidak masuk kunci/log/URL.
+let generasiSesi = 0;
+export const generasiSesiKini = (): number => generasiSesi;
 
 const pendengarPerubahan = new Set<(identitas: string | null) => void>();
 
@@ -26,6 +33,7 @@ export const identitasSesiKini = (): string | null => identitasKini;
 // sesi yang sama tidak mengganggu kerja tertunda sesi itu).
 export const catatIdentitasSesi = (identitas: string | null): void => {
   if (identitas === identitasKini) return;
+  generasiSesi += 1;
   identitasKini = identitas;
   for (const pendengar of [...pendengarPerubahan]) {
     pendengar(identitas);

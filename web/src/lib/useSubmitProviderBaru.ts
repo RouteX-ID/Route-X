@@ -19,7 +19,7 @@ import {
   tambahKredensialTerjaga,
   usePendingOperasiModul,
 } from './pendingOperasiModul';
-import { identitasSesiKini } from './identitasSesi';
+import { identitasSesiKini, useIdentitasSesi } from './identitasSesi';
 import {
   urutanHapusKini,
   urutanHapusTerakhir,
@@ -52,6 +52,12 @@ export interface OpsiSubmitProviderBaru {
   // mengenali pilihan yatim.
   daftarBelumTermuat?: boolean;
   daftarPoolBelumTermuat?: boolean;
+  // Ronde 12 temuan 1: metadata daftar penyedia —
+  // daftar terpotong tidak membuktikan target terhapus;
+  // hanya daftar lengkap berversi lebih baru dari versi
+  // terakhir target terlihat yang membuktikannya.
+  providersTerpotong?: boolean;
+  providersVersiPermintaan?: number;
   egressPools?: EgressPool[];
   loadData: () => Promise<void>;
   handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
@@ -82,6 +88,8 @@ export function useSubmitProviderBaru({
   isPoolsError,
   daftarBelumTermuat = false,
   daftarPoolBelumTermuat = false,
+  providersTerpotong = false,
+  providersVersiPermintaan = 0,
   egressPools = [],
   loadData,
   handleOpenDrawer,
@@ -189,6 +197,11 @@ export function useSubmitProviderBaru({
   // tercipta, autentikasi gagal) — modal kembali ke
   // langkah Sambungkan dengan draf utuh.
   const [suksesSebagian, setSuksesSebagian] = useState(0);
+  // Ronde 12 temuan 7: penanda langkah aktif hanya
+  // dipindah percobaan submit yang gagal validasi —
+  // penyegaran pesan galat (daftar berubah/field diedit)
+  // tidak merebut langkah yang dipilih operator.
+  const [percobaanGagal, setPercobaanGagal] = useState(0);
   // Cermin ref: pilihPreset menunggu konfirmasi, simpan
   // bisa dimulai selagi konfirmasi tampil dan closure
   // isSaving saat klik sudah basi sesudah await itu.
@@ -266,12 +279,30 @@ export function useSubmitProviderBaru({
   useEntitasTerhapus('penyedia', (id) => {
     penyediaTerhapusRef.current.add(id);
   });
-  // Sapuan ronde 5: pool egress pilihan yang DELETE-nya
-  // terkonfirmasi selagi wisaya terbuka dibersihkan —
-  // kredensial tidak terkirim ke pool yang sudah hilang.
+  // Ronde 12 temuan 4 (sapuan): pool pilihan yang
+  // DELETE-nya terkonfirmasi TIDAK dikosongkan diam-diam
+  // — pilihan yatim tetap terlihat di Ringkasan dan
+  // submit tertahan (poolYatim) sampai operator memilih
+  // jalur pengganti eksplisit; kredensial tetap tidak
+  // terkirim ke pool yang sudah hilang.
+  const [poolTerhapusIds, setPoolTerhapusIds] = useState<
+    ReadonlySet<string>
+  >(new Set());
   useEntitasTerhapus('poolEgress', (id) => {
-    setSelectedEgressPoolId((prev) => (prev === id ? '' : prev));
+    setPoolTerhapusIds((prev) =>
+      prev.has(id) ? prev : new Set(prev).add(id),
+    );
   });
+  // Catatan terhapus milik sesi asal pengumuman; sesi
+  // pengganti (komponen mandiri) tidak mewarisinya.
+  const sesiKiniWisaya = useIdentitasSesi();
+  const sesiSebelumnyaWisayaRef = useRef(sesiKiniWisaya);
+  useEffect(() => {
+    if (sesiSebelumnyaWisayaRef.current === sesiKiniWisaya) return;
+    sesiSebelumnyaWisayaRef.current = sesiKiniWisaya;
+    penyediaTerhapusRef.current = new Set();
+    setPoolTerhapusIds(new Set());
+  }, [sesiKiniWisaya]);
 
   const [newProv, setNewProv] = useState<FormProviderBaru>({
     name: '',
@@ -779,9 +810,20 @@ export function useSubmitProviderBaru({
     // yang berubah ikut dinilai (tabrakan bisa hilang/
     // berganti pemilik tanpa edit input).
     const kini = galatProviderBaru(newProv, providers);
-    setGalatProvider(
-      kini?.field === galatProvider.field ? kini : null,
-    );
+    const berikut =
+      kini?.field === galatProvider.field ? kini : null;
+    // Ronde 12 temuan 7: objek galat identik tidak
+    // disimpan ulang — render berulang (daftar default
+    // baru tiap render pada pemakaian mandiri) tidak
+    // memicu efek langkah berulang.
+    if (
+      berikut?.field !== galatProvider.field ||
+      berikut?.kunci !== galatProvider.kunci ||
+      JSON.stringify(berikut?.nilai ?? null) !==
+        JSON.stringify(galatProvider.nilai ?? null)
+    ) {
+      setGalatProvider(berikut);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newProv, providers]);
 
@@ -797,8 +839,9 @@ export function useSubmitProviderBaru({
   // diam-diam).
   const poolYatim =
     selectedEgressPoolId !== '' &&
-    !daftarPoolBelumTermuat &&
-    !egressPools.some((ep) => ep.id === selectedEgressPoolId);
+    (poolTerhapusIds.has(selectedEgressPoolId) ||
+      (!daftarPoolBelumTermuat &&
+        !egressPools.some((ep) => ep.id === selectedEgressPoolId)));
   // Ronde 10 temuan 8: modal yang terbuka selagi daftar
   // belum termuat (jalur galat + muat ulang) mencocokkan
   // presetnya sekali saat daftar tiba — beralih ke
@@ -874,6 +917,84 @@ export function useSubmitProviderBaru({
   poolsRef.current = daftarPoolBelumTermuat ? undefined : egressPools;
   const providersRef = useRef<Provider[]>(providers);
   providersRef.current = providers;
+  // Ronde 12 temuan 1: versi terakhir tiap target
+  // TERLIHAT di daftar (prop atau cache query yang lebih
+  // baru). Daftar terpotong yang tidak memuat target
+  // bukan bukti penghapusan; daftar LENGKAP berversi
+  // lebih baru yang tidak memuatnya adalah buktinya.
+  // Tanpa versi prop (pemakaian mandiri), urutan
+  // pengamatan daftar lokal menjadi versinya.
+  const urutanDaftarLokalRef = useRef(0);
+  const providersSebelumnyaRef = useRef<Provider[] | null>(null);
+  if (providersSebelumnyaRef.current !== providers) {
+    providersSebelumnyaRef.current = providers;
+    urutanDaftarLokalRef.current += 1;
+  }
+  const versiDaftarProp =
+    providersVersiPermintaan > 0
+      ? providersVersiPermintaan
+      : urutanDaftarLokalRef.current;
+  // Cermin ref: pemeriksaan tahap lanjutan submit membaca
+  // metadata daftar render TERAKHIR, bukan closure submit.
+  const daftarMetaRef = useRef({
+    terpotong: providersTerpotong,
+    versiPermintaan: versiDaftarProp,
+  });
+  daftarMetaRef.current = {
+    terpotong: providersTerpotong,
+    versiPermintaan: versiDaftarProp,
+  };
+  type DaftarBerversi = {
+    items: Provider[];
+    terpotong: boolean;
+    versiPermintaan: number;
+  };
+  const daftarTerbaru = (): DaftarBerversi => {
+    const prop: DaftarBerversi = {
+      items: providersRef.current,
+      terpotong: daftarMetaRef.current.terpotong,
+      versiPermintaan: daftarMetaRef.current.versiPermintaan,
+    };
+    const cache =
+      queryClient?.getQueryData<DaftarBerversi>(['providers']);
+    return cache && cache.versiPermintaan > prop.versiPermintaan
+      ? cache
+      : prop;
+  };
+  const versiTargetTerlihatRef = useRef<Map<string, number>>(
+    new Map(),
+  );
+  const catatTargetTerlihat = (daftar: DaftarBerversi) => {
+    for (const item of daftar.items) {
+      const lama = versiTargetTerlihatRef.current.get(item.id);
+      if (lama === undefined || daftar.versiPermintaan > lama) {
+        versiTargetTerlihatRef.current.set(
+          item.id,
+          daftar.versiPermintaan,
+        );
+      }
+    }
+  };
+  catatTargetTerlihat({
+    items: providers,
+    terpotong: providersTerpotong,
+    versiPermintaan: versiDaftarProp,
+  });
+  const targetHilangTerbukti = (providerId: string): boolean => {
+    const daftar = daftarTerbaru();
+    catatTargetTerlihat(daftar);
+    const terlihat = versiTargetTerlihatRef.current.get(providerId);
+    return (
+      terlihat !== undefined &&
+      !daftar.terpotong &&
+      daftar.versiPermintaan > terlihat &&
+      !daftar.items.some((item) => item.id === providerId)
+    );
+  };
+  const targetHilang =
+    modalMode === 'add_to_pool' &&
+    targetExistingProvider != null &&
+    targetHilangTerbukti(targetExistingProvider.id);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -938,6 +1059,7 @@ export function useSubmitProviderBaru({
       : 0;
     const poolTidakSah = () => {
       if (poolPilihanId === '') return false;
+      if (poolTerhapusIds.has(poolPilihanId)) return true;
       if (
         pendingOperasiBerjalan(
           kunciPendingOperasi('hapusPool', sesiAsalSubmit, poolPilihanId),
@@ -1039,20 +1161,28 @@ export function useSubmitProviderBaru({
 
     if (modalMode === 'add_to_pool' && targetExistingProvider) {
       const targetTidakSahDasar = buatPenjagaTarget(targetExistingProvider.id);
-      // Sapuan temuan 4: target yang ada di daftar saat
-      // submit lalu hilang dari daftar terbaru (konsol
-      // lain) tidak menerima sinkronisasi lanjutan.
-      const targetAwalDiDaftar = providers.some(
-        (p) => p.id === targetExistingProvider.id,
-      );
+      // Ronde 12 temuan 1: target hanya terbukti hilang
+      // oleh daftar lengkap berversi lebih baru (lihat
+      // targetHilangTerbukti) — daftar terpotong tidak
+      // membatalkan sinkronisasi/penutupan, dan target
+      // yang hilang sebelum submit menahan POST-nya.
       const targetTidakSah = () =>
         targetTidakSahDasar() ||
-        (targetAwalDiDaftar &&
-          !providersRef.current.some(
-            (p) => p.id === targetExistingProvider.id,
-          ));
+        targetHilangTerbukti(targetExistingProvider.id);
       try {
+        if (targetTidakSah()) {
+          toast.error(
+            t('penyedia.targetTidakTersedia', {
+              nama:
+                targetExistingProvider.display_name ||
+                targetExistingProvider.name,
+            }),
+          );
+          setIsSaving(false);
+          return;
+        }
         if (!effectiveApiKey) {
+          setPercobaanGagal((n) => n + 1);
           setGalatToken(true);
           toast.error(t('penyedia.tokenWajib'), t('penyedia.dataPenyediaTidakLengkap'));
           setIsSaving(false);
@@ -1195,9 +1325,13 @@ export function useSubmitProviderBaru({
         await rekonsiliasiPenyelesaian(targetExistingProvider.id);
         if (!sesiSama()) return;
         if (!pemrakarsaAktif()) return;
-        if (targetTidakSah()) return;
+        // Ronde 12 temuan 1: POST sudah sukses — draf
+        // selalu ditutup agar tidak terkirim ulang;
+        // drawer hanya dibuka bila target masih sah.
         onClose();
-        handleOpenDrawer(targetExistingProvider, 'credentials');
+        if (!targetTidakSah()) {
+          handleOpenDrawer(targetExistingProvider, 'credentials');
+        }
       } catch (err: unknown) {
         const errMsg = pesanGalatMentah(err);
         if (masihAktif() && sesiSama()) {
@@ -1234,6 +1368,7 @@ export function useSubmitProviderBaru({
         ) {
           setShowAdvanced(true);
         }
+        setPercobaanGagal((n) => n + 1);
         setGalatProvider(galatForm);
         toast.error(galatForm.pesan, t('penyedia.dataPenyediaTidakLengkap'));
         setIsSaving(false);
@@ -1304,6 +1439,7 @@ export function useSubmitProviderBaru({
         const penjagaTargetBaru = buatPenjagaTarget(created.id);
         const targetBaruTidakSah = () =>
           penjagaTargetBaru() ||
+          targetHilangTerbukti(created.id) ||
           urutanHapusTerakhir('penyedia', created.id, sesiAsalSubmit) >
             batasHapus;
         const antreanDibatalkanHapus = () =>
@@ -1476,8 +1612,16 @@ export function useSubmitProviderBaru({
           // kembali ke bawaan kunci utama payload
           // pertama. OAuth memang meneruskan pool
           // eksplisit, tidak diubah.
+          // Ronde 12 temuan 4: pool pilihan yang tidak lagi
+          // sah (yatim/terhapus) TIDAK dikosongkan — ia
+          // tetap terlihat dan retry tertahan sampai
+          // operator memilih jalur pengganti eksplisit.
           if (authTab === 'apikey') {
-            setSelectedEgressPoolId('');
+            if (poolTidakSah()) {
+              setSelectedEgressPoolId(poolPilihanId);
+            } else {
+              setSelectedEgressPoolId('');
+            }
             if (!accountLabel.trim()) {
               pasangLabelBawaan({
                 kunci: 'penyedia.namaBawaanKunciUtama',
@@ -1491,9 +1635,15 @@ export function useSubmitProviderBaru({
         }
         // Instance lama tidak membuka drawer halaman baru;
         // target yang terhapus selagi tahap akhir juga tidak.
-        if (pemrakarsaAktif() && !targetBaruTidakSah()) {
+        // Ronde 12 temuan 1 (sapuan): penyedia sudah
+        // tercipta — draf selalu ditutup pemrakarsa aktif
+        // agar submit berikutnya tidak membuat penyedia
+        // kedua; drawer hanya untuk target yang masih sah.
+        if (pemrakarsaAktif()) {
           onClose();
-          handleOpenDrawer(created, effectiveApiKey ? 'credentials' : 'models');
+          if (!targetBaruTidakSah()) {
+            handleOpenDrawer(created, effectiveApiKey ? 'credentials' : 'models');
+          }
         }
       } catch (err: unknown) {
         const errMsg = pesanGalatMentah(err);
@@ -1565,6 +1715,8 @@ export function useSubmitProviderBaru({
     dapatSinkron,
     akanSinkron,
     poolYatim,
+    targetHilang,
+    percobaanGagal,
     urlSocket,
     suksesSebagian,
     sumberGagalModal,

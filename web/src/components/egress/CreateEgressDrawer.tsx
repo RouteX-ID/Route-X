@@ -129,7 +129,15 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     const generasi = generasiLapisan.tangkap();
     try {
       try {
-        await api.egress.create(formData);
+        // Ronde 12 temuan 9 (sapuan): payload trim sama
+        // dengan yang divalidasi/didedup.
+        await api.egress.create({
+          ...formData,
+          name: formData.name.trim(),
+          description: formData.description.trim(),
+          proxy_url: formData.proxy_url.trim(),
+          region: formData.region.trim(),
+        });
       } finally {
         pendingBuat.selesai(kunciBuat);
       }

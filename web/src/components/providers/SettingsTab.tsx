@@ -356,6 +356,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
     const provId = selectedProvider.id;
     const sesiAsalSimpan = identitasSesiKini();
+    // Ronde 12 temuan 9: satu payload trim untuk
+    // validasi, PUT, dan pengumuman overlay — nilai
+    // mentah berspasi luar tidak terkirim/terumumkan.
+    const payload = {
+      ...configForm,
+      display_name: namaTampilan,
+      base_url: baseUrl,
+    };
     const kunciSimpan = kunciPendingOperasi(
       'simpanKonfigurasiPenyedia',
       sesiAsalSimpan,
@@ -374,7 +382,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // (registry Set tanpa pemilik). Indikator lokal
       // instance ini tetap berjalan sampai finally luar.
       try {
-        await api.providers.update(provId, configForm);
+        await api.providers.update(provId, payload);
         // Ronde 8 temuan 1: field terkonfirmasi diterbitkan
         // ke penerima halaman aktif sesi asal (+ overlay
         // bersama) SEBELUM kunci dilepas — simpan berikutnya
@@ -382,17 +390,31 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         // selagi GET konfirmasi tertahan. Hanya field form
         // ini yang termutasi, digabung penerima ke state
         // terbarunya.
-        umumkanKonfigurasiAktif(sesiAsalSimpan, provId, {
-          ...configForm,
-        });
+        umumkanKonfigurasiAktif(sesiAsalSimpan, provId, payload);
+        // Sesudah konfirmasi, form dinormalkan ke payload
+        // yang sama (sesi+generasi target masih sama) —
+        // input tidak lagi berspasi luar dan tidak kotor
+        // terhadap overlay terkonfirmasi.
+        if (
+          identitasSesiKini() === sesiAsalSimpan &&
+          generasiTargetRef.current === generasi
+        ) {
+          potretDasarRef.current = { ...payload };
+          setConfigForm({ ...payload });
+        }
       } catch (errSimpan) {
         // no_changes: nilai form sudah terkonfirmasi di
         // server — terbitkan sebelum kunci lepas juga
         // (rincian di catch luar).
         if (galatTanpaPerubahan(errSimpan)) {
-          umumkanKonfigurasiAktif(sesiAsalSimpan, provId, {
-            ...configForm,
-          });
+          umumkanKonfigurasiAktif(sesiAsalSimpan, provId, payload);
+          if (
+            identitasSesiKini() === sesiAsalSimpan &&
+            generasiTargetRef.current === generasi
+          ) {
+            potretDasarRef.current = { ...payload };
+            setConfigForm({ ...payload });
+          }
         }
         throw errSimpan;
       } finally {
@@ -607,7 +629,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <div>
               <label htmlFor="provider-settings-priority" className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.prioritasPerutean')}</label>
               <InputBilangan
-                key={`prioritas-${selectedProvider?.id}`}
+                key={`prioritas-${selectedProvider?.id}-${sesiKiniPengaturan ?? 'tanpa-sesi'}`}
                 id="provider-settings-priority"
                 ariaLabel={t('penyedia.prioritasPerutean')}
                 value={configForm.priority}
@@ -621,7 +643,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <div>
               <label htmlFor="provider-settings-weight" className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.bobotPenyeimbang')}</label>
               <InputBilangan
-                key={`bobot-${selectedProvider?.id}`}
+                key={`bobot-${selectedProvider?.id}-${sesiKiniPengaturan ?? 'tanpa-sesi'}`}
                 id="provider-settings-weight"
                 ariaLabel={t('penyedia.bobotPenyeimbang')}
                 value={configForm.weight}

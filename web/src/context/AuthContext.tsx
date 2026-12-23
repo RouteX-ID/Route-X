@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { api, setCsrfToken, ApiError } from '../api/client';
 import { queryClient } from '../lib/queryClient';
-import { catatIdentitasSesi } from '../lib/identitasSesi';
+import { catatIdentitasSesi, identitasSesiKini } from '../lib/identitasSesi';
 import type { Principal, User } from '../types';
 
 // FE-16 (issue #49): sesi yang berakhir — logout manual maupun
@@ -11,6 +11,22 @@ import type { Principal, User } from '../types';
 // sampai staleTime lewat.
 const bersihkanCacheSesi = () => {
   queryClient.clear();
+};
+
+// Ronde 12 temuan 2: penerapan principal terpusat untuk
+// refresh /me + login. Pergantian identitas nyata A->B
+// langsung (tanpa logout/401 di antaranya) membersihkan
+// cache TanStack SEBELUM identitas baru diterbitkan —
+// query ber-staleTime 5 menit milik A tidak tampil di B.
+// Refresh A->A dan masuk pertama dari null tidak
+// membersihkan (cache sesi yang sama tetap sah).
+const terapkanIdentitasPrincipal = (p: Principal) => {
+  const berikut = p.session_id ?? p.session?.id ?? null;
+  const sebelumnya = identitasSesiKini();
+  if (sebelumnya !== null && sebelumnya !== berikut) {
+    bersihkanCacheSesi();
+  }
+  catatIdentitasSesi(berikut);
 };
 
 interface AuthContextType {
@@ -85,7 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // modul SEBELUM principal tampil — kerja tertunda
         // registry modul (rantai egress) mengikat pilihannya ke
         // identitas ini dan membuangnya bila sesi berganti.
-        catatIdentitasSesi(p.session_id ?? p.session?.id ?? null);
+        terapkanIdentitasPrincipal(p);
         setPrincipal(p);
         pernahAdaPrincipalRef.current = true;
         refreshRetriedRef.current = false;
@@ -167,7 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (res.csrf_token) {
       setCsrfToken(res.csrf_token);
     }
-    catatIdentitasSesi(p.session_id ?? p.session?.id ?? null);
+    terapkanIdentitasPrincipal(p);
     setPrincipal(p);
     pernahAdaPrincipalRef.current = true;
     setSesiBerakhir(false);

@@ -3,6 +3,7 @@
 // Lapis di atas inti.ts; berkas grup metode mengimpor dari sini,
 // konsumen luar tetap lewat fasad './client'.
 import { tJamak } from '../lib/bahasa/inti';
+import { generasiSesiKini } from '../lib/identitasSesi';
 import {
   galatFrontend,
   lakukanRequest,
@@ -245,10 +246,19 @@ async function requestInternal<T>(
       const durasiMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;
       const tenggatAkhir = Date.now() + durasiMs;
       let generasiAwal = generasiMutasi;
+      // Ronde 12 temuan 3 (sapuan): replay sesudah sesi
+      // berganti akan terbit di bawah kredensial sesi
+      // penerus dan menyerahkan datanya ke pemanggil sesi
+      // lama — hasil asal (milik sesi pemanggil) yang
+      // dikembalikan, tanpa permintaan lanjutan.
+      const generasiSesiAwal = generasiSesiKini();
       jumlahGetTerbang += 1;
       try {
         let hasil = await lakukanRequest<T>(path, options, false);
-        while (adaMutasiTerdampakSejak(generasiAwal, path, true)) {
+        while (
+          generasiSesiKini() === generasiSesiAwal &&
+          adaMutasiTerdampakSejak(generasiAwal, path, true)
+        ) {
           const sisaMs = tenggatAkhir - Date.now();
           if (sisaMs <= 0) {
             throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
@@ -304,7 +314,12 @@ async function requestInternal<T>(
   }
   const timeoutMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;
   const tenggatAkhir = tenggatAkhirWarisan ?? Date.now() + timeoutMs;
-  const kunci = `${method} ${path}`;
+  // Ronde 12 temuan 3: kunci dedup terpisah per generasi
+  // sesi — GET path sama sesi B tidak meminjam promise
+  // sesi A yang masih terbang; dalam sesi yang sama dedup
+  // tetap berlaku.
+  const generasiSesiAwal = generasiSesiKini();
+  const kunci = `${generasiSesiAwal}:${method} ${path}`;
   const ada = getSedangTerbang.get(kunci);
   if (
     ada &&
@@ -323,7 +338,10 @@ async function requestInternal<T>(
     // Galat (termasuk timeout) diteruskan tanpa bacaan ulang —
     // lihat catatan ronde 6 di atas.
     const hasil = await lakukanRequest<T>(path, options, false, durasiTenggatMs);
-    if (adaMutasiTerdampakSejak(generasiAwal, path, true)) {
+    if (
+      generasiSesiKini() === generasiSesiAwal &&
+      adaMutasiTerdampakSejak(generasiAwal, path, true)
+    ) {
       const sisaMs = tenggatAkhir - Date.now();
       if (sisaMs <= 0) {
         throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
@@ -376,10 +394,19 @@ export async function fetchAllPages<T>(
   fetchPage: (cursor?: string) => Promise<{ items: T[]; next_cursor?: string }>
 ): Promise<HasilSemuaHalaman<T>> {
   const items: T[] = [];
+  // Ronde 12 temuan 3 (sapuan): rantai halaman milik sesi
+  // saat dimulai — halaman berikutnya sesudah sesi
+  // berganti akan terbaca di bawah kredensial penerus dan
+  // tercampur ke daftar sesi lama. Berhenti dengan galat
+  // sesi, bukan meneruskan rantai lintas sesi.
+  const generasiSesiAwal = generasiSesiKini();
   const kursorPernah = new Set<string>();
   let cursor: string | undefined;
   let terpotong = false;
   for (let page = 0; page < 25; page++) {
+    if (page > 0 && generasiSesiKini() !== generasiSesiAwal) {
+      throw galatFrontend(0, 'session_changed', 'login.sesiBerakhir');
+    }
     const res = await fetchPage(cursor);
     items.push(...(res.items || []));
     if (!res.next_cursor) break;

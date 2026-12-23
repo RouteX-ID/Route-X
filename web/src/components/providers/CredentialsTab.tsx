@@ -520,17 +520,28 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const [authExtractedToken, setAuthExtractedToken] = useState('');
   const [authExtractionHint, setAuthExtractionHint] = useState<PetunjukEkstraksi | null>(null);
   const [inlineEgressPoolId, setInlineEgressPoolId] = useState<string>('');
-  // Sapuan review Blacksmith PR h-black01#1 ronde 5:
-  // pool egress pilihan form tambah kredensial yang
-  // DELETE-nya terkonfirmasi dibersihkan — kredensial
-  // tidak terkirim ke pool yang sudah hilang.
+  // Ronde 12 temuan 4 (sapuan): pool pilihan yang
+  // DELETE-nya terkonfirmasi tidak dikosongkan diam-diam
+  // — pilihan yatim tetap terlihat + submit tertahan
+  // sampai operator memilih pengganti eksplisit.
+  const [poolInlineTerhapusIds, setPoolInlineTerhapusIds] =
+    useState<ReadonlySet<string>>(new Set());
   useEntitasTerhapus('poolEgress', (id) => {
-    setInlineEgressPoolId((prev) => (prev === id ? '' : prev));
+    setPoolInlineTerhapusIds((prev) =>
+      prev.has(id) ? prev : new Set(prev).add(id),
+    );
   });
   const [showNewKeySecret, setShowNewKeySecret] = useState(false);
   // B-946: galat secret/token wajib tampil inline terasosiasi ke
   // field-nya (GalatField pola B-812); toast dipertahankan (B-926).
   const [galatSecret, setGalatSecret] = useState(false);
+  // Ronde 12 temuan 11: galat secret kosong milik tab
+  // saat submit — berpindah tab membersihkannya agar
+  // tidak menandai tab lain yang sudah valid. Sinkronisasi
+  // token saat textarea diedit (B-1727) tidak diubah.
+  useEffect(() => {
+    setGalatSecret(false);
+  }, [inlineAuthTab]);
   const [isSavingKey, setIsSavingKey] = useState(false);
   const [copiedTokenId, tandaiTersalinToken] = useStatusSalin<string | null>(null);
   const [isUpdatingStrategy, setIsUpdatingStrategy] = useState(false);
@@ -876,7 +887,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
   const poolInlineYatim =
     inlineEgressPoolId !== '' &&
-    !egressPools.some((pool) => pool.id === inlineEgressPoolId);
+    (poolInlineTerhapusIds.has(inlineEgressPoolId) ||
+      !egressPools.some((pool) => pool.id === inlineEgressPoolId));
   const poolInlineDihapus = idsPoolSedangDihapus.has(inlineEgressPoolId);
 
   const directCredentials = useMemo(
@@ -981,6 +993,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   useEffect(() => {
     if (sesiSebelumnyaInlineRef.current === sesiKiniInline) return;
     sesiSebelumnyaInlineRef.current = sesiKiniInline;
+    setPoolInlineTerhapusIds(new Set());
     resetInlineForm();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sesiKiniInline]);

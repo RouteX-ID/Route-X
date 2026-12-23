@@ -208,6 +208,17 @@ export function useDataProviders(opsi: {
   // panel provider aktif tidak tertimpa dan muatannya yang
   // sedang berjalan tidak ikut terbatalkan.
   const providerAktifIdRef = useRef<string | null>(null);
+  // Ronde 12 temuan 8: instance lama yang unmount (remount
+  // key sesi) membatalkan muatan rinciannya — penyelesaian
+  // promise tahap pertama tidak memulai GET OAuth lanjutan
+  // milik sesi lama sesudah pergantian sesi.
+  useEffect(
+    () => () => {
+      providerDetailsReqRef.current += 1;
+      providerAktifIdRef.current = null;
+    },
+    [],
+  );
   const pilihProvider = (prov: Provider) => {
     providerAktifIdRef.current = prov.id;
     setSelectedProvider(prov);
@@ -441,6 +452,14 @@ export function useDataProviders(opsi: {
     // aktif di atas tidak menyentuh kuota provider mana pun.
     opsi.onReloadRincianDimulai(providerId);
     const reqId = ++providerDetailsReqRef.current;
+    // Ronde 12 temuan 8: kepemilikan muatan = nomor
+    // permintaan + sesi asal; tahap OAuth, penerapan
+    // hasil/galat, dan pelepasan indikator hanya berjalan
+    // bila keduanya masih milik instance+sesi ini.
+    const sesiAsalRincian = identitasSesiKini();
+    const masihMilikRincian = () =>
+      providerDetailsReqRef.current === reqId &&
+      identitasSesiKini() === sesiAsalRincian;
     setProviderDetailsError(null);
     setOauthSessionsError(null);
     // B-446: bersihkan rincian provider SEBELUMNYA segera — selama
@@ -457,12 +476,12 @@ export function useDataProviders(opsi: {
         api.credentials.list(providerId),
         api.providers.models(providerId),
       ]);
-      if (providerDetailsReqRef.current !== reqId) return;
+      if (!masihMilikRincian()) return;
       setCredentials(credsRes.items || []);
       setModels(modsRes.items || []);
       setDetailsProviderId(providerId);
     } catch (err) {
-      if (providerDetailsReqRef.current !== reqId) return;
+      if (!masihMilikRincian()) return;
       setCredentials([]);
       setModels([]);
       setOauthSessions([]);
@@ -474,16 +493,17 @@ export function useDataProviders(opsi: {
     // dilaporkan lewat oauthSessionsError, BUKAN ditelan menjadi daftar
     // kosong — "belum ada sesi" dan "gagal memuat sesi" adalah dua keadaan
     // berbeda dan harus terlihat berbeda (audit3 V-FJ-15).
+    if (!masihMilikRincian()) return;
     try {
       const oauthRes = await api.providers.listOAuthSessions(providerId);
-      if (providerDetailsReqRef.current !== reqId) return;
+      if (!masihMilikRincian()) return;
       setOauthSessions(oauthRes.items || []);
     } catch (err) {
-      if (providerDetailsReqRef.current !== reqId) return;
+      if (!masihMilikRincian()) return;
       setOauthSessions([]);
       setOauthSessionsError(pesanGalatMentah(err));
     }
-    if (providerDetailsReqRef.current === reqId) setProviderDetailsLoading(false);
+    if (masihMilikRincian()) setProviderDetailsLoading(false);
   };
 
   // Toggle enable/disable provider (B-086): memakai rute toggle resmi

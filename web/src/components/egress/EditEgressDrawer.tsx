@@ -165,11 +165,13 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     setIsSubmitting(true);
     const generasi = generasiLapisan.tangkap();
     try {
+      // Ronde 12 temuan 9 (sapuan): payload trim sama
+      // dengan yang divalidasi.
       const payload: Partial<EgressPool> & { proxy_url?: string } = {
-        name: editForm.name,
-        description: editForm.description,
+        name: editForm.name.trim(),
+        description: editForm.description.trim(),
         kind: editForm.kind,
-        region: editForm.region,
+        region: editForm.region.trim(),
         enabled: editForm.enabled,
       };
       if (editForm.proxy_url.trim()) {

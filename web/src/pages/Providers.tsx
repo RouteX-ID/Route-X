@@ -1214,15 +1214,24 @@ const IsiProviders: React.FC = () => {
   // ---------------------------------------------------------------------------
   // Helper: Deteksi Custom / Manual Provider
   // ---------------------------------------------------------------------------
+  // Ronde 12 temuan 6: klasifikasi manual hanya dari nama
+  // TEKNIS (tidak dapat diedit lewat Pengaturan) dengan
+  // kecocokan persis preset atau entitas terpisah
+  // bernomor — nama tampilan yang memuat kata preset
+  // (mis. "Relay OpenAI Kantor") tidak menghilangkan
+  // formulir konfigurasi penyedia kustom.
   const isCustomProvider = (p: Provider | null | undefined): boolean => {
     if (!p) return false;
-    const nameLower = p.name.toLowerCase();
-    const displayLower = (p.display_name || '').toLowerCase();
-    return !KNOWN_PROVIDERS.some(
-      (kp) =>
-        nameLower.includes(kp.id.toLowerCase()) ||
-        nameLower.includes(kp.name.toLowerCase()) ||
-        (displayLower && displayLower.includes(kp.displayName.toLowerCase()))
+    const nameLower = p.name.trim().toLowerCase();
+    return !KNOWN_PROVIDERS.some((kp) =>
+      [kp.id, kp.name].some((nama) => {
+        const dasar = nama.toLowerCase();
+        return (
+          nameLower === dasar ||
+          (nameLower.startsWith(`${dasar}-`) &&
+            /^\d+$/.test(nameLower.slice(dasar.length + 1)))
+        );
+      }),
     );
   };
 
@@ -2093,6 +2102,8 @@ const IsiProviders: React.FC = () => {
         isPoolsError={isPoolsError}
         daftarBelumTermuat={provsData == null}
         daftarPoolBelumTermuat={poolsData == null}
+        providersTerpotong={providersTerpotong}
+        providersVersiPermintaan={providersVersiPermintaan}
         loadData={loadData}
         handleOpenDrawer={handleOpenDrawer}
         toast={toast}

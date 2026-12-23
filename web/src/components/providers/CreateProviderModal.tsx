@@ -40,6 +40,10 @@ export interface CreateProviderModalProps {
   // Ronde 10 temuan 8/10.
   daftarBelumTermuat?: boolean;
   daftarPoolBelumTermuat?: boolean;
+  // Ronde 12 temuan 1: metadata daftar penyedia untuk
+  // penjaga target berversi di hook submit.
+  providersTerpotong?: boolean;
+  providersVersiPermintaan?: number;
   loadData: () => Promise<void>;
   handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
   toast: {
@@ -59,16 +63,24 @@ export interface CreateProviderModalProps {
   onMutasiKonfigurasiProvider?: (providerId: string) => void;
 }
 
+// Ronde 12 temuan 7: default daftar stabil — array baru
+// tiap render pada pemakaian mandiri tanpa prop memicu
+// efek validasi berulang.
+const DAFTAR_PROVIDER_KOSONG: Provider[] = [];
+const DAFTAR_POOL_KOSONG: EgressPool[] = [];
+
 export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   isOpen,
   onClose,
   selectedPreset: initialPreset,
-  providers = [],
-  egressPools = [],
+  providers = DAFTAR_PROVIDER_KOSONG,
+  egressPools = DAFTAR_POOL_KOSONG,
   isProvidersError = false,
   isPoolsError = false,
   daftarBelumTermuat = false,
   daftarPoolBelumTermuat = false,
+  providersTerpotong = false,
+  providersVersiPermintaan = 0,
   loadData,
   toast,
   handleOpenDrawer,
@@ -128,6 +140,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     dapatSinkron,
     akanSinkron,
     poolYatim,
+    targetHilang,
+    percobaanGagal,
     urlSocket,
     suksesSebagian,
     sumberGagalModal,
@@ -143,6 +157,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     isPoolsError,
     daftarBelumTermuat,
     daftarPoolBelumTermuat,
+    providersTerpotong,
+    providersVersiPermintaan,
     egressPools,
     loadData,
     handleOpenDrawer,
@@ -223,11 +239,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   React.useEffect(() => {
     if (isOpen) setLangkahAktif(0);
   }, [isOpen]);
-  // Galat validasi tampil dekat isian di langkah Sambungkan;
-  // penanda aktif ikut kembali ke sana agar galat tidak terlewat.
+  // Ronde 12 temuan 7: penanda aktif hanya kembali ke
+  // Sambungkan pada percobaan submit yang gagal validasi
+  // — penyegaran pesan galat sesudahnya tidak merebut
+  // langkah yang dipilih operator.
   React.useEffect(() => {
-    if (galatProvider || galatToken) setLangkahAktif(1);
-  }, [galatProvider, galatToken]);
+    if (percobaanGagal > 0) setLangkahAktif(1);
+  }, [percobaanGagal]);
   // Ronde 9 temuan 6: sukses sebagian (penyedia tercipta,
   // autentikasi gagal) kembali ke langkah Sambungkan —
   // draf kredensial tetap tampil untuk disimpan ulang ke
@@ -256,6 +274,16 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       maxWidth="xl"
       footer={
         <>
+          {targetHilang && (
+            <p role="alert" className="text-label text-status-error mr-auto">
+              {t('penyedia.targetTidakTersedia', {
+                nama:
+                  targetExistingProvider?.display_name ||
+                  targetExistingProvider?.name ||
+                  '',
+              })}
+            </p>
+          )}
           {submitTertahan && (
             <p role="status" className="text-label text-text-muted mr-auto">
               {t(
@@ -273,7 +301,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             variant="primary"
             form="create-provider-form"
             isLoading={isSaving}
-            disabled={sumberGagalModal != null || daftarBelumTermuat || poolYatim || targetAtauPoolSedangDihapus || submitTertahan}
+            disabled={sumberGagalModal != null || daftarBelumTermuat || poolYatim || targetHilang || targetAtauPoolSedangDihapus || submitTertahan}
             icon={isAddToPoolMode ? <Plus className="w-4 h-4" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
             title={isAddToPoolMode ? t('penyedia.tambahAkunPoolTitle') : t('penyedia.simpanPenyediaTitle')}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"
@@ -358,7 +386,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           setShowApiKey={setShowApiKey}
           galatToken={galatToken}
           kunciWajib={isAddToPoolMode}
-          kunciWajibTambahAkun={isAddToPoolMode && currentPreset?.authLoginType === 'local_socket'}
+          kunciWajibTambahAkun={isAddToPoolMode}
           handleTestSocket={handleTestSocket}
           socketPingStatus={socketPingStatus}
           socketTesting={socketTesting}

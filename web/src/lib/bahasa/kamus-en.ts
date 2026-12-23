@@ -877,6 +877,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.jalurKeluarOpsional': 'Outbound Route (Egress Proxy) Optional',
   'penyedia.ikutiPenyediaLangsung': 'Follow Provider / Direct (Default)',
   'penyedia.poolTidakTersedia': 'The selected pool ({id}) is no longer available — choose another outbound route.',
+  'penyedia.targetTidakTersedia': 'The target provider ({nama}) is no longer available — the account was not added. Reload the list and choose another provider.',
   'penyedia.kunciWajibTambahAkun': 'A key is required to add an account to an existing provider.',
   'penyedia.ikutiPenyediaDeskripsiModal': 'Direct connection from the server or the provider default pool',
   'penyedia.protokolRegion': 'Protocol: {protokol} · Region: {region}',

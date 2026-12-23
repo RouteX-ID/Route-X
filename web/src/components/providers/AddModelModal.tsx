@@ -131,13 +131,17 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
     if (sesiSebelumnyaModalRef.current === sesiKiniModal) return;
     sesiSebelumnyaModalRef.current = sesiKiniModal;
     sesiModalRef.current += 1;
-    idPemilikDrafRef.current = null;
+    // Ronde 12 temuan 12: pemilik draf berikutnya adalah
+    // penyedia yang kini tampil — pergantian penyedia
+    // sesudah reset sesi tetap membersihkan nama lama.
+    idPemilikDrafRef.current = selectedProvider?.id ?? null;
     setNewModelName('');
     setIdPenyediaPilihan('');
     setGalatNamaModel(false);
     setGalatPenyedia(false);
     setIsSavingModel(false);
-  }, [sesiKiniModal]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesiKiniModal, selectedProvider?.id]);
   // Ronde 6 temuan 6: penjaga DELETE di pemilik
   // mutasi — katalog memilih penyedia yang DELETE-nya
   // berjalan tidak boleh menambah model ke sana.
