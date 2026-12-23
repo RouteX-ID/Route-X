@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useContext } from 'react';
 import { api, ApiError } from '../api/client';
 import type {
   ObservabilitySummary,
@@ -38,9 +38,10 @@ import {
   usePenandaKesehatanBelumTerverifikasi,
   usePengukuranKesehatan,
   catatSidikKesehatanAwal,
-  catatSnapshotKesehatanServer,
+  catatSnapshotKesehatanServerBatch,
 } from '../lib/kesehatanPenyedia';
 import { identitasSesiKini } from '../lib/identitasSesi';
+import { QueryClientContext } from '@tanstack/react-query';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
 // bahasa mengubah banner yang sudah tampil; pesan backend mentah
@@ -113,6 +114,7 @@ export interface DashboardProps {
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { toast } = useToast();
   const { t } = useBahasa();
+  const queryClientDasbor = useContext(QueryClientContext);
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
   // Audit mandiri tahap 2 butir 2: summary/series terikat jendela
   // (dan series juga metrik) tempat mereka dimuat — pola
@@ -330,6 +332,29 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         if (provOk && provRes.status === 'fulfilled') {
           const pItems = Array.isArray(provRes.value) ? provRes.value : provRes.value.items;
           setProviders(pItems || []);
+          // Ronde 18 temuan 1: baris Dasbor lebih baru
+          // digabung ke cache Penyedia agar kartu/drawer
+          // tidak membuka form dari URL lama.
+          queryClientDasbor?.setQueryData(
+            ['providers'],
+            (lama: { items: Provider[]; terpotong?: boolean; versiPermintaan?: number } | undefined) => {
+              if (!lama?.items) return lama;
+              const peta = new Map(lama.items.map((x) => [x.id, x]));
+              let berubah = false;
+              for (const baru of pItems || []) {
+                const ada = peta.get(baru.id);
+                if (
+                  !ada ||
+                  Date.parse(baru.updated_at || '') >
+                    Date.parse(ada.updated_at || '')
+                ) {
+                  peta.set(baru.id, baru);
+                  berubah = true;
+                }
+              }
+              return berubah ? { ...lama, items: [...peta.values()] } : lama;
+            },
+          );
           setProvidersPernahDimuat(true);
           setProvidersTerpotong(!Array.isArray(provRes.value) && !!provRes.value.terpotong);
         } else {
@@ -715,8 +740,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const pengukuranKesehatan = usePengukuranKesehatan();
   useEffect(() => {
     const sesi = identitasSesiKini();
+    catatSnapshotKesehatanServerBatch(sesi, providers);
     for (const p of providers) {
-      catatSnapshotKesehatanServer(sesi, p);
       catatSidikKesehatanAwal(
         sesi,
         p.id,

@@ -6460,7 +6460,6 @@ describe('Blacksmith PR h-black01#1 ronde 1 — overlay, penerima remount, no_ch
       'prov-a',
       expect.objectContaining({
         display_name: 'Provider Alpha Baru',
-        base_url: 'https://api-baru.example.com/v2',
       }),
     );
     await act(async () => {
@@ -6469,8 +6468,7 @@ describe('Blacksmith PR h-black01#1 ronde 1 — overlay, penerima remount, no_ch
           {
             ...PROV_A,
             display_name: 'Provider Alpha Baru',
-            base_url: 'https://api-baru.example.com/v2',
-          },
+            },
           PROV_B,
         ],
       });
@@ -9777,7 +9775,6 @@ describe('Blacksmith PR h-black01#1 ronde 8 — penerima konfigurasi remount + k
       'prov-a',
       expect.objectContaining({
         display_name: 'Provider Alpha R8',
-        base_url: 'https://api-baru-r8.example.com/v2',
       }),
     );
     await act(async () => {
@@ -9786,8 +9783,7 @@ describe('Blacksmith PR h-black01#1 ronde 8 — penerima konfigurasi remount + k
           {
             ...PROV_A,
             display_name: 'Provider Alpha R8',
-            base_url: 'https://api-baru-r8.example.com/v2',
-          },
+            },
           PROV_B,
         ],
       });
@@ -10172,7 +10168,6 @@ describe('Blacksmith PR h-black01#1 ronde 9 — overlay konsumen, drawer terkini
       'prov-a',
       expect.objectContaining({
         display_name: 'Alpha Baru',
-        base_url: 'https://b.example.com/v1',
       }),
     );
   });
@@ -10834,7 +10829,6 @@ describe('Blacksmith ronde 14 — probe gagal, historis ambigu, hostname upperca
     const { identitasSesiKini } = await import('../lib/identitasSesi');
     act(() => {
       umumkanKonfigurasiAktif(identitasSesiKini(), 'prov-a', {
-        base_url: 'https://api-baru.example.com/v2',
       });
     });
     await vi.waitFor(() =>

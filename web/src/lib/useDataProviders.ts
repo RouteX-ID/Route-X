@@ -18,7 +18,11 @@ import {
 } from './daftarProvider';
 import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import { identitasSesiKini } from './identitasSesi';
-import { catatDependensiPoolPenyedia } from './kesehatanPenyedia';
+import {
+  catatDependensiPoolPenyedia,
+  catatSidikDefinisiPool,
+  urutanDependensiBerikutnya,
+} from './kesehatanPenyedia';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
 import {
@@ -198,6 +202,11 @@ export function useDataProviders(opsi: {
     },
   });
   const egressPools: EgressPool[] = poolsData ?? [];
+  useEffect(() => {
+    if (poolsData && !isPoolsError) {
+      catatSidikDefinisiPool(identitasSesiKini(), poolsData, true);
+    }
+  }, [poolsData, isPoolsError]);
 
   // Ringkasan Pool Terpadu (Kredensial & Sesi OAuth untuk setiap Provider).
   // Kegagalan memuat salah satu sumber TIDAK lagi ditelan menjadi daftar
@@ -215,6 +224,10 @@ export function useDataProviders(opsi: {
 
       await Promise.all(
         providers.map(async (p) => {
+          const urutanRingkasan = urutanDependensiBerikutnya(
+            sesiAwalRingkasan,
+            p.id,
+          );
           let gagalKredensial = false;
           let gagalOAuth = false;
           const [credsRes, oauthRes] = await Promise.all([
@@ -253,13 +266,18 @@ export function useDataProviders(opsi: {
               ],
               {
                 parsial: gagalKredensial || gagalOAuth,
+                urutan: urutanRingkasan,
+                awalanLengkap: [
+                  ...(gagalKredensial ? [] : ['cred:']),
+                  ...(gagalOAuth ? [] : ['oauth:']),
+                ],
                 pemetaanEntitas: {
                   ...(gagalKredensial
                     ? {}
                     : Object.fromEntries(
                         credentials.map((c) => [
                           `cred:${c.id}`,
-                          c.egress_pool_id,
+                          `${c.egress_pool_id ?? ''}|${c.enabled ? 1 : 0}`,
                         ]),
                       )),
                   ...(gagalOAuth
@@ -267,7 +285,7 @@ export function useDataProviders(opsi: {
                     : Object.fromEntries(
                         oauthSessions.map((sesi) => [
                           `oauth:${sesi.id}`,
-                          sesi.egress_pool_id,
+                          `${sesi.egress_pool_id ?? ''}|${sesi.enabled ? 1 : 0}|${sesi.credential_id ?? ''}`,
                         ]),
                       )),
                 },

@@ -71,6 +71,10 @@ import {
   catatDependensiPoolPenyedia,
   catatSidikKesehatanAwal,
   catatSnapshotKesehatanServer,
+  catatSnapshotKesehatanServerBatch,
+  epochResetKesehatan,
+  stempelKesehatanTerbaru,
+  urutanDependensiBerikutnya,
   generasiKesehatan,
   statusKesehatanEfektif,
   tandaiKesehatanBelumTerverifikasi,
@@ -228,6 +232,7 @@ const IsiProviders: React.FC = () => {
     melewatiReloadBelumTerverifikasi: boolean;
   }
   const sidikTerujiRef = useRef<Map<string, SidikTeruji>>(new Map());
+  const tandaDependensiRincianRef = useRef<string>('');
   // Keadaan terbaca terakhir per provider/model dari reload
   // rincian/egress — penyelesaian uji yang tiba sesudah reload
   // membaca keadaan berbeda dibuang, bukan disimpan di samping
@@ -898,6 +903,7 @@ const IsiProviders: React.FC = () => {
     const fieldDiterima = new Map<string, FieldProviderTermutasi>();
     if (providersVersiPermintaan >= versiDaftarTerprosesRef.current) {
       versiDaftarTerprosesRef.current = providersVersiPermintaan;
+      catatSnapshotKesehatanServerBatch(identitasSesiKini(), providers);
       for (const p of providers) {
         const komponen = komponenSidik(p);
         const lokal = entriOverlayKonfigurasi(identitasSesiKini(), p.id);
@@ -937,7 +943,6 @@ const IsiProviders: React.FC = () => {
         // sebelum pengamatan pertama): uji yang dimulai sesudah
         // mutasi mengasumsikan nilai lokal, bukan nilai server
         // yang baru terbaca ini.
-        catatSnapshotKesehatanServer(identitasSesiKini(), p);
         catatSidikKesehatanAwal(
           identitasSesiKini(),
           p.id,
@@ -1159,29 +1164,48 @@ const IsiProviders: React.FC = () => {
     // walau satu sumber rincian gagal (parsial), sebelum
     // early-return galat.
     if (provId) {
-      catatDependensiPoolPenyedia(
-        identitasSesiKini(),
+      const pemetaan = {
+        ...Object.fromEntries(
+          credentials.map((c) => [
+            `cred:${c.id}`,
+            `${c.egress_pool_id ?? ''}|${c.enabled ? 1 : 0}`,
+          ]),
+        ),
+        ...Object.fromEntries(
+          oauthSessions.map((sesi) => [
+            `oauth:${sesi.id}`,
+            `${sesi.egress_pool_id ?? ''}|${sesi.enabled ? 1 : 0}|${sesi.credential_id ?? ''}`,
+          ]),
+        ),
+      };
+      const tandaDependensi = JSON.stringify([
         provId,
-        [
-          selectedProvider?.egress_pool_id,
-          ...credentials.map((c) => c.egress_pool_id),
-          ...oauthSessions.map((sesi) => sesi.egress_pool_id),
-        ],
-        {
-          parsial: Boolean(providerDetailsError || oauthSessionsError),
-          pemetaanEntitas: {
-            ...Object.fromEntries(
-              credentials.map((c) => [`cred:${c.id}`, c.egress_pool_id]),
-            ),
-            ...Object.fromEntries(
-              oauthSessions.map((sesi) => [
-                `oauth:${sesi.id}`,
-                sesi.egress_pool_id,
-              ]),
-            ),
+        selectedProvider?.egress_pool_id ?? '',
+        Boolean(providerDetailsError),
+        Boolean(oauthSessionsError),
+        pemetaan,
+      ]);
+      if (tandaDependensiRincianRef.current !== tandaDependensi) {
+        tandaDependensiRincianRef.current = tandaDependensi;
+        catatDependensiPoolPenyedia(
+          identitasSesiKini(),
+          provId,
+          [
+            selectedProvider?.egress_pool_id,
+            ...credentials.map((c) => c.egress_pool_id),
+            ...oauthSessions.map((sesi) => sesi.egress_pool_id),
+          ],
+          {
+            parsial: Boolean(providerDetailsError || oauthSessionsError),
+            urutan: urutanDependensiBerikutnya(identitasSesiKini(), provId),
+            awalanLengkap: [
+              ...(providerDetailsError ? [] : ['cred:']),
+              ...(oauthSessionsError ? [] : ['oauth:']),
+            ],
+            pemetaanEntitas: pemetaan,
           },
-        },
-      );
+        );
+      }
     }
     if (providerDetailsError || oauthSessionsError) {
       tandaiMelewatiReloadRincian();
@@ -1452,6 +1476,15 @@ const IsiProviders: React.FC = () => {
     // berlabel konfigurasi lama — bukan dibuang senyap dan bukan
     // bukti konfigurasi kini.
     const generasiProbe = generasiKesehatan(sesiAsalProbe, prov.id);
+    const epochProbe = epochResetKesehatan(sesiAsalProbe);
+    const stempelAwalProbe = (() => {
+      const kandidat = [
+        prov.last_health_at ?? null,
+        stempelKesehatanTerbaru(sesiAsalProbe, prov.id),
+      ].filter((x): x is string => Boolean(x));
+      kandidat.sort((a, b) => Date.parse(b) - Date.parse(a));
+      return kandidat[0] ?? null;
+    })();
     const versiPoolProbe = versiDependensiPoolPenyedia(
       sesiAsalProbe,
       prov.id,
@@ -1459,6 +1492,7 @@ const IsiProviders: React.FC = () => {
     );
     try {
       const res = await api.providers.probe(prov.id);
+      if (epochResetKesehatan(sesiAsalProbe) !== epochProbe) return;
       // Ronde 6 temuan 5: hasil sesi lama tidak
       // diumumkan (toast/hasil/refetch) ke sesi login
       // pengganti; finally tetap melepas kunci asal.
@@ -1540,10 +1574,11 @@ const IsiProviders: React.FC = () => {
         catatPengukuranKesehatan(sesiAsalProbe, prov.id, {
           status: res.status,
           latencyMs: res.latency_ms,
-          waktuServerAwal: prov.last_health_at ?? null,
+          waktuServerAwal: stempelAwalProbe,
         });
       }
     } catch (err: unknown) {
+      if (epochResetKesehatan(sesiAsalProbe) !== epochProbe) return;
       if (identitasSesiKini() !== sesiAsalProbe) return;
       const errMsg = pesanGalatMentah(err);
       // Ronde 13 temuan 5: generasi berubah = penanda

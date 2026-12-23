@@ -106,10 +106,7 @@ describe('ronde 12 — lapisan', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Konfigurasi' }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith('prov-r12', {
-      display_name: 'Relay',
       base_url: 'https://b.example.com/v1',
-      priority: 100,
-      weight: 100,
     });
     await act(async () => {
       selesaikanPut({});
@@ -297,7 +294,7 @@ describe('ronde 12 — lapisan', () => {
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith(
       'prov-r12',
-      expect.objectContaining({ priority: 100, weight: 100 }),
+      {},
     );
   });
 });

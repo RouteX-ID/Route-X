@@ -360,11 +360,28 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     // Ronde 12 temuan 9: satu payload trim untuk
     // validasi, PUT, dan pengumuman overlay — nilai
     // mentah berspasi luar tidak terkirim/terumumkan.
-    const payload = {
+    const payloadPenuh = {
       ...configForm,
       display_name: namaTampilan,
       base_url: normalisasiHostUrl(baseUrl),
     };
+    // Ronde 18 temuan 1: hanya field berubah dari potret
+    // drawer yang dikirim — edit nama tidak menulis
+    // kembali URL lama di atas perubahan konsol lain.
+    const potret = potretDasarRef.current;
+    const payload: Partial<typeof payloadPenuh> = {};
+    if (payloadPenuh.display_name !== potret.display_name.trim()) {
+      payload.display_name = payloadPenuh.display_name;
+    }
+    if (payloadPenuh.base_url !== normalisasiHostUrl(potret.base_url.trim())) {
+      payload.base_url = payloadPenuh.base_url;
+    }
+    if (payloadPenuh.priority !== potret.priority) {
+      payload.priority = payloadPenuh.priority;
+    }
+    if (payloadPenuh.weight !== potret.weight) {
+      payload.weight = payloadPenuh.weight;
+    }
     const kunciSimpan = kunciPendingOperasi(
       'simpanKonfigurasiPenyedia',
       sesiAsalSimpan,
@@ -400,8 +417,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           identitasSesiKini() === sesiAsalSimpan &&
           generasiTargetRef.current === generasi
         ) {
-          potretDasarRef.current = { ...payload };
-          setConfigForm({ ...payload });
+          potretDasarRef.current = { ...payloadPenuh };
+          setConfigForm({ ...payloadPenuh });
         }
       } catch (errSimpan) {
         // no_changes: nilai form sudah terkonfirmasi di
@@ -413,8 +430,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             identitasSesiKini() === sesiAsalSimpan &&
             generasiTargetRef.current === generasi
           ) {
-            potretDasarRef.current = { ...payload };
-            setConfigForm({ ...payload });
+            potretDasarRef.current = { ...payloadPenuh };
+            setConfigForm({ ...payloadPenuh });
           }
         }
         throw errSimpan;

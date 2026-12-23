@@ -7,6 +7,9 @@ import {
   catatDependensiPoolPenyedia,
   catatSnapshotKesehatanServer,
   bersihkanRegistriKesehatanSesi,
+  catatSidikDefinisiPool,
+  urutanDependensiBerikutnya,
+  versiDependensiPoolPenyedia,
   usePengukuranKesehatan,
   generasiKesehatan,
   latensiKesehatanEfektif,
@@ -219,5 +222,51 @@ describe('kesehatanPenyedia — snapshot server + reset (ronde 17)', () => {
     expect(result.current.has('prov-r17-reset')).toBe(false);
     expect(generasiKesehatan(sesi, 'prov-r17-reset')).toBeGreaterThan(g);
     catatIdentitasSesi(null);
+  });
+});
+
+// Blacksmith ronde 18 temuan 5-7, 9.
+describe('kesehatanPenyedia — dependensi semantik + sidik pool (ronde 18)', () => {
+  it('urutan lama tidak memundurkan dependensi; hapus/nonaktif invalidasi', () => {
+    const sesi = 'sesi-r18-dep';
+    const u1 = urutanDependensiBerikutnya(sesi, 'prov-r18');
+    const u2 = urutanDependensiBerikutnya(sesi, 'prov-r18');
+    catatDependensiPoolPenyedia(sesi, 'prov-r18', ['pool-q'], {
+      urutan: u2, awalanLengkap: ['cred:'],
+      pemetaanEntitas: { 'cred:c1': 'pool-q|1' },
+    });
+    const g = generasiKesehatan(sesi, 'prov-r18');
+    catatDependensiPoolPenyedia(sesi, 'prov-r18', ['pool-p'], {
+      urutan: u1, awalanLengkap: ['cred:'],
+      pemetaanEntitas: { 'cred:c1': 'pool-p|1' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r18')).toBe(g);
+    catatDependensiPoolPenyedia(sesi, 'prov-r18', ['pool-q'], {
+      awalanLengkap: ['cred:'],
+      pemetaanEntitas: { 'cred:c1': 'pool-q|0' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r18')).toBe(g + 1);
+    catatDependensiPoolPenyedia(sesi, 'prov-r18', [], {
+      awalanLengkap: ['cred:'], pemetaanEntitas: {},
+    });
+    expect(generasiKesehatan(sesi, 'prov-r18')).toBe(g + 2);
+  });
+  it('sidik definisi pool berubah invalidasi sekali; metadata tidak', () => {
+    const sesi = 'sesi-r18-pool';
+    catatSidikKesehatanAwal(sesi, 'prov-r18-pool', { egress_pool_id: 'pool-r18' });
+    catatSidikDefinisiPool(sesi, [{ id: 'pool-r18', kind: 'socks5', enabled: true, masked_hint: 'a' }]);
+    const g = generasiKesehatan(sesi, 'prov-r18-pool');
+    catatSidikDefinisiPool(sesi, [{ id: 'pool-r18', kind: 'socks5', enabled: true, masked_hint: 'a' }]);
+    expect(generasiKesehatan(sesi, 'prov-r18-pool')).toBe(g);
+    catatSidikDefinisiPool(sesi, [{ id: 'pool-r18', kind: 'socks5', enabled: false, masked_hint: 'a' }]);
+    expect(generasiKesehatan(sesi, 'prov-r18-pool')).toBe(g + 1);
+  });
+  it('baseline dependensi Direct tidak mengubah versi probe', () => {
+    const sesi = 'sesi-r18-baseline';
+    const sebelum = versiDependensiPoolPenyedia(sesi, 'prov-r18-base', null);
+    catatDependensiPoolPenyedia(sesi, 'prov-r18-base', [], {
+      awalanLengkap: ['cred:'], pemetaanEntitas: { 'cred:c1': '|1' },
+    });
+    expect(versiDependensiPoolPenyedia(sesi, 'prov-r18-base', null)).toBe(sebelum);
   });
 });

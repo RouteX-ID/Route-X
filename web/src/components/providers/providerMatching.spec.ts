@@ -191,3 +191,21 @@ describe('ronde 17 — klasifikasi efektif Google + Cloudflare kapital', () => {
     expect(apakahPenyediaManual(p)).toBe(true);
   });
 });
+
+// Blacksmith ronde 18 temuan 2+3.
+describe('ronde 18 — protokol non-Google + reverse proxy path', () => {
+  const buat = (o: Record<string, unknown>) => o as unknown as Provider;
+  it('preset OpenAI tidak memilih anthropic bernama openai-main', () => {
+    const openai = KNOWN_PROVIDERS.find((x) => x.id === 'openai')!;
+    const a = buat({ id: 'a', name: 'openai-main', display_name: 'Relay', kind: 'anthropic', base_url: 'https://relay.example.com/v1' });
+    const b = buat({ id: 'b', name: 'openai-cadangan', display_name: 'OpenAI', kind: 'openai', base_url: openai.baseUrl });
+    expect(matchExistingProvider(openai, [a, b])?.id).toBe('b');
+    expect(matchExistingProvider(openai, [b, a])?.id).toBe('b');
+  });
+  it('reverse proxy path cloudcode = Antigravity efektif', () => {
+    const p = buat({ id: 'rp', name: 'corp', display_name: 'Corp', kind: 'google', base_url: 'https://proxy.example/v1/cloudcode-pa.googleapis.com' });
+    expect(matchPresetForProvider(p)?.id).toBe('antigravity');
+    const gem = KNOWN_PROVIDERS.find((x) => x.id === 'google')!;
+    expect(matchExistingProvider(gem, [p])).toBeNull();
+  });
+});

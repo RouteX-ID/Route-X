@@ -187,7 +187,8 @@ describe('review 6460980223 — pilihan antrean terlihat pending + tidak hilang 
       ...SESI,
       egress_pool_id: 'pool-a',
     } as OAuthSession);
-    expect(ariaBusySelector()).toBe('false');
+    // Ronde 18: pending terlihat sesudah remount tanpa pilihan baru.
+    expect(ariaBusySelector()).toBe('true');
     await pilihPool(/Pool Beta/);
     expect(setEgressPool).toHaveBeenCalledTimes(1);
     expect(ariaBusySelector()).toBe('true');

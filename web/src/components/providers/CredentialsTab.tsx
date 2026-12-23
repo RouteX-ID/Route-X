@@ -630,7 +630,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // jalur egress per target (kredensial/sesi), dilacak per ID —
   // aria-busy target A tidak hilang saat rantai target B mulai.
   // Penjaga balapan rantainya ref di bawah.
-  const egressPending = usePendingPerId();
+  const egressPending = usePendingPerId('egressKredensial');
   // Review 6463615657: kepemilikan pending egress per
   // kredensial di instance ini diikat identitas rantai,
   // bukan sekadar ID kredensial. Rantai lama yang menutup

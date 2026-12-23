@@ -28,14 +28,15 @@ export const presetGoogleEfektif = (
   }
   const mentah = (provider.base_url || '').trim();
   if (!mentah) return gemini;
+  // Ronde 18 temuan 3: dialek adapter memeriksa
+  // kemunculan hostname Cloud Code pada seluruh BaseURL
+  // (reverse proxy berbasis path ikut Antigravity).
+  // Kelayakan OAuth tetap hostname persis terpisah.
+  if (mentah.toLowerCase().includes('cloudcode-pa.googleapis.com')) {
+    return antigravity;
+  }
   try {
-    const host = new URL(mentah).hostname.toLowerCase();
-    if (
-      host === 'daily-cloudcode-pa.googleapis.com' ||
-      host === 'cloudcode-pa.googleapis.com'
-    ) {
-      return antigravity;
-    }
+    new URL(mentah);
     return gemini;
   } catch {
     return null;
@@ -253,15 +254,26 @@ export const matchExistingProvider = (
     );
   }
 
-  const byExactName = daftar.find(cocokNamaPersis);
-  if (byExactName) return byExactName;
-  const byBaseUrl = daftar.find(cocokEndpoint);
+  // Ronde 18 temuan 2: kompatibilitas protokol disaring
+  // sebelum nama/URL/prefix pada semua preset; endpoint
+  // resmi kompatibel didahulukan dari nama persis.
+  const generik = ['openai_compatible', 'custom'].includes(preset.kind);
+  const kandidat = preset.kind
+    ? daftar.filter((p) =>
+        generik
+          ? ['openai_compatible', 'custom'].includes(p.kind) ||
+            (preset.id === 'ollama' && p.kind === 'ollama')
+          : p.kind === preset.kind,
+      )
+    : daftar;
+  const byBaseUrl = kandidat.find(cocokEndpoint);
   if (byBaseUrl) return byBaseUrl;
-  const byPrefix = daftar.find(cocokPrefix);
+  const byExactName = kandidat.find(cocokNamaPersis);
+  if (byExactName) return byExactName;
+  const byPrefix = kandidat.find(cocokPrefix);
   if (byPrefix) return byPrefix;
   if (preset.kind && !['openai_compatible', 'custom'].includes(preset.kind)) {
-    const byKind = daftar.find((p) => p.kind === preset.kind);
-    if (byKind) return byKind;
+    return kandidat[0] ?? null;
   }
   return null;
 };

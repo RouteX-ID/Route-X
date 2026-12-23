@@ -216,7 +216,7 @@ describe('SettingsTab — ganti provider mereset validitas (Neon R1 #63)', () =>
     expect(bobotB).toHaveValue('100');
     fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
     await waitFor(() =>
-      expect(update).toHaveBeenCalledWith('prov-2', expect.objectContaining({ weight: 100 }))
+      expect(update).toHaveBeenCalledWith('prov-2', {})
     );
   });
 });
@@ -364,10 +364,9 @@ describe('SettingsTab — kunci penerus + merge field tak-disentuh (ronde 7)', (
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         'prov-1',
-        expect.objectContaining({
-          display_name: 'Nama Baru Operator',
-          base_url: 'https://api-baru.example.com',
-        }),
+        // Ronde 18: payload parsial, URL server terbaru
+        // tidak ditulis ulang.
+        { display_name: 'Nama Baru Operator' },
       ),
     );
   });

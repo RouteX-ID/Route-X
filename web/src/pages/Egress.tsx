@@ -25,6 +25,7 @@ import { getErrorMessage } from '../utils/error';
 import { segarkanDaftarProvider } from '../lib/daftarProvider';
 import { segarkanRingkasanPool } from '../lib/useDataProviders';
 import { identitasSesiKini, useIdentitasSesi } from '../lib/identitasSesi';
+import { catatSidikDefinisiPool } from '../lib/kesehatanPenyedia';
 import {
   umumkanEntitasTerhapus,
   useEntitasTerhapus,
@@ -725,6 +726,7 @@ const IsiEgress: React.FC = () => {
       });
       poolsRef.current = res.items || [];
       setPools(res.items || []);
+      catatSidikDefinisiPool(identitasSesiKini(), res.items || [], true);
       // Ronde 7 temuan 10: proses hasil probe tertunda
       // terhadap daftar yang baru diterapkan ini —
       // pool terbukti ada: panel historis terpasang;
