@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { aturBahasaAktif } from '../../lib/bahasa/inti';
 import { CreateProviderModal } from './CreateProviderModal';
@@ -1014,5 +1014,242 @@ describe('CreateProviderModal — override target penyedia kustom (B-1921)', () 
     expect((screen.getByLabelText(/Nama Akun/) as HTMLInputElement).value).toBe(
       'Kunci Utama',
     );
+  });
+});
+
+// Review Blacksmith PR h-black01#1 ronde 5 temuan 4+7:
+// penyelesaian simpan wisaya lama tidak menutup wisaya
+// baru/membuka drawer terhapus; sinkron otomatis wisaya
+// lewat registry sinkron yang sama dengan manual.
+describe('CreateProviderModal — generasi wisaya + sinkron terjaga (ronde 5)', () => {
+  const provA = {
+    id: 'prov-a-r5',
+    name: 'openai-main',
+    display_name: 'OpenAI',
+    kind: 'openai',
+    base_url: 'https://api.openai.com/v1',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as Provider;
+  const provB = {
+    id: 'prov-b-r5',
+    name: 'google-gemini',
+    display_name: 'Google Gemini',
+    kind: 'google',
+    base_url: 'https://generativelanguage.googleapis.com',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as Provider;
+
+  beforeEach(() => {
+    toastStub.success.mockClear();
+    toastStub.error.mockClear();
+    toastStub.warn.mockClear();
+  });
+
+  it.each(['selesai', 'gagal'] as const)(
+    'temuan 4: sinkron A tertahan (%s), A dihapus, wisaya B dibuka+diisi — B tetap terbuka, draf utuh, drawer A tidak dibuka',
+    async (akhir) => {
+      const { umumkanEntitasTerhapus } = await import(
+        '../../lib/entitasTerhapus'
+      );
+      const { identitasSesiKini } = await import(
+        '../../lib/identitasSesi'
+      );
+      let selesaikanSinkron!: (v: { count: number }) => void;
+      let gagalkanSinkron!: (e: Error) => void;
+      const api = {
+        providers: {
+          syncModels: vi.fn(
+            () =>
+              new Promise<{ count: number }>((res, rej) => {
+                selesaikanSinkron = res;
+                gagalkanSinkron = rej;
+              }),
+          ),
+        },
+        credentials: { create: vi.fn(async () => ({})) },
+      };
+      const onClose = vi.fn();
+      const handleOpenDrawer = vi.fn();
+      const props = {
+        onClose,
+        egressPools: [],
+        loadData: vi.fn(async () => undefined),
+        handleOpenDrawer,
+        toast: toastStub,
+        api: api as unknown as typeof ApiClient,
+      };
+      const { rerender } = render(
+        <CreateProviderModal
+          isOpen={true}
+          selectedPreset={KNOWN_PROVIDERS[0]}
+          providers={[provA, provB]}
+          targetProviderOverride={provA}
+          {...props}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+        target: { value: 'kunci-uji-r5-a' },
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+      );
+      await waitFor(() =>
+        expect(api.providers.syncModels).toHaveBeenCalledWith('prov-a-r5'),
+      );
+
+      // A dihapus selagi sinkron tertahan: wisaya target
+      // aktif tertutup, generasi dibatalkan sinkron.
+      await act(async () => {
+        umumkanEntitasTerhapus(
+          'penyedia',
+          'prov-a-r5',
+          identitasSesiKini(),
+        );
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      rerender(
+        <CreateProviderModal
+          isOpen={false}
+          selectedPreset={KNOWN_PROVIDERS[0]}
+          providers={[provB]}
+          targetProviderOverride={null}
+          {...props}
+        />,
+      );
+      // Wisaya B dibuka + draf diisi.
+      rerender(
+        <CreateProviderModal
+          isOpen={true}
+          selectedPreset={null}
+          providers={[provB]}
+          targetProviderOverride={provB}
+          {...props}
+        />,
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: /Tambahkan ke Pool/,
+        }),
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+        target: { value: 'kunci-draf-b-r5' },
+      });
+
+      await act(async () => {
+        if (akhir === 'selesai') selesaikanSinkron({ count: 3 });
+        else gagalkanSinkron(new Error('sinkron putus'));
+      });
+      // B tetap terbuka, draf + indikator utuh, drawer A
+      // tidak dibuka, onClose tidak terpanggil lagi.
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(handleOpenDrawer).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/Kunci Rahasia API/)).toHaveValue(
+        'kunci-draf-b-r5',
+      );
+      expect(
+        screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+      ).not.toBeDisabled();
+    },
+  );
+
+  it('temuan 7: sinkron manual tertahan + tambah akun otomatis — maksimal satu discovery, peringatan perlu diulang; B kontrol tetap sinkron', async () => {
+    const { sinkronModelTerjaga } = await import(
+      '../../lib/pendingOperasiModul'
+    );
+    const { identitasSesiKini } = await import(
+      '../../lib/identitasSesi'
+    );
+    // Sinkron manual B tertahan (kunci registry sama).
+    let selesaikanManual!: (v: { count: number }) => void;
+    const manual = sinkronModelTerjaga(
+      'prov-b-r5',
+      identitasSesiKini(),
+      () =>
+        new Promise<{ count: number }>((res) => {
+          selesaikanManual = res;
+        }),
+    );
+    const api = {
+      providers: { syncModels: vi.fn(async () => ({ count: 1 })) },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: null,
+      providers: [provB],
+      targetProviderOverride: provB,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r5-b' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+      );
+    });
+    // Akun ditambah, discovery kedua tidak diterbitkan,
+    // peringatan sinkron perlu diulang tampil.
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-b-r5',
+      expect.anything(),
+    );
+    expect(api.providers.syncModels).not.toHaveBeenCalled();
+    expect(toastStub.warn).toHaveBeenCalledWith(
+      expect.stringContaining('ulangi Tarik Model'),
+    );
+    await act(async () => {
+      selesaikanManual({ count: 0 });
+      await manual;
+    });
+  });
+
+  it('temuan 7 urutan terbalik: sinkron otomatis wisaya tertahan — sinkron manual penyedia sama ditolak null, satu discovery', async () => {
+    const { sinkronModelTerjaga } = await import(
+      '../../lib/pendingOperasiModul'
+    );
+    const { identitasSesiKini } = await import(
+      '../../lib/identitasSesi'
+    );
+    let selesaikanOtomatis!: (v: { count: number }) => void;
+    const api = {
+      providers: {
+        syncModels: vi.fn(
+          () =>
+            new Promise<{ count: number }>((res) => {
+              selesaikanOtomatis = res;
+            }),
+        ),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: null,
+      providers: [provB],
+      targetProviderOverride: provB,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r5-c' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+    );
+    await waitFor(() =>
+      expect(api.providers.syncModels).toHaveBeenCalledTimes(1),
+    );
+    const manual = await sinkronModelTerjaga(
+      'prov-b-r5',
+      identitasSesiKini(),
+      async () => ({ count: 99 }),
+    );
+    expect(manual).toBeNull();
+    expect(api.providers.syncModels).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      selesaikanOtomatis({ count: 1 });
+    });
   });
 });

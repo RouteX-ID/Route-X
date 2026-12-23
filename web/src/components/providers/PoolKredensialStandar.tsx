@@ -26,7 +26,7 @@ export interface PoolKredensialStandarProps {
   tandaiTersalinToken: (id: string | null) => void;
   copyWithFeedback: (text: string, message: string, onCopied?: () => void) => Promise<void> | void;
   togglingKeyIds: ReadonlySet<string>;
-  deletingKeyId: string | null;
+  deletingKeyIds: ReadonlySet<string>;
   handleToggleKey: (cred: Credential) => void | Promise<void>;
   handleDeleteKey: (cred: Credential) => void | Promise<void>;
   poolsTerkunci: boolean;
@@ -52,7 +52,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
   tandaiTersalinToken,
   copyWithFeedback,
   togglingKeyIds,
-  deletingKeyId,
+  deletingKeyIds,
   handleToggleKey,
   handleDeleteKey,
   poolsTerkunci,
@@ -129,7 +129,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleKey(cred)}
-                    disabled={togglingKeyIds.has(cred.id) || deletingKeyId === cred.id}
+                    disabled={togglingKeyIds.has(cred.id) || deletingKeyIds.has(cred.id)}
                     title={cred.enabled ? t('penyedia.alihkanSiaga') : t('penyedia.aktifkan')}
                     aria-label={cred.enabled ? t('penyedia.nonaktifkanKunciSiagaAria') : t('penyedia.aktifkanKunciApiAria')}
                     className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-label min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -144,7 +144,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteKey(cred)}
-                    disabled={deletingKeyId === cred.id}
+                    disabled={deletingKeyIds.has(cred.id)}
                     aria-label={t('penyedia.hapusKunciApiAria')}
                     className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -159,7 +159,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                 </span>
                 <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingIds.has(cred.id)}>
                   <Select
-                    disabled={poolsTerkunci || deletingKeyId === cred.id}
+                    disabled={poolsTerkunci || deletingKeyIds.has(cred.id)}
                     variant="compact"
                     className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                     aria-label={t('penyedia.jalurKeluarUntukKredensialAria', { label: cred.label })}

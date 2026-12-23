@@ -548,6 +548,7 @@ export const kamusId = {
   'penyedia.sinkronGagalSimpanLain': '; {jumlah} model gagal disimpan (lihat log server)',
   'penyedia.sinkronBasiSatu': '; {jumlah} model terpasang tidak lagi ada di upstream: {daftar} — tidak diubah, menunggu keputusan operator',
   'penyedia.sinkronBasiLain': '; {jumlah} model terpasang tidak lagi ada di upstream: {daftar} — tidak diubah, menunggu keputusan operator',
+  'penyedia.sinkronPerluDiulang': 'Akun berhasil ditambahkan, tetapi sinkronisasi model penyedia ini sedang berjalan dari proses lain dan belum tentu mencakup akun baru — ulangi Tarik Model sesudahnya selesai',
   'penyedia.gagalTarikModel': 'Gagal menarik model upstream: {pesan}',
   'penyedia.hapusPenyediaJudul': 'Hapus Penyedia "{nama}"?',
   'penyedia.hapusPenyediaPesan': 'Tindakan ini akan menghapus permanen provider ini beserta seluruh kredensial API key dan pemetaan model upstream dari basis data.',

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Provider, EgressPool } from '../../types';
 import type { api as apiClient } from '../../api/client';
 import { Button } from '../common/Button';
@@ -34,7 +34,7 @@ export interface SettingsTabProps {
   // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
   // yang memiliki handler-nya; tombol Hapus penyedia nonaktif
   // selama pending, mengikuti pola selectingProxyPresetId.
-  deletingProviderId?: string | null;
+  deletingProviderIds?: ReadonlySet<string>;
   loadData: () => Promise<void>;
   toast: {
     success: (msg: string, title?: string) => void;
@@ -81,7 +81,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   selectingProxyPresetId = null,
   handleSelectProxyPreset,
   handleDeleteProvider,
-  deletingProviderId = null,
+  deletingProviderIds = new Set<string>(),
   loadData,
   toast,
   api,
@@ -100,6 +100,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     weight: selectedProvider?.weight ?? 100,
   });
   const [isSavingConfig, setIsSavingConfig] = useState(false);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 4: generasi target tab — penyelesaian simpan
+  // penyedia lama sesudah berpindah penyedia tidak menulis
+  // galat inline form penyedia baru dan finally-nya tidak
+  // mematikan indikator simpan penyedia baru.
+  const generasiTargetRef = useRef(0);
+  const targetSebelumnyaRef = useRef<string | undefined>(undefined);
+  if (targetSebelumnyaRef.current !== selectedProvider?.id) {
+    targetSebelumnyaRef.current = selectedProvider?.id;
+    generasiTargetRef.current += 1;
+  }
   // B-1267: sakelar mitigasi Antigravity adalah TULIS LANGSUNG
   // (providers.update seketika), sejajar kartu jalur egress di bawah —
   // bukan bagian form konfigurasi, karena form itu hanya tampil untuk
@@ -140,7 +151,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   // DELETE berjalan, sejajar tombol Hapus penyedia.
   const sedangDihapus =
     selectedProvider != null &&
-    deletingProviderId === selectedProvider.id;
+    deletingProviderIds.has(selectedProvider.id);
 
   // Form hanya diinisialisasi ulang saat provider yang DIPILIH berganti
   // (audit F7), bukan setiap identitas objek selectedProvider berubah
@@ -208,6 +219,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     }
 
     setIsSavingConfig(true);
+    const generasi = generasiTargetRef.current;
     const provId = selectedProvider.id;
     try {
       await api.providers.update(provId, configForm);
@@ -249,10 +261,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       const errMsg = pesanGalatMentah(err);
       // B-1043: galat server menetap inline di form (role="alert"
       // lewat GalatField); toast dipertahankan sebagai pengumuman.
-      setGalatSimpan(errMsg);
+      if (generasiTargetRef.current === generasi) setGalatSimpan(errMsg);
       toast.error(t('penyedia.gagalSimpanKonfigurasi', { pesan: errMsg }));
     } finally {
-      setIsSavingConfig(false);
+      if (generasiTargetRef.current === generasi) setIsSavingConfig(false);
     }
   };
 
@@ -260,6 +272,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     if (!selectedProvider || menyimpanSystemAsUser || sedangDihapus) return;
     const berikut = !(selectedProvider.system_as_user ?? false);
     const provId = selectedProvider.id;
+    const generasi = generasiTargetRef.current;
     setMenyimpanSystemAsUser(true);
     try {
       await api.providers.update(provId, { system_as_user: berikut });
@@ -292,7 +305,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahMitigasi', { pesan: errMsg }));
     } finally {
-      setMenyimpanSystemAsUser(false);
+      if (generasiTargetRef.current === generasi) {
+        setMenyimpanSystemAsUser(false);
+      }
     }
   };
 
@@ -525,7 +540,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <button
               type="button"
               onClick={() => selectedProvider && handleDeleteProvider(selectedProvider)}
-              disabled={deletingProviderId === selectedProvider?.id}
+              disabled={deletingProviderIds.has(selectedProvider?.id ?? '')}
               aria-label={t('penyedia.hapusPenyediaAria')}
               className="p-1.5 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center rounded-md bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >

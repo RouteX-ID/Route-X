@@ -36,11 +36,11 @@ export interface ModelsTabProps {
   // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
   // yang memiliki handler-nya; tombol Hapus model itu nonaktif
   // selama pending.
-  deletingModelId?: string | null;
+  deletingModelIds?: ReadonlySet<string>;
   // Sapuan ronde 4 temuan 3: penyedia induk sedang
   // dihapus — aksi tulis tab ini (sinkron/tambah/uji
   // berbayar/harga/hapus model) nonaktif selama pending.
-  deletingProviderId?: string | null;
+  deletingProviderIds?: ReadonlySet<string>;
   onOpenAddModelModal: () => void;
   copyWithFeedback: (text: string, message: string, onCopied?: () => void) => Promise<void> | void;
   // B-414: muatan rincian provider GAGAL — daftar kosong berarti
@@ -74,8 +74,8 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   handleSyncModels,
   handleTestModel,
   handleDeleteModel,
-  deletingModelId = null,
-  deletingProviderId = null,
+  deletingModelIds = new Set<string>(),
+  deletingProviderIds = new Set<string>(),
   onOpenAddModelModal,
   copyWithFeedback,
   gagalMuat = false,
@@ -131,7 +131,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           <button
             type="button"
             onClick={() => handleSyncModels(selectedProvider)}
-            disabled={syncingIds.has(selectedProvider.id) || memuat || deletingProviderId === selectedProvider.id}
+            disabled={syncingIds.has(selectedProvider.id) || memuat || deletingProviderIds.has(selectedProvider.id)}
             aria-label={t('penyedia.tarikModelAria')}
             className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:bg-border/60 hover:text-white transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
@@ -146,7 +146,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           <button
             type="button"
             onClick={onOpenAddModelModal}
-            disabled={memuat || deletingProviderId === selectedProvider.id}
+            disabled={memuat || deletingProviderIds.has(selectedProvider.id)}
             aria-label={t('penyedia.tambahModelManual')}
             className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
@@ -209,7 +209,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleTestModel(model)}
-                    disabled={isTesting || ujiDitahan || deletingModelId === model.id || deletingProviderId === selectedProvider.id}
+                    disabled={isTesting || ujiDitahan || deletingModelIds.has(model.id) || deletingProviderIds.has(selectedProvider.id)}
                     aria-label={t('penyedia.ujiInferensiAria', { nama: model.upstream_model_name })}
                     className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center"
                   >
@@ -218,7 +218,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => setPricingModel(model)}
-                    disabled={deletingModelId === model.id || deletingProviderId === selectedProvider.id}
+                    disabled={deletingModelIds.has(model.id) || deletingProviderIds.has(selectedProvider.id)}
                     aria-label={t('penyedia.aturHargaAria', { nama: model.upstream_model_name })}
                     className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -227,7 +227,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteModel(model)}
-                    disabled={deletingModelId === model.id || deletingProviderId === selectedProvider.id}
+                    disabled={deletingModelIds.has(model.id) || deletingProviderIds.has(selectedProvider.id)}
                     aria-label={t('penyedia.hapusModelAria', { nama: model.upstream_model_name })}
                     className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -274,8 +274,8 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           )}
           {!gagalMuat && !memuat && (
             <div className="pt-2 flex justify-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => handleSyncModels(selectedProvider)} disabled={syncingIds.has(selectedProvider.id) || deletingProviderId === selectedProvider.id} icon={<DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tarikModelUpstream')}</Button>
-              <Button variant="primary" size="sm" onClick={onOpenAddModelModal} disabled={deletingProviderId === selectedProvider.id} icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tambahManual')}</Button>
+              <Button variant="secondary" size="sm" onClick={() => handleSyncModels(selectedProvider)} disabled={syncingIds.has(selectedProvider.id) || deletingProviderIds.has(selectedProvider.id)} icon={<DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tarikModelUpstream')}</Button>
+              <Button variant="primary" size="sm" onClick={onOpenAddModelModal} disabled={deletingProviderIds.has(selectedProvider.id)} icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tambahManual')}</Button>
             </div>
           )}
         </div>

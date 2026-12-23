@@ -116,6 +116,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     handleTestSocket,
     switchToCreateNew,
     switchAddToPool,
+    hapusTargetJikaCocok,
+    batalkanGenerasiWisaya,
     effectiveApiKey,
     sumberGagalModal,
     handleSubmit,
@@ -140,18 +142,20 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   const isAddToPoolMode = modalMode === 'add_to_pool' && !!targetExistingProvider;
 
   // Sapuan review Blacksmith PR h-black01#1 ronde 4
-  // temuan 2: wisaya hubungkan akun yang target pool-nya
-  // penyedia yang DELETE-nya terkonfirmasi sukses ikut
-  // tertutup — lapisan anak entitas yang hilang tidak
-  // bertahan untuk mengirim kredensial ke pool yang
-  // sudah tidak ada. Draf dibersihkan efek buka modal
-  // useSubmitProviderBaru saat dibuka lagi.
+  // temuan 2 + ronde 5 temuan 3/4: wisaya hanya tertutup
+  // bila target AKTIFNYA penyedia yang DELETE-nya
+  // terkonfirmasi — override awal yang sudah ditinggalkan
+  // (berpindah preset/entitas baru) tidak menutup wisaya
+  // dan tidak membuang drafnya. Target terhapus selalu
+  // dibersihkan agar tombol kembali ke pool itu tidak
+  // hidup lagi; generasi dibatalkan sinkron sebelum
+  // tutup agar penyelesaian simpan lama tidak membuka
+  // drawer penyedia terhapus.
   useEntitasTerhapus('penyedia', (id) => {
+    hapusTargetJikaCocok(id);
     if (!isOpen) return;
-    if (
-      (isAddToPoolMode && targetExistingProvider?.id === id) ||
-      targetProviderOverride?.id === id
-    ) {
+    if (isAddToPoolMode && targetExistingProvider?.id === id) {
+      batalkanGenerasiWisaya();
       onClose();
     }
   });

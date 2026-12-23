@@ -60,7 +60,7 @@ export interface DrawerProviderProps {
   handleSyncModels: (prov: Provider) => Promise<void>;
   handleTestModel: (modelMapping: ProviderModel) => Promise<void>;
   handleDeleteModel: (modelMapping: ProviderModel) => Promise<void>;
-  deletingModelId: string | null;
+  deletingModelIds: ReadonlySet<string>;
   setIsAddModelModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   copyWithFeedback: (text: string, successMessage: string, onSuccess?: () => void) => Promise<void>;
   keadaanRincian: KeadaanMuat;
@@ -78,7 +78,7 @@ export interface DrawerProviderProps {
   queryClient: QueryClient;
   setKredensialKotor: React.Dispatch<React.SetStateAction<boolean>>;
   togglingKeyIds: ReadonlySet<string>;
-  deletingCredentialId: string | null;
+  deletingCredentialIds: ReadonlySet<string>;
   toast: CredentialsTabProps['toast'];
   confirmModal: CredentialsTabProps['confirmModal'];
   api: typeof apiClient;
@@ -87,7 +87,7 @@ export interface DrawerProviderProps {
   selectingProxyPresetId: string | null;
   handleSelectProxyPreset: (poolId: string | null, poolName: string) => Promise<void>;
   handleDeleteProvider: (prov: Provider) => Promise<void>;
-  deletingProviderId: string | null;
+  deletingProviderIds: ReadonlySet<string>;
   setSettingsKotor: React.Dispatch<React.SetStateAction<boolean>>;
   // Review 6445528173: mutasi pool kredensial menginvalidasi
   // hasil uji model provider pemrakarsa di halaman.
@@ -142,7 +142,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   handleSyncModels,
   handleTestModel,
   handleDeleteModel,
-  deletingModelId,
+  deletingModelIds,
   setIsAddModelModalOpen,
   copyWithFeedback,
   keadaanRincian,
@@ -156,7 +156,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   queryClient,
   setKredensialKotor,
   togglingKeyIds,
-  deletingCredentialId,
+  deletingCredentialIds,
   toast,
   confirmModal,
   api,
@@ -165,7 +165,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   selectingProxyPresetId,
   handleSelectProxyPreset,
   handleDeleteProvider,
-  deletingProviderId,
+  deletingProviderIds,
   setSettingsKotor,
   onKonfigurasiProviderBerubah,
   onSidikKonfigurasiBerubah,
@@ -408,8 +408,8 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   handleSyncModels={handleSyncModels}
                   handleTestModel={handleTestModel}
                   handleDeleteModel={handleDeleteModel}
-                  deletingModelId={deletingModelId}
-                  deletingProviderId={deletingProviderId}
+                  deletingModelIds={deletingModelIds}
+                  deletingProviderIds={deletingProviderIds}
                   onOpenAddModelModal={() => setIsAddModelModalOpen(true)}
                   copyWithFeedback={copyWithFeedback}
                   gagalMuat={keadaanRincian === 'gagal' || keadaanRincian === 'memuat'}
@@ -463,8 +463,8 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   }}
                   onKotorChange={setKredensialKotor}
                   togglingKeyIds={togglingKeyIds}
-                  deletingKeyId={deletingCredentialId}
-                  deletingProviderId={deletingProviderId}
+                  deletingKeyIds={deletingCredentialIds}
+                  deletingProviderIds={deletingProviderIds}
                   loadProviderDetails={loadProviderDetails}
                   toast={toast}
                   confirmModal={confirmModal}
@@ -504,7 +504,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   selectingProxyPresetId={selectingProxyPresetId}
                   handleSelectProxyPreset={handleSelectProxyPreset}
                   handleDeleteProvider={handleDeleteProvider}
-                  deletingProviderId={deletingProviderId}
+                  deletingProviderIds={deletingProviderIds}
                   loadData={loadData}
                   toast={toast}
                   api={api}

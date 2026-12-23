@@ -30,9 +30,14 @@ import {
 } from '../lib/entitasTerhapus';
 import {
   kunciPendingOperasi,
+  pendingOperasiBerjalan,
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../lib/pendingOperasiModul';
+import {
+  penerimaHasilProbeEgressAktif,
+  usePenerimaHasilProbeEgress,
+} from '../lib/penerimaHasilProbeEgress';
 
 export const Egress: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -112,8 +117,38 @@ export const Egress: React.FC = () => {
   // B-1072 (Putaran #20 K-02): pool yang sedang dihapus — pola
   // B-1050: ref sinkron menahan klik kedua bahkan sebelum render
   // ulang; state-nya menonaktifkan tombol Hapus kartu.
-  const [deletingPoolId, setDeletingPoolId] = useState<string | null>(null);
   const deletingPoolIdRef = useRef<string | null>(null);
+  // Review Blacksmith PR h-black01#1 ronde 5 temuan 6:
+  // pool yang DELETE-nya berjalan diturunkan dari
+  // registry pending modul — remount halaman tidak
+  // menghidupkan kembali probe/edit/hapus pool itu.
+  const deletingPoolIds = turunkanIdsPendingOperasi(
+    pendingProbe.kunci,
+    'hapusPool',
+    identitasSesiKini(),
+  );
+  // Ronde 5 temuan 8: pool yang DELETE-nya sukses tetapi
+  // GET konfirmasi sesudahnya belum berhasil diterapkan
+  // tetap tampil dari daftar lama — Uji Ping-nya tidak
+  // boleh aktif kembali. Penanda id -> batas seq bacaan
+  // saat DELETE sukses; loadPools sukses dengan seq
+  // lebih besar menghapus penanda (pool yang dibuat
+  // ulang ber-ID sama sesudahnya boleh diprobe lagi),
+  // reload gagal mempertahankannya.
+  const menungguKonfirmasiRef = useRef<Map<string, number>>(new Map());
+  const [menungguKonfirmasiIds, setMenungguKonfirmasiIds] = useState<
+    ReadonlySet<string>
+  >(new Set());
+  // Ronde 5 temuan 5: kepemilikan hasil probe sesudah
+  // remount — pemilik lepas meneruskan panel + rekonsiliasi
+  // daftar ke penerima halaman aktif sesi asalnya.
+  const terpasangRef = useRef(false);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
   // Review 6453683757: hasil probe sukses disimpan PER POOL,
   // bukan satu panel bersama yang saling menimpa — probe pool
   // lain yang mulai belakangan mengambil panel teratas, tetapi
@@ -346,6 +381,36 @@ export const Egress: React.FC = () => {
       return berikut;
     });
   };
+  // Ronde 5 temuan 5: halaman ini penerima hasil probe
+  // instance lama sesi yang sama. Panel mendarat berlabel
+  // historis (remount = reload biasa yang mengakhiri klaim
+  // kini), konfigurasi lama bila sidik pemilik probe beda
+  // dari pool terbaca kini; pool yang sudah absen tidak
+  // dipasangi panel yatim.
+  usePenerimaHasilProbeEgress({
+    terimaHasilProbe: (feedback, sidikKonfigurasi) => {
+      const poolKini = poolsRef.current.find(
+        (pool) => pool.id === feedback.poolId,
+      );
+      if (!poolKini) return;
+      simpanProbeFeedbackPool(
+        {
+          ...feedback,
+          historis: true,
+          ...(sidikKonfigurasi !== null &&
+            sidikKonfigurasi !== sidikKonfigurasiPool(poolKini) && {
+              konfigurasiLama: true,
+            }),
+        },
+        ++probeSeqRef.current,
+        sidikKonfigurasi,
+        loadSeqRef.current,
+      );
+    },
+    rekonsiliasiDaftar: () => {
+      void loadPools(true);
+    },
+  });
   // Review 6451222859: bedakan rekonsiliasi probe (refresh
   // membaca balik kesehatan yang disimpan endpoint probe,
   // termasuk probe tergantikan yang respons usangnya tetap
@@ -591,6 +656,21 @@ export const Egress: React.FC = () => {
       });
       poolsRef.current = res.items || [];
       setPools(res.items || []);
+      // Ronde 5 temuan 8: bacaan sukses yang dimulai
+      // sesudah DELETE terkonfirmasi menghapus penanda
+      // menunggu konfirmasi pool itu.
+      let penandaBerubah = false;
+      for (const [id, batas] of menungguKonfirmasiRef.current) {
+        if (seq > batas) {
+          menungguKonfirmasiRef.current.delete(id);
+          penandaBerubah = true;
+        }
+      }
+      if (penandaBerubah) {
+        setMenungguKonfirmasiIds(
+          new Set(menungguKonfirmasiRef.current.keys()),
+        );
+      }
       if (loadSeqRef.current === seq) setLoadError(null);
     } catch (err: unknown) {
       if (loadSeqRef.current !== seq) return;
@@ -664,9 +744,13 @@ export const Egress: React.FC = () => {
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
     // dan tidak menerbitkan DELETE kedua.
     if (deletingPoolIdRef.current !== null) return;
-    deletingPoolIdRef.current = id;
-    setDeletingPoolId(id);
     const sesiAsal = identitasSesiKini();
+    // Ronde 5 temuan 6: kunci registry sebelum konfirmasi
+    // — probe/edit/hapus pool ini terkunci di instance
+    // hasil remount; batal/gagal melepasnya.
+    const kunciHapus = kunciPendingOperasi('hapusPool', sesiAsal, id);
+    if (!pendingProbe.mulai(kunciHapus)) return;
+    deletingPoolIdRef.current = id;
     try {
       const ok = await confirmModal({
         title: t('egress.hapusPoolJudul'),
@@ -684,6 +768,13 @@ export const Egress: React.FC = () => {
       // ini sebelum memasang panel, karena poolsRef belum
       // berubah sampai reload sesudah hapus diterapkan.
       poolTerhapusRef.current.set(id, probeSeqRef.current);
+      // Ronde 5 temuan 8: Uji Ping pool ini terkunci
+      // sampai GET konfirmasi sesudah DELETE ini berhasil
+      // diterapkan.
+      menungguKonfirmasiRef.current.set(id, loadSeqRef.current);
+      setMenungguKonfirmasiIds(
+        new Set(menungguKonfirmasiRef.current.keys()),
+      );
       // Sapuan ronde 3 temuan 4: umumkan penghapusan
       // terkonfirmasi ini ke halaman Egress yang kini
       // tampil (hasil remount) — drawer edit + kartu
@@ -708,20 +799,30 @@ export const Egress: React.FC = () => {
       void loadPools();
     } finally {
       deletingPoolIdRef.current = null;
-      setDeletingPoolId(null);
+      pendingProbe.selesai(kunciHapus);
     }
   };
 
   // Audit tahap 3: seq per lari probe — hasil/toast lari lama
   // tidak menimpa atau menghapus feedback lari yang lebih baru.
   const handleTestProbe = async (id: string) => {
-    // Sapuan ronde 4 temuan 3: probe atas pool yang
-    // DELETE-nya sedang berjalan instance ini tidak
-    // diterbitkan.
-    if (deletingPoolIdRef.current === id) return;
+    // Sapuan ronde 4 temuan 3 + ronde 5 temuan 6/8: probe
+    // atas pool yang DELETE-nya sedang berjalan (instance
+    // mana pun) atau yang GET konfirmasi sesudah DELETE
+    // suksesnya belum berhasil tidak diterbitkan.
+    const sesiAsalProbe = identitasSesiKini();
+    if (
+      deletingPoolIdRef.current === id ||
+      menungguKonfirmasiRef.current.has(id) ||
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusPool', sesiAsalProbe, id),
+      )
+    ) {
+      return;
+    }
     const kunciProbe = kunciPendingOperasi(
       'probePoolEgress',
-      identitasSesiKini(),
+      sesiAsalProbe,
       id,
     );
     // B-1027 (preseden B-985): pertahanan lapis kedua di belakang
@@ -796,7 +897,7 @@ export const Egress: React.FC = () => {
     // terverifikasi" menyesatkan untuk pool yang sudah tidak
     // ada.
     const labelKonfigurasiLama = () =>
-      poolSudahTerhapusDiketahui()
+      poolSudahTerhapusDiketahui() || !terpasangRef.current
         ? ` · ${t('egress.hasilProbeHistoris')}`
         : konfigurasiPoolBerubah()
           ? ` · ${t('egress.hasilProbeKonfigurasiLama')}`
@@ -807,6 +908,34 @@ export const Egress: React.FC = () => {
         t('egress.ujiEgressGagal'),
         { dedupeKey: kunciDedupProbe },
       );
+    // Ronde 5 temuan 5: pemilik terpasang menyimpan panel
+    // sendiri; pemilik lepas meneruskan ke penerima
+    // halaman aktif sesi asal (panel historis di sana)
+    // dan rekonsiliasi daftar dilakukan halaman itu.
+    const simpanAtauTeruskan = (feedback: EgressProbeFeedbackData) => {
+      if (terpasangRef.current) {
+        simpanProbeFeedbackPool(
+          feedback,
+          seq,
+          sidikKonfigurasiAwal,
+          versiPermintaanDaftarSaatProbeMulai,
+        );
+      } else if (identitasSesiKini() === sesiAsalProbe) {
+        penerimaHasilProbeEgressAktif(sesiAsalProbe)?.terimaHasilProbe(
+          feedback,
+          sidikKonfigurasiAwal,
+        );
+      }
+    };
+    const rekonsiliasiProbeSelesai = () => {
+      if (terpasangRef.current) {
+        void loadPools(true);
+      } else if (identitasSesiKini() === sesiAsalProbe) {
+        penerimaHasilProbeEgressAktif(
+          sesiAsalProbe,
+        )?.rekonsiliasiDaftar();
+      }
+    };
     // Review 6453683757: probe baru hanya membersihkan entri
     // pool-nya sendiri (bukti run sebelumnya pool ini diganti
     // run ini) — entri pool lain tetap tampil selagi probe
@@ -851,18 +980,13 @@ export const Egress: React.FC = () => {
         // berlabel yang sama; kegagalan tetap toast galat
         // bernama pool berlabel lama.
         if (isHealthy) {
-          simpanProbeFeedbackPool(
-            {
-              poolId: id,
-              poolName: namaPool,
-              historis: true,
-              konfigurasiLama: true,
-              result: res,
-            },
-            seq,
-            sidikKonfigurasiAwal,
-            versiPermintaanDaftarSaatProbeMulai,
-          );
+          simpanAtauTeruskan({
+            poolId: id,
+            poolName: namaPool,
+            historis: true,
+            konfigurasiLama: true,
+            result: res,
+          });
           toast.success(
             `${namaPool ?? id} · ${res.latency_ms} ms${labelKonfigurasiLama()}`,
             undefined,
@@ -881,12 +1005,18 @@ export const Egress: React.FC = () => {
         // tetap disimpan di sini — panel teratas milik probe
         // terakhir yang dimulai, bukti pool ini tampil di
         // bawahnya, bukan dibuang.
-        simpanProbeFeedbackPool(
-          { poolId: id, poolName: namaPool, result: res },
-          seq,
-          sidikKonfigurasiAwal,
-          versiPermintaanDaftarSaatProbeMulai,
-        );
+        simpanAtauTeruskan({
+          poolId: id,
+          poolName: namaPool,
+          result: res,
+        });
+        if (!terpasangRef.current) {
+          toast.success(
+            `${namaPool ?? id} · ${res.latency_ms} ms${labelKonfigurasiLama()}`,
+            undefined,
+            { dedupeKey: kunciDedupProbe },
+          );
+        }
       } else {
         // Redam banner error in-page; pusatkan notifikasi
         // kegagalan secara tunggal ke Toast bernama pool
@@ -898,7 +1028,7 @@ export const Egress: React.FC = () => {
           res.message || res.error || t('egress.proksiTidakMerespons'),
         );
       }
-      void loadPools(true);
+      rekonsiliasiProbeSelesai();
     } catch (err: unknown) {
       // Review 6453040817: galat jaringan probe tergantikan
       // pool lain juga tidak ditekan — sama seperti respons
@@ -914,7 +1044,7 @@ export const Egress: React.FC = () => {
       // ulang manual, sejajar jalur sukses yang selalu
       // loadPools(true). Perilaku panel probe usang
       // (generasi/seq) tidak berubah.
-      void loadPools(true);
+      rekonsiliasiProbeSelesai();
     } finally {
       // CodeRabbit PR #282: hanya run terbaru pool ini yang
       // membersihkan indikatornya.
@@ -1059,14 +1189,16 @@ export const Egress: React.FC = () => {
                 // diedit instance ini.
                 if (
                   !aksiTerkunci &&
-                  deletingPoolIdRef.current !== pool.id
+                  deletingPoolIdRef.current !== pool.id &&
+                  !deletingPoolIds.has(pool.id)
                 ) {
                   setEditingPool(pool);
                 }
               }}
               onDelete={handleDelete}
               aksiTerkunci={aksiTerkunci}
-              isDeleting={deletingPoolId === p.id}
+              isDeleting={deletingPoolIds.has(p.id)}
+              probeTerkunci={menungguKonfirmasiIds.has(p.id)}
             />
           ))}
         </div>

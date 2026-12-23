@@ -23,6 +23,7 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage, pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
 
 interface CloudProvisionDrawerProps {
   isOpen: boolean;
@@ -58,6 +59,12 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
 
   // Execution state
   const [isLoading, setIsLoading] = useState(false);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 4: generasi sesi lapisan — penyelesaian simpan
+  // lama tidak menutup lapisan berikutnya dan finally-nya
+  // tidak mematikan indikator sesi baru; toast +
+  // rekonsiliasi mutasi terkirim tetap berjalan.
+  const generasiLapisan = useGenerasiLapisan(isOpen);
   // PR-I4: progres + galat disimpan sebagai kunci kamus (galat
   // API mentah apa adanya) agar tampil mengikuti bahasa aktif,
   // bukan teks terterjemah sebelum await selesai.
@@ -117,6 +124,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   };
 
   const handleClose = () => {
+    generasiLapisan.batalkan();
     resetForm();
     onClose();
   };
@@ -154,6 +162,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     }
 
     setIsLoading(true);
+    const generasi = generasiLapisan.tangkap();
     setGalat(null);
     setProgressMsg('egress.progresCfApi');
 
@@ -168,13 +177,15 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
         enable_cache: cfEnableCache,
       });
 
-      setProgressMsg('egress.progresSimpanPool');
-      setSuccessResult({
-        provider: 'Cloudflare AI Gateway',
+      if (generasiLapisan.masihAktif(generasi)) {
+        setProgressMsg('egress.progresSimpanPool');
+        setSuccessResult({
+          provider: 'Cloudflare AI Gateway',
         url: res.target_url,
-        name: res.pool.name,
-        alreadyExist: res.already_exist,
-      });
+          name: res.pool.name,
+          alreadyExist: res.already_exist,
+        });
+      }
       toast.success(
         t(res.already_exist ? 'egress.cfGatewaySudahAda' : 'egress.cfGatewayBaru'),
         t('egress.cloudflareTerhubung'),
@@ -182,13 +193,17 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       onSuccess();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
+      if (generasiLapisan.masihAktif(generasi)) {
+        setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
+      } else {
+        toast.error(t('egress.gagalCfGateway'));
+      }
       // Sapuan review 6463615657: penyebaran yang gagal bisa
       // terapan sebagian di server — daftar disegarkan lewat
       // callback induk; galat di atas tetap tampil.
       onSuccess();
     } finally {
-      setIsLoading(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsLoading(false);
     }
   };
 
@@ -202,6 +217,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     }
 
     setIsLoading(true);
+    const generasi = generasiLapisan.tangkap();
     setGalat(null);
     setProgressMsg('egress.progresDenoApi');
 
@@ -213,22 +229,28 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
         name: denoPoolName.trim() || undefined,
       });
 
-      setProgressMsg('egress.progresSimpanPool');
-      setSuccessResult({
-        provider: 'Deno Deploy Streaming Relay',
-        url: res.target_url,
-        name: res.pool.name,
-      });
+      if (generasiLapisan.masihAktif(generasi)) {
+        setProgressMsg('egress.progresSimpanPool');
+        setSuccessResult({
+          provider: 'Deno Deploy Streaming Relay',
+          url: res.target_url,
+          name: res.pool.name,
+        });
+      }
       toast.success(t('egress.denoDisebarkan'), t('egress.denoTerhubung'));
       onSuccess();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
+      if (generasiLapisan.masihAktif(generasi)) {
+        setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
+      } else {
+        toast.error(t('egress.gagalDeno'));
+      }
       // Sapuan review 6463615657: sama seperti Cloudflare di
       // atas — daftar disegarkan membaca keadaan sebenarnya.
       onSuccess();
     } finally {
-      setIsLoading(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsLoading(false);
     }
   };
 

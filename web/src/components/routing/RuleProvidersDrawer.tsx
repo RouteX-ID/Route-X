@@ -13,6 +13,28 @@ import { getErrorMessage } from '../../utils/error';
 import { BannerSumberGagal } from './BannerSumberGagal';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  turunkanIdsPendingOperasi,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
+
+// Review Blacksmith PR h-black01#1 ronde 5 temuan 1:
+// salin bobot tanpa entri penyedia terhapus — draf +
+// potret drawer kandidat disaring tanpa re-init.
+const tanpaBobot = (
+  bobot: Record<string, number>,
+  providerId: string,
+): Record<string, number> => {
+  if (!(providerId in bobot)) return bobot;
+  const berikut = { ...bobot };
+  delete berikut[providerId];
+  return berikut;
+};
 
 export interface RuleProvidersDrawerProps {
   isOpen: boolean;
@@ -77,13 +99,76 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     });
   };
 
+  // Ronde 5 temuan 1: penyedia yang DELETE-nya
+  // terkonfirmasi selagi drawer ini terbuka disaring dari
+  // pilihan, bobot, potret, galat, dan pemetaan model
+  // lokal — tanpa menginisialisasi ulang draf (bobot
+  // draf penyedia lain bertahan) dan tanpa ID terhapus
+  // terkirim saat simpan walau GET konfirmasi induk
+  // tertahan/gagal. Himpunan lokal ini juga menahan
+  // pemetaan model prop induk yang belum disegarkan.
+  const [penyediaTerhapus, setPenyediaTerhapus] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  useEntitasTerhapus('penyedia', (id) => {
+    setPenyediaTerhapus((prev) =>
+      prev.has(id) ? prev : new Set(prev).add(id),
+    );
+    setRuleProviders((prev) => prev.filter((pid) => pid !== id));
+    setPotretProviders((prev) => prev.filter((pid) => pid !== id));
+    setRuleWeights((prev) => tanpaBobot(prev, id));
+    setPotretWeights((prev) => tanpaBobot(prev, id));
+    setGalatProviderIds((prev) => prev.filter((pid) => pid !== id));
+    setKolomTakSah((prev) => {
+      if (!prev.has(`bobot-${id}`)) return prev;
+      const berikut = new Set(prev);
+      berikut.delete(`bobot-${id}`);
+      return berikut;
+    });
+  });
+  const modelsTampil = models.map((m) =>
+    m.providers?.some((p) => penyediaTerhapus.has(p.provider_id))
+      ? {
+          ...m,
+          providers: m.providers.filter(
+            (p) => !penyediaTerhapus.has(p.provider_id),
+          ),
+        }
+      : m,
+  );
+  const providersTampil = providers.filter(
+    (p) => !penyediaTerhapus.has(p.id),
+  );
+  // Sapuan ronde 5 temuan 4/6: generasi sesi drawer —
+  // simpan lama tidak menutup drawer aturan berikutnya;
+  // simpan atas aturan yang DELETE-nya berjalan
+  // (registry modul, instance mana pun) tidak diterbitkan.
+  const generasiLapisan = useGenerasiLapisan(isOpen, rule?.id ?? null);
+  const pendingHapus = usePendingOperasiModul();
+  const aturanSedangDihapus =
+    rule != null &&
+    turunkanIdsPendingOperasi(
+      pendingHapus.kunci,
+      'hapusAturan',
+      identitasSesiKini(),
+    ).has(rule.id);
+
   useEffect(() => {
     if (!rule || !isOpen) return;
-    const pIds = rule.providers ? rule.providers.map((p) => p.provider_id) : [];
+    // Snapshot aturan bisa mendahului DELETE penyedia
+    // yang sudah terkonfirmasi selagi drawer tertutup —
+    // kandidat terhapus tidak dihidupkan lagi di draf.
+    const pIds = rule.providers
+      ? rule.providers
+          .map((p) => p.provider_id)
+          .filter((pid) => !penyediaTerhapus.has(pid))
+      : [];
     const pWeights: Record<string, number> = {};
     if (rule.providers) {
       rule.providers.forEach((p) => {
-        if (p.weight) pWeights[p.provider_id] = p.weight;
+        if (p.weight && !penyediaTerhapus.has(p.provider_id)) {
+          pWeights[p.provider_id] = p.weight;
+        }
       });
     }
     setRuleProviders(pIds);
@@ -113,6 +198,13 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
     if (isSubmitting) return;
     if (!rule) return;
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusAturan', identitasSesiKini(), rule.id),
+      )
+    ) {
+      return;
+    }
     setGalatProvider(null);
     setGalatProviderIds([]);
     // B-490: banner sumberGagal saja tidak cukup — simpan WAJIB
@@ -142,12 +234,13 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     // memetakan model target aturan akan ditolak — sampaikan di sini dengan
     // nama providernya, bukan menunggu error umum dari server. Lencana
     // "Model tidak tersedia" di daftar sudah menunjukkan hal yang sama.
-    const targetM = models.find(
+    const targetM = modelsTampil.find(
       (m) => m.id === rule.match_model_id || m.model_id === rule.match_model_id,
     );
     if (targetM?.providers) {
       const tanpaPemetaan = ruleProviders
-        .map((pid) => providers.find((p) => p.id === pid))
+        .filter((pid) => !penyediaTerhapus.has(pid))
+        .map((pid) => providersTampil.find((p) => p.id === pid))
         .filter(
           (p): p is Provider =>
             !!p && !targetM.providers!.some((mp) => mp.provider_id === p.id),
@@ -168,18 +261,25 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
       }
     }
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
     try {
       await api.routing.setProviders(rule.id, {
-        provider_ids: ruleProviders,
-        weights: ruleWeights,
+        provider_ids: ruleProviders.filter(
+          (pid) => !penyediaTerhapus.has(pid),
+        ),
+        weights: Object.fromEntries(
+          Object.entries(ruleWeights).filter(
+            ([pid]) => !penyediaTerhapus.has(pid),
+          ),
+        ),
       });
       toast.success(t('perutean.penyediaBobotDiperbarui'), t('perutean.aturanDiperbaruiJudul'));
       onSuccess();
-      onClose();
+      if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalSimpanPenyedia', { pesan: getErrorMessage(err) }));
     } finally {
-      setIsSubmitting(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 
@@ -223,7 +323,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
             variant="primary"
             size="md"
             isLoading={isSubmitting}
-            disabled={!!sumberGagal}
+            disabled={!!sumberGagal || aturanSedangDihapus}
             className="flex-1 sm:flex-initial"
           >
             {t('perutean.simpanPenyedia')}
@@ -244,8 +344,8 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
           </GalatField>
         )}
                 <div className="space-y-2">
-          {providers.map((p) => {
-            const targetM = models.find(
+          {providersTampil.map((p) => {
+            const targetM = modelsTampil.find(
               (m) =>
                 m.id === rule?.match_model_id ||
                 m.model_id === rule?.match_model_id,

@@ -24,12 +24,28 @@ import { useSyncExternalStore } from 'react';
 // penyedia/pool, sinkron model, refresh token OAuth);
 // toggle bernilai eksplisit yang idempoten tetap
 // usePendingPerId per instance.
+// Review Blacksmith PR h-black01#1 ronde 5 temuan 6:
+// penjaga DELETE yang hidup di ref instance
+// (deletingModelIdRef/deletingSessionIdRef/deletingPoolIdRef/
+// deletingRuleIdRef) ikut hilang saat navigasi/pindah tab —
+// uji inferensi berbayar/refresh token/probe/edit atas
+// entitas yang DELETE-nya sedang berjalan instance lama
+// lolos dari instance baru. Operasi hapus kini ikut
+// registry ini dengan cakupan sesi+ID yang sama; penjaga
+// konfirmasi tunggal lokal per instance dipertahankan di
+// pemanggilnya. Sapuan pola sama: hapus kredensial ikut.
 export type JenisPendingOperasi =
   | 'ujiModel'
   | 'probePenyedia'
   | 'sinkronModel'
   | 'refreshOAuth'
-  | 'probePoolEgress';
+  | 'probePoolEgress'
+  | 'hapusPenyedia'
+  | 'hapusPemetaan'
+  | 'hapusSesiOAuth'
+  | 'hapusKredensial'
+  | 'hapusAturan'
+  | 'hapusPool';
 
 const kunciBerjalan = new Set<string>();
 let snapshotBerjalan: ReadonlySet<string> = new Set();
@@ -94,6 +110,57 @@ export function turunkanIdsPendingOperasi(
   return ids;
 }
 
+// Inti registry di tingkat modul agar helper non-hook
+// (sinkronModelTerjaga di bawah) dan penjaga handler
+// (berjalan) membaca himpunan yang sama persis dengan
+// hook-nya — tidak ada salinan keadaan kedua.
+function mulaiPendingOperasi(k: string): boolean {
+  if (kunciBerjalan.has(k)) return false;
+  kunciBerjalan.add(k);
+  terbitkanSnapshot();
+  return true;
+}
+
+function selesaiPendingOperasi(k: string): void {
+  if (kunciBerjalan.delete(k)) terbitkanSnapshot();
+}
+
+// Intip sinkron: handler aksi atas entitas yang operasi
+// terkaitnya (mis. DELETE) sedang berjalan instance mana
+// pun ditolak bahkan sebelum render ulang menurunkan Set
+// ID tampilnya.
+export function pendingOperasiBerjalan(k: string): boolean {
+  return kunciBerjalan.has(k);
+}
+
+// Review Blacksmith PR h-black01#1 ronde 5 temuan 7:
+// sinkron model punya tiga jalur — manual (Tarik Model),
+// otomatis wisaya tambah akun ke pool, otomatis wisaya
+// penyedia baru. Jalur manual mengambil kunci
+// sinkronModel, dua jalur otomatis dulu memanggil
+// api.providers.syncModels langsung sehingga dua
+// discovery penyedia yang sama bisa berjalan bersamaan.
+// Helper bersama ini satu-satunya pintu: kunci yang sama
+// untuk ketiganya, null bila sinkron lain penyedia itu
+// (sesi asal yang sama) sedang berjalan — pemanggil
+// otomatis WAJIB memperingatkan akun ditambah tetapi
+// sinkron perlu diulang, bukan menganggap sinkron yang
+// dimulai sebelum akun baru tersimpan sudah mencakup
+// akun tersebut.
+export async function sinkronModelTerjaga<T>(
+  providerId: string,
+  sesiAsal: string | null,
+  panggil: () => Promise<T>,
+): Promise<T | null> {
+  const k = kunciPendingOperasi('sinkronModel', sesiAsal, providerId);
+  if (!mulaiPendingOperasi(k)) return null;
+  try {
+    return await panggil();
+  } finally {
+    selesaiPendingOperasi(k);
+  }
+}
+
 export function usePendingOperasiModul() {
   const kunci = useSyncExternalStore(
     berlangganan,
@@ -103,14 +170,10 @@ export function usePendingOperasiModul() {
   // Ref sinkron modul: klik kedua ditolak bahkan sebelum
   // render ulang menonaktifkan tombolnya, termasuk dari
   // instance hasil remount.
-  const mulai = (k: string): boolean => {
-    if (kunciBerjalan.has(k)) return false;
-    kunciBerjalan.add(k);
-    terbitkanSnapshot();
-    return true;
+  return {
+    kunci,
+    mulai: mulaiPendingOperasi,
+    selesai: selesaiPendingOperasi,
+    berjalan: pendingOperasiBerjalan,
   };
-  const selesai = (k: string) => {
-    if (kunciBerjalan.delete(k)) terbitkanSnapshot();
-  };
-  return { kunci, mulai, selesai };
 }

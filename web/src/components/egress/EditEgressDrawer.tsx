@@ -9,6 +9,7 @@ import { api } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
 import type { EgressPool } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
@@ -50,6 +51,12 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
   const [editForm, setEditForm] = useState<EditEgressFormData>(INITIAL_EDIT_FORM);
   const [showProxyUrl, setShowProxyUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 4: generasi sesi lapisan — penyelesaian simpan
+  // lama tidak menutup lapisan berikutnya dan finally-nya
+  // tidak mematikan indikator sesi baru; toast +
+  // rekonsiliasi mutasi terkirim tetap berjalan.
+  const generasiLapisan = useGenerasiLapisan(isDrawerOpen, pool?.id);
   // B-1019: galat validasi klien Nama Pool (satu-satunya field wajib
   // di drawer edit; URL proxy opsional-oleh-rancangan — kosong
   // berarti tidak mengubah URL saat ini). Pola GalatField B-812.
@@ -105,6 +112,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       JSON.stringify(editForm) !== JSON.stringify(potretAwal);
 
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
     try {
       const payload: Partial<EgressPool> & { proxy_url?: string } = {
         name: editForm.name,
@@ -120,7 +128,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       await api.egress.update(pool.id, payload);
       toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
       onSuccess();
-      onClose();
+      if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
       toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
@@ -144,7 +152,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
         onSuccess();
       }
     } finally {
-      setIsSubmitting(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 

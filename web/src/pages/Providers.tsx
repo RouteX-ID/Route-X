@@ -47,9 +47,14 @@ import {
   segarkanRingkasanPool,
   useDataProviders,
 } from '../lib/useDataProviders';
-import { usePenerimaRekonsiliasiPenyedia } from '../lib/penerimaRekonsiliasiPenyedia';
+import {
+  penerimaRekonsiliasiAktif,
+  usePenerimaRekonsiliasiPenyedia,
+} from '../lib/penerimaRekonsiliasiPenyedia';
+import { useEntitasTerhapus } from '../lib/entitasTerhapus';
 import {
   kunciPendingOperasi,
+  pendingOperasiBerjalan,
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../lib/pendingOperasiModul';
@@ -80,6 +85,22 @@ export const Providers: React.FC = () => {
   // bawah sesudah penyedia terpilih diketahui.
   const probing = usePendingOperasiModul();
   const testingModel = usePendingOperasiModul();
+  // Review Blacksmith PR h-black01#1 ronde 5 temuan 5:
+  // kepemilikan hasil uji/probe sesudah remount — kunci
+  // registry modul mencegah POST kedua, tetapi generasi
+  // konfigurasi instance lama tidak melihat perubahan
+  // konfigurasi di halaman baru. Pemilik yang sudah lepas
+  // berarti hasil lama: toast berlabel konfigurasi lama
+  // dan hasil awet diteruskan ke penerima halaman aktif
+  // (sesi asal + penyedia + pemetaan), bukan ditulis ke
+  // state instance yang sudah dilepas.
+  const terpasangRef = useRef(false);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
   // B-987: preset jalur egress yang sedang dipilih (PUT berjalan)
   // — id pool, atau 'direct' untuk Direct (Tanpa Proxy);
   // diteruskan ke SettingsTab sebagai selectingProxyPresetId.
@@ -374,9 +395,9 @@ export const Providers: React.FC = () => {
     togglingProviderIds,
     syncingIds,
     togglingKeyIds,
-    deletingProviderId,
-    deletingCredentialId,
-    deletingModelId,
+    deletingProviderIds,
+    deletingCredentialIds,
+    deletingModelIds,
     loadData,
     loadProviderDetails,
     pilihProvider,
@@ -412,14 +433,16 @@ export const Providers: React.FC = () => {
         setSettingsKotor(false);
         setKredensialKotor(false);
       }
-      // Sapuan ronde 4 temuan 2: wisaya hubungkan akun
-      // yang target pool-nya penyedia terhapus ini ikut
-      // ditutup walau drawer penyedia lain yang terbuka
-      // (modalnya lapisan anak entitas yang hilang).
-      if (createModalTargetOverride?.id === providerId) {
-        setIsCreateModalOpen(false);
-        setCreateModalTargetOverride(null);
-      }
+      // Review Blacksmith PR h-black01#1 ronde 5 temuan 3:
+      // override adalah target AWAL wisaya, bukan selalu
+      // target aktifnya (operator bisa berpindah preset/
+      // entitas baru) — parent hanya membersihkan override
+      // lama, wisaya sendiri yang menutup bila target
+      // aktifnya benar-benar penyedia terhapus ini
+      // (CreateProviderModal). Draf target lain bertahan.
+      setCreateModalTargetOverride((prev) =>
+        prev?.id === providerId ? null : prev,
+      );
     },
     // Sapuan review 6445528173: mutasi pool kredensial di hook
     // (toggle/hapus kunci) mengubah kredensial yang dipakai uji
@@ -441,6 +464,17 @@ export const Providers: React.FC = () => {
   // membuka tab Model tetap menerima penyelesaian mutasi
   // lama (rantai PUT egress, sinkron/hapus model) untuk
   // penyedia terpilih. drawerTab sengaja bukan dependensi.
+  // Ronde 5 temuan 3: listener penghapusan halaman —
+  // override wisaya dibersihkan juga saat tidak ada
+  // drawer terpilih (penerima rekonsiliasi tidak
+  // terdaftar) dan pada instance hasil remount, agar
+  // tombol kembali ke pool terhapus tidak hidup lagi
+  // pada mode create_new. Wisaya tidak ditutup di sini.
+  useEntitasTerhapus('penyedia', (providerId) => {
+    setCreateModalTargetOverride((prev) =>
+      prev?.id === providerId ? null : prev,
+    );
+  });
   const invalidasiKuotaSesiSendiri = (sessionId: string) => {
     generasiKuotaRef.current.set(
       sessionId,
@@ -467,6 +501,18 @@ export const Providers: React.FC = () => {
         loadProviderDetails(providerId),
       ]);
     },
+    // Ronde 5 temuan 5: hasil uji instance lama yang
+    // pemiliknya lepas mendarat di baris model halaman
+    // ini (label belum terverifikasi dipasang pemanggil).
+    terimaHasilUji: (modelId, hasil) => {
+      const providerId = selectedProvider?.id;
+      if (!providerId) return;
+      setModelTestResults((prev) => ({
+        ...prev,
+        [providerId]: { ...prev[providerId], [modelId]: hasil },
+      }));
+    },
+    terimaHasilProbe: () => refetchProviders(),
   });
   // Review 6450553323: cermin stempel reload egress untuk dibaca
   // penyelesaian uji model — closure handleTestModel menangkap
@@ -1122,13 +1168,21 @@ export const Providers: React.FC = () => {
   // Handlers: Aksi Cepat Provider
   // ---------------------------------------------------------------------------
   const handleProbe = async (prov: Provider) => {
-    // Sapuan ronde 4 temuan 3: probe atas penyedia yang
-    // DELETE-nya sedang berjalan instance ini tidak
+    // Sapuan ronde 4 temuan 3 + ronde 5 temuan 6: probe
+    // atas penyedia yang DELETE-nya sedang berjalan
+    // (instance mana pun, registry modul) tidak
     // diterbitkan.
-    if (deletingProviderId === prov.id) return;
+    const sesiAsalProbe = identitasSesiKini();
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusPenyedia', sesiAsalProbe, prov.id),
+      )
+    ) {
+      return;
+    }
     const kunciProbe = kunciPendingOperasi(
       'probePenyedia',
-      identitasSesiKini(),
+      sesiAsalProbe,
       prov.id,
     );
     // B-1027 (preseden B-985): pertahanan lapis kedua di belakang
@@ -1150,8 +1204,12 @@ export const Providers: React.FC = () => {
     const generasiProbe = generasiKini(prov.id);
     try {
       const res = await api.providers.probe(prov.id);
+      // Ronde 5 temuan 5: pemilik lepas (remount) sama
+      // dengan konfigurasi berubah — hasil lama berlabel,
+      // bukan bukti kesehatan konfigurasi kini halaman
+      // baru.
       const labelLama =
-        generasiKini(prov.id) !== generasiProbe
+        !terpasangRef.current || generasiKini(prov.id) !== generasiProbe
           ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
           : '';
       if (res.status === 'healthy') {
@@ -1166,11 +1224,16 @@ export const Providers: React.FC = () => {
       // menandai hasil uji model yang memakai pool egress
       // (termasuk milik penyedia lain) sebagai belum
       // terverifikasi walau pool tidak berubah.
-      await refetchProviders();
+      if (terpasangRef.current) {
+        await refetchProviders();
+      } else if (identitasSesiKini() === sesiAsalProbe) {
+        await penerimaRekonsiliasiAktif(sesiAsalProbe, prov.id)
+          ?.terimaHasilProbe();
+      }
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       const labelLama =
-        generasiKini(prov.id) !== generasiProbe
+        !terpasangRef.current || generasiKini(prov.id) !== generasiProbe
           ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
           : '';
       toast.error(t('penyedia.probeGalat', { pesan: errMsg }) + labelLama);
@@ -1180,7 +1243,12 @@ export const Providers: React.FC = () => {
       // tidak menampilkan status kesehatan lama. Review
       // 6464864035: muat ulang itu daftar penyedia saja
       // (alasan di jalur sukses di atas), bukan loadData().
-      await refetchProviders();
+      if (terpasangRef.current) {
+        await refetchProviders();
+      } else if (identitasSesiKini() === sesiAsalProbe) {
+        await penerimaRekonsiliasiAktif(sesiAsalProbe, prov.id)
+          ?.terimaHasilProbe();
+      }
     } finally {
       // Hanya lepas kunci milik probe ini (sesi asal).
       probing.selesai(kunciProbe);
@@ -1203,12 +1271,27 @@ export const Providers: React.FC = () => {
     // keadaan sesaat yang ditunggu — uji tetap boleh, hasilnya
     // disimpan berpenanda galat yang terlihat di tab model.
     if (providerDetailsLoading) return;
-    // Sapuan ronde 4 temuan 3: uji inferensi berbayar
-    // atas pemetaan/penyedia yang DELETE-nya sedang
-    // berjalan instance ini tidak diterbitkan.
+    // Sapuan ronde 4 temuan 3 + ronde 5 temuan 6: uji
+    // inferensi berbayar atas pemetaan/penyedia yang
+    // DELETE-nya sedang berjalan (instance mana pun,
+    // registry modul) tidak diterbitkan.
+    const sesiAsalUji = identitasSesiKini();
     if (
-      deletingModelId === modelMapping.id ||
-      deletingProviderId === selectedProvider.id
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusPemetaan',
+          sesiAsalUji,
+          selectedProvider.id,
+          modelMapping.id,
+        ),
+      ) ||
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusPenyedia',
+          sesiAsalUji,
+          selectedProvider.id,
+        ),
+      )
     ) {
       return;
     }
@@ -1226,7 +1309,7 @@ export const Providers: React.FC = () => {
     // lama hanya melepas kunci asalnya.
     const kunciUji = kunciPendingOperasi(
       'ujiModel',
-      identitasSesiKini(),
+      sesiAsalUji,
       provId,
       modelMapping.id,
     );
@@ -1361,12 +1444,8 @@ export const Providers: React.FC = () => {
       }
       return true;
     };
-    const simpanHasil = (hasil: ModelTestResult, hasilLama = false) =>
-      setModelTestResults((prev) => ({
-        ...prev,
-        [provId]: {
-          ...prev[provId],
-          [modelMapping.id]: {
+    const simpanHasil = (hasil: ModelTestResult, hasilLama = false) => {
+      const hasilFinal: ModelTestResult = {
             ...hasil,
             // Review 6450553323: reload rincian/egress yang tiba
             // selagi uji berjalan pada konfigurasi berotasi
@@ -1388,9 +1467,28 @@ export const Providers: React.FC = () => {
               konfigurasiKiniBelumTerverifikasi: true,
             }),
             ...(hasilLama && { hasilKonfigurasiLama: true }),
+      };
+      // Ronde 5 temuan 5: pemilik masih terpasang menulis
+      // state sendiri; pemilik lepas meneruskan hasil awet
+      // ke penerima halaman aktif sesi asal + penyedia ini
+      // (label belum terverifikasi sudah terpasang lewat
+      // hasilLama). Tanpa penerima/sesi berganti, toast
+      // berlabel di bawah adalah laporannya.
+      if (terpasangRef.current) {
+        setModelTestResults((prev) => ({
+          ...prev,
+          [provId]: { ...prev[provId], [modelMapping.id]: hasilFinal },
+        }));
+      } else if (identitasSesiKini() === sesiAsalUji) {
+        penerimaRekonsiliasiAktif(sesiAsalUji, provId)?.terimaHasilUji(
+          modelMapping.id,
+          {
+            ...hasilFinal,
+            konfigurasiKiniBelumTerverifikasi: true,
           },
-        },
-      }));
+        );
+      }
+    };
     try {
       const res = await api.providers.testModel(
         provId,
@@ -1405,7 +1503,7 @@ export const Providers: React.FC = () => {
       // laporan itu tidak hanya toast — hasil disimpan awet
       // berlabel konfigurasi lama/belum terverifikasi di baris
       // model (simpanHasil hasilLama), toast tetap disampaikan.
-      const hasilLama = !generasiMasihSama();
+      const hasilLama = !terpasangRef.current || !generasiMasihSama();
       const labelLama = hasilLama
         ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
         : '';
@@ -1430,7 +1528,7 @@ export const Providers: React.FC = () => {
       // Sapuan review 6453040817: jalur galat sama — hasil
       // konfigurasi lama disimpan berlabel di baris model,
       // bukan hanya toast yang bisa terlewat.
-      const hasilLama = !generasiMasihSama();
+      const hasilLama = !terpasangRef.current || !generasiMasihSama();
       const labelLama = hasilLama
         ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
         : '';
@@ -1461,7 +1559,13 @@ export const Providers: React.FC = () => {
     // per provider pemrakarsa — PUT provider A tidak mengunci
     // pemilihan preset provider B.
     const provId = selectedProvider.id;
-    if (deletingProviderId === provId) return;
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusPenyedia', identitasSesiKini(), provId),
+      )
+    ) {
+      return;
+    }
     if (selectingProxyPresetPerProvider[provId] != null) return;
     setSelectingProxyPresetPerProvider((prev) => ({ ...prev, [provId]: poolId ?? 'direct' }));
     try {
@@ -1740,7 +1844,7 @@ export const Providers: React.FC = () => {
                 onToggle={handleToggleProvider}
                 isProbing={probingIds.has(p.id)}
                 isToggling={togglingProviderIds.has(p.id)}
-                isDeleting={deletingProviderId === p.id}
+                isDeleting={deletingProviderIds.has(p.id)}
               />
             );
           })}
@@ -1787,7 +1891,7 @@ export const Providers: React.FC = () => {
         handleSyncModels={handleSyncModels}
         handleTestModel={handleTestModel}
         handleDeleteModel={handleDeleteModel}
-        deletingModelId={deletingModelId}
+        deletingModelIds={deletingModelIds}
         setIsAddModelModalOpen={setIsAddModelModalOpen}
         copyWithFeedback={copyWithFeedback}
         keadaanRincian={keadaanRincian}
@@ -1801,7 +1905,7 @@ export const Providers: React.FC = () => {
         queryClient={queryClient}
         setKredensialKotor={setKredensialKotor}
         togglingKeyIds={togglingKeyIds}
-        deletingCredentialId={deletingCredentialId}
+        deletingCredentialIds={deletingCredentialIds}
         toast={toast}
         confirmModal={confirmModal}
         api={api}
@@ -1814,7 +1918,7 @@ export const Providers: React.FC = () => {
         }
         handleSelectProxyPreset={handleSelectProxyPreset}
         handleDeleteProvider={handleDeleteProvider}
-        deletingProviderId={deletingProviderId}
+        deletingProviderIds={deletingProviderIds}
         setSettingsKotor={setSettingsKotor}
         onKonfigurasiProviderBerubah={invalidasiHasilUjiProvider}
         onSidikKonfigurasiBerubah={catatPerubahanKonfigurasi}

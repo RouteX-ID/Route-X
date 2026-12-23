@@ -28,8 +28,10 @@ import {
   dengarkanPerubahanIdentitasSesi,
 } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import {
   kunciPendingOperasi,
+  pendingOperasiBerjalan,
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../../lib/pendingOperasiModul';
@@ -112,10 +114,10 @@ export interface CredentialsTabProps {
   // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
   // yang memiliki handler-nya; tombol Hapus kredensial itu
   // nonaktif selama pending, mengikuti pola togglingKeyIds.
-  deletingKeyId?: string | null;
+  deletingKeyIds?: ReadonlySet<string>;
   // Sapuan ronde 4 temuan 3: penyedia induk sedang
   // dihapus — aksi tulis tab ini nonaktif selama pending.
-  deletingProviderId?: string | null;
+  deletingProviderIds?: ReadonlySet<string>;
   // B-1236 (Putaran #27): laporan keadaan kotor form kunci inline
   // ke induk (Providers) — sejajar onKotorChange SettingsTab
   // (B-1053); drawer yang menaungi tab ini memakai laporan ini
@@ -472,8 +474,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // B-1072 (Putaran #20 K-02): kredensial yang sedang dihapus
   // oleh induk (Providers) — tombol Hapus kredensial itu
   // nonaktif selama DELETE berjalan.
-  deletingKeyId = null,
-  deletingProviderId = null,
+  deletingKeyIds = new Set<string>(),
+  deletingProviderIds = new Set<string>(),
   // B-1236: pelapor keadaan kotor form kunci inline ke induk.
   onKotorChange,
   kuotaPerSesi: kuotaPerSesiProp,
@@ -500,6 +502,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const [authExtractedToken, setAuthExtractedToken] = useState('');
   const [authExtractionHint, setAuthExtractionHint] = useState<PetunjukEkstraksi | null>(null);
   const [inlineEgressPoolId, setInlineEgressPoolId] = useState<string>('');
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5:
+  // pool egress pilihan form tambah kredensial yang
+  // DELETE-nya terkonfirmasi dibersihkan — kredensial
+  // tidak terkirim ke pool yang sudah hilang.
+  useEntitasTerhapus('poolEgress', (id) => {
+    setInlineEgressPoolId((prev) => (prev === id ? '' : prev));
+  });
   const [showNewKeySecret, setShowNewKeySecret] = useState(false);
   // B-946: galat secret/token wajib tampil inline terasosiasi ke
   // field-nya (GalatField pola B-812); toast dipertahankan (B-926).
@@ -520,6 +529,38 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     identitasSesiKini(),
     selectedProvider.id,
   );
+  // Review Blacksmith PR h-black01#1 ronde 5 temuan 6:
+  // sesi OAuth yang DELETE-nya berjalan diturunkan dari
+  // registry pending modul — pindah tab meng-unmount tab
+  // ini dan ref/state lokalnya hilang, sehingga refresh
+  // token sesi yang sedang dihapus lolos dari instance
+  // baru. Ref lokal di bawah tetap penjaga konfirmasi
+  // tunggal instance ini.
+  const deletingSessionIds = turunkanIdsPendingOperasi(
+    refreshingOAuth.kunci,
+    'hapusSesiOAuth',
+    identitasSesiKini(),
+    selectedProvider.id,
+  );
+  const penyediaSedangDihapus = () =>
+    deletingProviderIds.has(selectedProvider.id) ||
+    pendingOperasiBerjalan(
+      kunciPendingOperasi(
+        'hapusPenyedia',
+        identitasSesiKini(),
+        selectedProvider.id,
+      ),
+    );
+  const sesiSedangDihapus = (sessionId: string) =>
+    deletingSessionIdRef.current === sessionId ||
+    pendingOperasiBerjalan(
+      kunciPendingOperasi(
+        'hapusSesiOAuth',
+        identitasSesiKini(),
+        selectedProvider.id,
+        sessionId,
+      ),
+    );
   // B-1045 (Putaran #19 K-04) + CodeRabbit PR #282: pending PUT
   // jalur egress per target (kredensial/sesi), dilacak per ID —
   // aria-busy target A tidak hilang saat rantai target B mulai.
@@ -599,7 +640,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // B-1072 (Putaran #20 K-02): sesi OAuth yang sedang dihapus —
   // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
   // render ulang; state-nya menonaktifkan tombol Hapus sesi.
-  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const deletingSessionIdRef = useRef<string | null>(null);
   // B-967: detak waktu kini agar lencana kedaluwarsa sesi/token OAuth
   // dinilai ulang dalam sesi panjang (tab ini tidak memolling data).
@@ -883,8 +923,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // kredensial/penyedia yang DELETE-nya sedang berjalan
     // tidak diterbitkan ke rantai PUT.
     if (
-      deletingKeyId === credId ||
-      deletingProviderId === selectedProvider.id
+      deletingKeyIds.has(credId) ||
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusKredensial',
+          identitasSesiKini(),
+          selectedProvider.id,
+          credId,
+        ),
+      ) ||
+      (sesiPemilikDariPemrakarsa != null &&
+        sesiSedangDihapus(sesiPemilikDariPemrakarsa)) ||
+      penyediaSedangDihapus()
     ) {
       return;
     }
@@ -1886,7 +1936,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   };
   const handleStrategyChange = async (newStrategy: 'round_robin' | 'priority') => {
     if (!selectedProvider) return;
-    if (deletingProviderId === selectedProvider.id) return;
+    if (penyediaSedangDihapus()) return;
     // B-1051 (K-10): lapis 1 di belakang tombol strategi yang
     // nonaktif selama pembaruan (pola B-1027) — ref sinkron agar
     // klik kedua sebelum render ulang pun tertahan.
@@ -1924,10 +1974,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // Sapuan ronde 4 temuan 3: refresh sesi yang DELETE-nya
     // (atau DELETE penyedia induknya) sedang berjalan
     // tidak diterbitkan.
-    if (
-      deletingSessionIdRef.current === sessionId ||
-      deletingProviderId === selectedProvider.id
-    ) {
+    if (sesiSedangDihapus(sessionId) || penyediaSedangDihapus()) {
       return;
     }
     const provId = selectedProvider.id;
@@ -1967,6 +2014,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
   const handleMuatKuota = async (sessionId: string, refresh: boolean) => {
     if (!selectedProvider) return;
+    // Sapuan ronde 5 temuan 6: muat kuota (kerja upstream)
+    // atas sesi/penyedia yang DELETE-nya berjalan tidak
+    // diterbitkan dari instance hasil pindah tab/remount.
+    if (sesiSedangDihapus(sessionId) || penyediaSedangDihapus()) return;
     // B-1051 (keluarga K-10, temuan enumerasi kode): tombol Kuota/
     // Segarkan kuota hanya berpenjaga lapis 2 (disabled saat
     // memuat) — lapis 1 per sesi ditambahkan dengan pola yang sama.
@@ -2339,10 +2390,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
   const handleToggleOAuthSession = async (session: OAuthSession) => {
     if (!selectedProvider) return;
-    if (
-      deletingSessionIdRef.current === session.id ||
-      deletingProviderId === selectedProvider.id
-    ) {
+    if (sesiSedangDihapus(session.id) || penyediaSedangDihapus()) {
       return;
     }
     // B-984: pertahanan lapis kedua di belakang tombol sesi yang
@@ -2371,16 +2419,25 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
   const handleDeleteOAuthSession = async (session: OAuthSession) => {
     if (!selectedProvider) return;
-    if (deletingProviderId === selectedProvider.id) return;
+    if (penyediaSedangDihapus()) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
     // dan tidak menerbitkan DELETE kedua.
     if (deletingSessionIdRef.current !== null) return;
-    deletingSessionIdRef.current = session.id;
-    setDeletingSessionId(session.id);
     const provId = selectedProvider.id;
     let sesiAsal = identitasSesiKini();
+    // Ronde 5 temuan 6: kunci registry sebelum konfirmasi
+    // — refresh/toggle/kuota sesi ini terkunci di
+    // instance hasil pindah tab; batal/gagal melepasnya.
+    const kunciHapus = kunciPendingOperasi(
+      'hapusSesiOAuth',
+      sesiAsal,
+      provId,
+      session.id,
+    );
+    if (!refreshingOAuth.mulai(kunciHapus)) return;
+    deletingSessionIdRef.current = session.id;
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusAkunJudul', { email: session.account_email }),
@@ -2408,7 +2465,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await invalidasiDanMuatUlang(provId, sesiAsal);
     } finally {
       deletingSessionIdRef.current = null;
-      setDeletingSessionId(null);
+      refreshingOAuth.selesai(kunciHapus);
     }
   };
 
@@ -2418,7 +2475,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // penyimpanan kredensial pertama berjalan ditolak di handler.
     if (isSavingKey) return;
     if (!selectedProvider) return;
-    if (deletingProviderId === selectedProvider.id) return;
+    if (penyediaSedangDihapus()) return;
     // B-690 (Fase 35): pertahanan lapis kedua di belakang tombol
     // submit yang nonaktif — submit formulir inline adalah tulis
     // yang membawa egress_pool_id pilihan operator; selama
@@ -2509,7 +2566,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <button
             type="button"
             onClick={bukaFormTambahInline}
-            disabled={deletingProviderId === selectedProvider.id}
+            disabled={deletingProviderIds.has(selectedProvider.id)}
             className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] whitespace-nowrap shrink-0 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -2537,7 +2594,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <button
               type="button"
               aria-pressed={currentStrategy === 'round_robin'}
-              disabled={isUpdatingStrategy || deletingProviderId === selectedProvider.id}
+              disabled={isUpdatingStrategy || deletingProviderIds.has(selectedProvider.id)}
               onClick={() => handleStrategyChange('round_robin')}
               className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-label font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'round_robin'
@@ -2551,7 +2608,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <button
               type="button"
               aria-pressed={currentStrategy === 'priority'}
-              disabled={isUpdatingStrategy || deletingProviderId === selectedProvider.id}
+              disabled={isUpdatingStrategy || deletingProviderIds.has(selectedProvider.id)}
               onClick={() => handleStrategyChange('priority')}
               className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-label font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'priority'
@@ -2612,7 +2669,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         refreshingOAuthIds={refreshingOAuthIds}
         kuotaPerSesi={kuotaPerSesi}
         togglingSessionIds={togglingSession.ids}
-        deletingSessionId={deletingSessionId}
+        deletingSessionIds={deletingSessionIds}
         poolsTerkunci={poolsTerkunci}
         egressPendingIds={egressPending.ids}
         egressPools={egressPools}
@@ -2632,7 +2689,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         tandaiTersalinToken={tandaiTersalinToken}
         copyWithFeedback={copyWithFeedback}
         togglingKeyIds={togglingKeyIds}
-        deletingKeyId={deletingKeyId}
+        deletingKeyIds={deletingKeyIds}
         handleToggleKey={handleToggleKey}
         handleDeleteKey={handleDeleteKey}
         poolsTerkunci={poolsTerkunci}

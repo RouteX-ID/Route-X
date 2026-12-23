@@ -98,6 +98,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   // draf wajib eksplisit di sini.
   useEntitasTerhapus('penyedia', (id) => {
     if (selectedProvider?.id !== id && idPenyediaPilihan !== id) return;
+    sesiModalRef.current += 1;
     setNewModelName('');
     setIdPenyediaPilihan('');
     setGalatNamaModel(false);
@@ -170,7 +171,9 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       // lewat penerima aktif yang sama (galat ambigu).
       await segarkanSesudahMutasi();
     } finally {
-      setIsSavingModel(false);
+      // Sapuan ronde 5 temuan 4: finally sesi lama tidak
+      // mematikan indikator simpan sesi modal berikutnya.
+      if (sesiModalRef.current === sesiSimpan) setIsSavingModel(false);
     }
   };
 

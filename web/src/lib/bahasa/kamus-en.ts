@@ -548,6 +548,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.sinkronGagalSimpanLain': '; {jumlah} models failed to save (see server log)',
   'penyedia.sinkronBasiSatu': '; {jumlah} installed model is no longer available upstream: {daftar} — left unchanged, awaiting operator decision',
   'penyedia.sinkronBasiLain': '; {jumlah} installed models are no longer available upstream: {daftar} — left unchanged, awaiting operator decision',
+  'penyedia.sinkronPerluDiulang': 'Account added, but a model sync for this provider is already running from another process and may not include the new account — run Pull Models again after it finishes',
   'penyedia.gagalTarikModel': 'Failed to fetch upstream models: {pesan}',
   'penyedia.hapusPenyediaJudul': 'Delete Provider "{nama}"?',
   'penyedia.hapusPenyediaPesan': 'This will permanently delete this provider along with all its API key credentials and upstream model mappings from the database.',

@@ -8,6 +8,7 @@ import { api } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 
@@ -43,6 +44,12 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
   const [formData, setFormData] = useState<CreateEgressFormData>(INITIAL_FORM);
   const [showProxyUrl, setShowProxyUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 4: generasi sesi lapisan — penyelesaian simpan
+  // lama tidak menutup lapisan berikutnya dan finally-nya
+  // tidak mematikan indikator sesi baru; toast +
+  // rekonsiliasi mutasi terkirim tetap berjalan.
+  const generasiLapisan = useGenerasiLapisan(isOpen);
   // B-1019: galat validasi klien per-field wajib (pola GalatField
   // B-812, sejajar CloudProvisionDrawer di folder yang sama) — dulu
   // form noValidate ini tanpa satu pun pemeriksaan, jadi submit
@@ -75,12 +82,15 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       return;
     }
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
     try {
       await api.egress.create(formData);
       toast.success(t('egress.poolDitambahkan'), t('egress.egressDibuat'));
-      setFormData(INITIAL_FORM);
       onSuccess();
-      onClose();
+      if (generasiLapisan.masihAktif(generasi)) {
+        setFormData(INITIAL_FORM);
+        onClose();
+      }
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
       toast.error(t('egress.gagalMembuatPool', { pesan: message }));
@@ -91,7 +101,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       // drawer tetap terbuka untuk percobaan operator.
       onSuccess();
     } finally {
-      setIsSubmitting(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 

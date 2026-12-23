@@ -531,6 +531,8 @@ describe('Blacksmith ronde 2 temuan 4 — invalidasi kuota terikat sesi asal', (
         });
       },
       rekonsiliasi: async () => {},
+      terimaHasilUji: () => {},
+      terimaHasilProbe: async () => {},
     });
     return (
       <CredentialsTab

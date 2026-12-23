@@ -30,6 +30,8 @@ import { bangunDeskripsiAutoModelOnly } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../../utils/error';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
 
 export interface CreateRuleDrawerProps {
   isOpen: boolean;
@@ -116,6 +118,36 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     });
   };
 
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 1: penyedia target yang DELETE-nya
+  // terkonfirmasi selagi drawer terbuka dibersihkan dari
+  // pilihan + daftar lokal — payload tidak mengirim ID
+  // terhapus, draf lain bertahan.
+  const [penyediaTerhapus, setPenyediaTerhapus] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  useEntitasTerhapus('penyedia', (id) => {
+    setPenyediaTerhapus((prev) =>
+      prev.has(id) ? prev : new Set(prev).add(id),
+    );
+    setTargetProviderId((prev) => (prev === id ? '' : prev));
+  });
+  const providersTampil = providers.filter(
+    (prov) => !penyediaTerhapus.has(prov.id),
+  );
+  const modelsTampil = models.map((m) =>
+    m.providers?.some((mp) => penyediaTerhapus.has(mp.provider_id))
+      ? {
+          ...m,
+          providers: m.providers.filter(
+            (mp) => !penyediaTerhapus.has(mp.provider_id),
+          ),
+        }
+      : m,
+  );
+  // Sapuan ronde 5 temuan 4: generasi sesi drawer.
+  const generasiLapisan = useGenerasiLapisan(isOpen);
+
   // Catatan PR #140: tidak ada filter per-mode atas kolomTakSah —
   // InputBilangan melaporkan sah saat dilepas (cleanup FE-21),
   // jadi entri maxAttempts/attemptsCombo terhapus sendiri begitu
@@ -194,6 +226,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       return;
     }
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
     try {
       let payload: Partial<RoutingRule> = {
         priority: newRule.priority,
@@ -210,8 +243,8 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           setIsSubmitting(false);
           return;
         }
-        const selModel = models.find((m) => m.id === targetModelId);
-        const selProv = providers.find((p) => p.id === targetProviderId);
+        const selModel = modelsTampil.find((m) => m.id === targetModelId);
+        const selProv = providersTampil.find((p) => p.id === targetProviderId);
         const modelName = selModel?.model_id || targetModelId;
         // Cermin penolakan server (V-FF-11): provider yang diikat wajib
         // memetakan model target. Daftar pemetaan model diketahui dari
@@ -311,11 +344,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       resetForm();
       toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
       onSuccess();
-      onClose();
+      if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
     } finally {
-      setIsSubmitting(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 
@@ -439,7 +472,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                   setGalatProvider(null);
                 }}
                 placeholder={t('perutean.pilihModelTargetPlaceholder')}
-                options={models.map((m) => {
+                options={modelsTampil.map((m) => {
                   const provNames = m.providers
                     ?.map((p) => p.display_name || p.provider_name)
                     .join(', ');
@@ -465,8 +498,8 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 placeholder={t('perutean.bawaanSemuaPenyedia')}
                 options={[
                   { value: '', label: t('perutean.bawaanSemuaPenyedia') },
-                  ...providers.map((p) => {
-                    const selModel = models.find((m) => m.id === targetModelId);
+                  ...providersTampil.map((p) => {
+                    const selModel = modelsTampil.find((m) => m.id === targetModelId);
                     const matched = selModel?.providers?.find((mp) => mp.provider_id === p.id);
                     return {
                       value: p.id,

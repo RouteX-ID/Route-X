@@ -22,6 +22,8 @@ import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 import { umumkanEntitasTerhapus } from './entitasTerhapus';
 import {
   kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  sinkronModelTerjaga,
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from './pendingOperasiModul';
@@ -256,6 +258,39 @@ export function useDataProviders(opsi: {
     'sinkronModel',
     identitasSesiKini(),
   );
+  // Review Blacksmith PR h-black01#1 ronde 5 temuan 6:
+  // ID entitas yang DELETE-nya berjalan diturunkan dari
+  // registry pending modul (terikat sesi asal) — ref/state
+  // instance di bawah hilang saat remount, registry tidak.
+  // Ref lokal tetap penjaga konfirmasi tunggal instance
+  // ini; Set turunan ini yang menonaktifkan tombol +
+  // menjaga handler instance hasil remount/pindah tab.
+  const deletingProviderIds = turunkanIdsPendingOperasi(
+    syncing.kunci,
+    'hapusPenyedia',
+    identitasSesiKini(),
+  );
+  const deletingCredentialIds = selectedProvider
+    ? turunkanIdsPendingOperasi(
+        syncing.kunci,
+        'hapusKredensial',
+        identitasSesiKini(),
+        selectedProvider.id,
+      )
+    : new Set<string>();
+  const deletingModelIds = selectedProvider
+    ? turunkanIdsPendingOperasi(
+        syncing.kunci,
+        'hapusPemetaan',
+        identitasSesiKini(),
+        selectedProvider.id,
+      )
+    : new Set<string>();
+  const penyediaSedangDihapus = (providerId: string) =>
+    deletingProviderIdRef.current === providerId ||
+    pendingOperasiBerjalan(
+      kunciPendingOperasi('hapusPenyedia', identitasSesiKini(), providerId),
+    );
   // B-984: kredensial yang sedang ditoggle (PUT berjalan) —
   // diteruskan ke CredentialsTab sebagai togglingKeyIds.
   const togglingKey = usePendingPerId();
@@ -263,11 +298,8 @@ export function useDataProviders(opsi: {
   // yang sedang dihapus — pola B-1050: ref sinkron menahan klik
   // kedua bahkan sebelum render ulang; state-nya menonaktifkan
   // tombol Hapus di tab pemiliknya (diteruskan sebagai prop).
-  const [deletingProviderId, setDeletingProviderId] = useState<string | null>(null);
   const deletingProviderIdRef = useRef<string | null>(null);
-  const [deletingCredentialId, setDeletingCredentialId] = useState<string | null>(null);
   const deletingCredentialIdRef = useRef<string | null>(null);
-  const [deletingModelId, setDeletingModelId] = useState<string | null>(null);
   const deletingModelIdRef = useRef<string | null>(null);
 
   // ---------------------------------------------------------------------------
@@ -423,7 +455,7 @@ export function useDataProviders(opsi: {
     // Sapuan ronde 4 temuan 3: toggle atas penyedia yang
     // DELETE-nya sedang berjalan instance ini tidak
     // diterbitkan — PUT-nya berlomba dengan DELETE.
-    if (deletingProviderIdRef.current === prov.id) return;
+    if (penyediaSedangDihapus(prov.id)) return;
     // B-1026 (pola B-984): pertahanan lapis kedua di belakang
     // Toggle kartu yang nonaktif — tidak ada PUT toggle kedua
     // atas provider yang sama selama PUT pertamanya berjalan.
@@ -450,20 +482,20 @@ export function useDataProviders(opsi: {
   const handleSyncModels = async (prov: Provider) => {
     // Sapuan ronde 4 temuan 3: sinkron atas penyedia yang
     // DELETE-nya sedang berjalan tidak diterbitkan.
-    if (deletingProviderIdRef.current === prov.id) return;
+    if (penyediaSedangDihapus(prov.id)) return;
     const sesiAsal = identitasSesiKini();
-    const kunciSinkron = kunciPendingOperasi(
-      'sinkronModel',
-      sesiAsal,
-      prov.id,
-    );
-    // B-986: pertahanan lapis kedua di belakang tombol sinkronisasi
-    // yang nonaktif — tidak ada sinkronisasi kedua atas provider
-    // yang sama selama sinkronisasi pertamanya berjalan,
-    // termasuk dari instance hasil remount (registry modul).
-    if (!syncing.mulai(kunciSinkron)) return;
     try {
-      const res = await api.providers.syncModels(prov.id);
+      // B-986 + ronde 5 temuan 7: helper sinkron terjaga
+      // bersama jalur manual + otomatis wisaya — tidak ada
+      // discovery kedua atas provider yang sama selama
+      // sinkronisasi pertamanya berjalan, termasuk dari
+      // instance hasil remount (registry modul). Null =
+      // sinkron lain sedang berjalan; tombol manualnya
+      // memang nonaktif selama itu, jadi diam saja.
+      const res = await sinkronModelTerjaga(prov.id, sesiAsal, () =>
+        api.providers.syncModels(prov.id),
+      );
+      if (res === null) return;
       // Bahasa dibaca SESUDAH await: bahasa bisa diganti dari tab
       // lain selagi sinkron berjalan — judul t() dan isi pesan
       // wajib satu bahasa (temuan Blacksmith ronde 2 PR #167).
@@ -488,8 +520,6 @@ export function useDataProviders(opsi: {
       // sebagian di server — katalog + rincian dimuat ulang
       // membaca pemetaan sebenarnya.
       await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id, sesiAsal);
-    } finally {
-      syncing.selesai(kunciSinkron);
     }
   };
 
@@ -499,9 +529,16 @@ export function useDataProviders(opsi: {
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
     // dan tidak menerbitkan DELETE kedua.
     if (deletingProviderIdRef.current !== null) return;
-    deletingProviderIdRef.current = prov.id;
-    setDeletingProviderId(prov.id);
     const sesiAsal = identitasSesiKini();
+    // Ronde 5 temuan 6: kunci registry sebelum konfirmasi;
+    // batal/gagal melepasnya di finally.
+    const kunciHapus = kunciPendingOperasi(
+      'hapusPenyedia',
+      sesiAsal,
+      prov.id,
+    );
+    if (!syncing.mulai(kunciHapus)) return;
+    deletingProviderIdRef.current = prov.id;
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusPenyediaJudul', { nama: prov.display_name || prov.name }),
@@ -559,7 +596,7 @@ export function useDataProviders(opsi: {
       ]);
     } finally {
       deletingProviderIdRef.current = null;
-      setDeletingProviderId(null);
+      syncing.selesai(kunciHapus);
     }
   };
 
@@ -574,7 +611,15 @@ export function useDataProviders(opsi: {
     // berjalan tidak diterbitkan.
     if (
       deletingCredentialIdRef.current === cred.id ||
-      deletingProviderIdRef.current === selectedProvider.id
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusKredensial',
+          identitasSesiKini(),
+          selectedProvider.id,
+          cred.id,
+        ),
+      ) ||
+      penyediaSedangDihapus(selectedProvider.id)
     ) {
       return;
     }
@@ -607,14 +652,20 @@ export function useDataProviders(opsi: {
 
   const handleDeleteKey = async (cred: Credential) => {
     if (!selectedProvider) return;
-    if (deletingProviderIdRef.current === selectedProvider.id) return;
+    if (penyediaSedangDihapus(selectedProvider.id)) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — lihat handleDeleteProvider.
     if (deletingCredentialIdRef.current !== null) return;
-    deletingCredentialIdRef.current = cred.id;
-    setDeletingCredentialId(cred.id);
     const provId = selectedProvider.id;
     const sesiAsal = identitasSesiKini();
+    const kunciHapus = kunciPendingOperasi(
+      'hapusKredensial',
+      sesiAsal,
+      provId,
+      cred.id,
+    );
+    if (!syncing.mulai(kunciHapus)) return;
+    deletingCredentialIdRef.current = cred.id;
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusKunciJudul', { label: cred.label }),
@@ -646,20 +697,29 @@ export function useDataProviders(opsi: {
       await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } finally {
       deletingCredentialIdRef.current = null;
-      setDeletingCredentialId(null);
+      syncing.selesai(kunciHapus);
     }
   };
 
   const handleDeleteModel = async (modelMapping: ProviderModel) => {
     if (!selectedProvider) return;
-    if (deletingProviderIdRef.current === selectedProvider.id) return;
+    if (penyediaSedangDihapus(selectedProvider.id)) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — lihat handleDeleteProvider.
     if (deletingModelIdRef.current !== null) return;
-    deletingModelIdRef.current = modelMapping.id;
-    setDeletingModelId(modelMapping.id);
     const provId = selectedProvider.id;
     const sesiAsal = identitasSesiKini();
+    // Ronde 5 temuan 6: kunci registry sebelum konfirmasi
+    // — uji inferensi/harga/edit pemetaan ini terkunci di
+    // instance hasil remount; batal/gagal melepasnya.
+    const kunciHapus = kunciPendingOperasi(
+      'hapusPemetaan',
+      sesiAsal,
+      provId,
+      modelMapping.id,
+    );
+    if (!syncing.mulai(kunciHapus)) return;
+    deletingModelIdRef.current = modelMapping.id;
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusModelJudul', { nama: modelMapping.upstream_model_name }),
@@ -697,7 +757,7 @@ export function useDataProviders(opsi: {
       await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId, sesiAsal);
     } finally {
       deletingModelIdRef.current = null;
-      setDeletingModelId(null);
+      syncing.selesai(kunciHapus);
     }
   };
 
@@ -732,9 +792,9 @@ export function useDataProviders(opsi: {
     togglingProviderIds: togglingProvider.ids,
     syncingIds,
     togglingKeyIds: togglingKey.ids,
-    deletingProviderId,
-    deletingCredentialId,
-    deletingModelId,
+    deletingProviderIds,
+    deletingCredentialIds,
+    deletingModelIds,
     loadData,
     loadProviderDetails,
     pilihProvider,

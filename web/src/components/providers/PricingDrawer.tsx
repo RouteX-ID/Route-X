@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../utils/error';
 import { formatUSD } from '../../utils/money';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -125,13 +126,22 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   const muatReqRef = useRef(0);
   const mappingIdRef = useRef<string | undefined>(undefined);
   mappingIdRef.current = mappingId;
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 4: generasi sesi lapisan — penyelesaian simpan
+  // lama tidak menutup lapisan berikutnya dan finally-nya
+  // tidak mematikan indikator sesi baru; toast +
+  // rekonsiliasi mutasi terkirim tetap berjalan.
+  const generasiLapisan = useGenerasiLapisan(mapping != null, mappingId);
 
   // Sapuan ronde 3 temuan 4: DELETE pemetaan yang
   // terkonfirmasi sukses (dari instance halaman lama
   // sesudah remount pun) menutup drawer harga pemetaan
   // itu — snapshot-nya tidak lagi bisa dipasangi harga.
   useEntitasTerhapus('pemetaanModel', (id) => {
-    if (mappingIdRef.current === id) onClose();
+    if (mappingIdRef.current === id) {
+      generasiLapisan.batalkan();
+      onClose();
+    }
   });
   // Review Blacksmith PR h-black01#1 ronde 4 temuan 2:
   // DELETE penyedia induk meng-cascade pemetaan ini —
@@ -139,7 +149,10 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   // tertutup di pintu katalog maupun tab Model; drawer
   // pemetaan penyedia lain tidak ikut tertutup.
   useEntitasTerhapus('penyedia', (id) => {
-    if (mapping?.provider_id === id) onClose();
+    if (mapping?.provider_id === id) {
+      generasiLapisan.batalkan();
+      onClose();
+    }
   });
 
   const muat = useCallback(async () => {
@@ -216,6 +229,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       return;
     }
     setMenyimpan(true);
+    const generasi = generasiLapisan.tangkap();
     setGalatForm(null);
     setGalatValidasiHarga(false);
     try {
@@ -229,7 +243,9 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
       });
       toast.success(t('penyedia.hargaDiperbaruiPesan', { nama: mapping.upstream_model_name }), t('penyedia.hargaDiperbarui'));
-      const masihSama = mappingIdRef.current === mapping.id;
+      const masihSama =
+        generasiLapisan.masihAktif(generasi) &&
+        mappingIdRef.current === mapping.id;
       if (masihSama) {
         setInput('');
         setOutput('');
@@ -242,7 +258,10 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
       if (masihSama) await muat();
     } catch (err) {
-      if (mappingIdRef.current === mapping.id) {
+      if (
+        generasiLapisan.masihAktif(generasi) &&
+        mappingIdRef.current === mapping.id
+      ) {
         const pesanGalat = getErrorMessage(err, '');
         setGalatForm(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalPasangHarga' });
       }
@@ -258,7 +277,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
       if (mappingIdRef.current === mapping.id) await muat();
     } finally {
-      setMenyimpan(false);
+      if (generasiLapisan.masihAktif(generasi)) setMenyimpan(false);
     }
   };
 

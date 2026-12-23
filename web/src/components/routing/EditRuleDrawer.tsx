@@ -33,6 +33,15 @@ import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoMode
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../../utils/error';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  turunkanIdsPendingOperasi,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 
 export interface EditRuleDrawerProps {
   isOpen: boolean;
@@ -149,6 +158,57 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   // CredentialsTab B-1236).
   const [initBaru, setInitBaru] = useState(false);
   const [potretAwal, setPotretAwal] = useState<string | null>(null);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 1: penyedia yang DELETE-nya terkonfirmasi
+  // selagi drawer terbuka dibersihkan dari target +
+  // ikatan tersimpan payload + daftar lokal — draf lain
+  // bertahan, ID terhapus tidak terkirim. Potret awal
+  // ikut disesuaikan agar pembersihan ini sendiri tidak
+  // terbaca sebagai edit operator.
+  const [penyediaTerhapus, setPenyediaTerhapus] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  useEntitasTerhapus('penyedia', (id) => {
+    setPenyediaTerhapus((prev) =>
+      prev.has(id) ? prev : new Set(prev).add(id),
+    );
+    setEditTargetProviderId((prev) => (prev === id ? '' : prev));
+    setPotretAwal((prev) => {
+      if (prev === null) return prev;
+      try {
+        const potret = JSON.parse(prev) as { tp?: string };
+        if (potret.tp !== id) return prev;
+        return JSON.stringify({ ...potret, tp: '' });
+      } catch {
+        return prev;
+      }
+    });
+  });
+  const providersTampil = providers.filter(
+    (prov) => !penyediaTerhapus.has(prov.id),
+  );
+  const modelsTampil = models.map((m) =>
+    m.providers?.some((mp) => penyediaTerhapus.has(mp.provider_id))
+      ? {
+          ...m,
+          providers: m.providers.filter(
+            (mp) => !penyediaTerhapus.has(mp.provider_id),
+          ),
+        }
+      : m,
+  );
+  // Sapuan ronde 5 temuan 4/6: generasi sesi drawer +
+  // simpan atas aturan yang DELETE-nya berjalan
+  // (registry modul) tidak diterbitkan.
+  const generasiLapisan = useGenerasiLapisan(isOpen, rule?.id ?? null);
+  const pendingHapus = usePendingOperasiModul();
+  const aturanSedangDihapus =
+    rule != null &&
+    turunkanIdsPendingOperasi(
+      pendingHapus.kunci,
+      'hapusAturan',
+      identitasSesiKini(),
+    ).has(rule.id);
 
   useEffect(() => {
     if (!rule || !isOpen) return;
@@ -221,7 +281,11 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       half_open_probes: rule.half_open_probes ?? 2,
     });
 
-    const pIds = rule.providers ? rule.providers.map((p) => p.provider_id) : [];
+    const pIds = rule.providers
+      ? rule.providers
+          .map((p) => p.provider_id)
+          .filter((pid) => !penyediaTerhapus.has(pid))
+      : [];
 
     setEditTargetModelId(rule.match_model_id || '');
     setEditTargetProviderId(pIds.length === 1 ? pIds[0] : '');
@@ -300,6 +364,13 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
     if (isSubmitting) return;
     if (!rule) return;
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusAturan', identitasSesiKini(), rule.id),
+      )
+    ) {
+      return;
+    }
     // B-490: penjaga simpan setara B-445 — selama sumber gagal
     // dimuat, formulir terinisialisasi dari daftar kosong-palsu
     // (model/pipeline yang dipilih operator bukan cerminan data
@@ -329,16 +400,21 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       return;
     }
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
 
     try {
       // Mulai dari keadaan tersimpan agar field yang TIDAK diedit formulir ini tetap
       // utuh — ini perbaikan inti bug K2: handler lama menimpa seluruh payload per
       // mode, sehingga operator yang hanya mengganti nama aturan combo kehilangan
       // provider_ids/weights. Setiap mode hanya menimpa field yang dikelolanya.
-      const existingProviders = (rule.providers || []).map((p) => p.provider_id);
+      const existingProviders = (rule.providers || [])
+        .map((p) => p.provider_id)
+        .filter((pid) => !penyediaTerhapus.has(pid));
       const existingWeights: Record<string, number> = {};
       (rule.providers || []).forEach((p) => {
-        if (p.weight) existingWeights[p.provider_id] = p.weight;
+        if (p.weight && !penyediaTerhapus.has(p.provider_id)) {
+          existingWeights[p.provider_id] = p.weight;
+        }
       });
 
       let payload: Partial<RoutingRule> = bangunPayloadUpdate(
@@ -379,8 +455,8 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           setIsSubmitting(false);
           return;
         }
-        const selModel = models.find((m) => m.id === editTargetModelId);
-        const selProv = providers.find((p) => p.id === editTargetProviderId);
+        const selModel = modelsTampil.find((m) => m.id === editTargetModelId);
+        const selProv = providersTampil.find((p) => p.id === editTargetProviderId);
         const modelName = selModel?.model_id || editTargetModelId;
         // Ikatan provider (V-FF-01): hanya timpa provider_ids/weights bila
         // operator BENAR-BENAR mengubah pilihan provider atau model target
@@ -502,11 +578,11 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       const namaUpdate = (payload.name as string) || rule.name;
       toast.success(t('perutean.aturanDiperbaruiPesan', { nama: namaUpdate }), t('perutean.aturanDiperbaruiJudul'));
       onSuccess();
-      onClose();
+      if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: getErrorMessage(err) }));
     } finally {
-      setIsSubmitting(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 
@@ -528,7 +604,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             variant="primary"
             size="md"
             isLoading={isSubmitting}
-            disabled={!!sumberGagal}
+            disabled={!!sumberGagal || aturanSedangDihapus}
             className="flex-1 sm:flex-initial"
           >
             {editMode === 'combo_routing' ? t('perutean.simpanPerubahanCombo') : t('perutean.simpanPerubahan')}
@@ -632,7 +708,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                   setGalatProvider(null);
                 }}
                 placeholder={t('perutean.pilihModelTargetPlaceholder')}
-                options={models.map((m) => {
+                options={modelsTampil.map((m) => {
                   const provNames = m.providers
                     ?.map((p) => p.display_name || p.provider_name)
                     .join(', ');
@@ -659,8 +735,8 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 placeholder={t('perutean.bawaanSemuaPenyedia')}
                 options={[
                   { value: '', label: t('perutean.bawaanSemuaPenyedia') },
-                  ...providers.map((p) => {
-                    const selModel = models.find((m) => m.id === editTargetModelId);
+                  ...providersTampil.map((p) => {
+                    const selModel = modelsTampil.find((m) => m.id === editTargetModelId);
                     const matched = selModel?.providers?.find((mp) => mp.provider_id === p.id);
                     return {
                       value: p.id,

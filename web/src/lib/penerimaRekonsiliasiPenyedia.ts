@@ -3,6 +3,7 @@ import {
   dengarkanPerubahanIdentitasSesi,
   identitasSesiKini,
 } from './identitasSesi';
+import type { ModelTestResult } from '../components/providers/types';
 
 // Penerima rekonsiliasi penyedia yang AKTIF tampil
 // (review Blacksmith PR h-black01#1 ronde 1 temuan 2):
@@ -55,6 +56,21 @@ export interface PenerimaRekonsiliasiPenyedia {
   // Sengaja BUKAN diturunkan dari ID yang tidak
   // ditemukan di daftar: daftar bisa terpotong.
   penyediaDihapus: (providerId: string) => void;
+  // Review Blacksmith PR h-black01#1 ronde 5 temuan 5:
+  // hasil uji inferensi/probe yang pemilik instancenya
+  // sudah lepas (remount) diteruskan ke halaman aktif
+  // ber kunci sesi asal + penyedia ini — hasil berbayar
+  // itu awet di baris model halaman baru berlabel
+  // konfigurasi kini belum terverifikasi (pemanggil yang
+  // memasang labelnya), bukan hilang ke state instance
+  // lama dan bukan bukti konfigurasi pengganti. Sesi
+  // login pengganti tidak pernah menjadi penerima:
+  // kuncinya sesi asal operasi.
+  terimaHasilUji: (modelId: string, hasil: ModelTestResult) => void;
+  // Probe penyedia tidak punya baris hasil — rekonsiliasi
+  // daftar halaman aktif (kesehatan kartu) yang
+  // diteruskan, toast berlabel milik pemanggil.
+  terimaHasilProbe: () => Promise<unknown>;
 }
 
 const penerimaPerKunci = new Map<
@@ -116,6 +132,9 @@ export function usePenerimaRekonsiliasiPenyedia(
         callbackRef.current.invalidasiKuota(sessionId),
       muatUlangRincian: (id) => callbackRef.current.muatUlangRincian(id),
       penyediaDihapus: (id) => callbackRef.current.penyediaDihapus(id),
+      terimaHasilUji: (modelId, hasil) =>
+        callbackRef.current.terimaHasilUji(modelId, hasil),
+      terimaHasilProbe: () => callbackRef.current.terimaHasilProbe(),
     };
   }
   useEffect(() => {

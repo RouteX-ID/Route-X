@@ -22,6 +22,11 @@ export interface EgressPoolCardProps {
   // (konfirmasi/DELETE berjalan) — tombol Hapus nonaktif selama
   // pending, mengikuti pola isTesting di baris yang sama.
   isDeleting?: boolean;
+  // Review Blacksmith PR h-black01#1 ronde 5 temuan 8:
+  // DELETE pool ini sukses tetapi GET konfirmasi belum
+  // berhasil — kartu lama masih tampil, Uji Ping-nya
+  // terkunci sampai bacaan konfirmasi diterapkan.
+  probeTerkunci?: boolean;
 }
 
 // W3-04: dulu kartu grid — kini BARIS polos dalam daftar divide-y
@@ -36,6 +41,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
   onDelete,
   aksiTerkunci = false,
   isDeleting = false,
+  probeTerkunci = false,
 }) => {
   const { t } = useBahasa();
   return (
@@ -127,7 +133,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => onTestProbe(pool.id)}
-          disabled={isDeleting}
+          disabled={isDeleting || probeTerkunci}
           isLoading={isTesting}
           icon={<Play className="w-3.5 h-3.5" />}
           className="text-xs"
