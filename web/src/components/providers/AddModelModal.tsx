@@ -94,6 +94,20 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   // mutasi — katalog memilih penyedia yang DELETE-nya
   // berjalan tidak boleh menambah model ke sana.
   const pendingHapus = usePendingOperasiModul();
+  // Ronde 7 temuan 6: POST identik yang masih berjalan
+  // (sesi modal sebelumnya) menonaktifkan Simpan untuk
+  // target+nama yang sama persis.
+  const tambahIdentikBerjalan =
+    penyediaTujuan != null &&
+    newModelName.trim() !== '' &&
+    pendingHapus.kunci.has(
+      kunciPendingOperasi(
+        'tambahModel',
+        identitasSesiKini(),
+        penyediaTujuan.id,
+        newModelName.trim(),
+      ),
+    );
   const tujuanSedangDihapus =
     penyediaTujuan != null &&
     pendingHapus.kunci.has(
@@ -161,6 +175,19 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
     }
     setGalatNamaModel(false);
 
+    // Ronde 7 temuan 6: dedup jaringan terpisah dari
+    // indikator formulir — Batal + buka lagi mereset
+    // indikator sesi baru, tetapi POST tambah model
+    // identik (penyedia+nama sama) tidak diterbitkan
+    // kedua selagi POST pertama berjalan. Target/nama
+    // lain tetap bisa disimpan.
+    const kunciTambah = kunciPendingOperasi(
+      'tambahModel',
+      identitasSesiKini(),
+      penyediaTujuan.id,
+      trimmed,
+    );
+    if (!pendingHapus.mulai(kunciTambah)) return;
     setIsSavingModel(true);
     const sesiSimpan = sesiModalRef.current;
     // Review Blacksmith PR h-black01#1 ronde 3 temuan 3:
@@ -185,7 +212,11 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       ]);
     };
     try {
-      await api.providers.addModel(providerId, trimmed);
+      try {
+        await api.providers.addModel(providerId, trimmed);
+      } finally {
+        pendingHapus.selesai(kunciTambah);
+      }
       toast.success(t('penyedia.modelDidaftarkan', { nama: trimmed }), t('penyedia.modelDitambahkan'));
       if (modalTerbukaRef.current && sesiModalRef.current === sesiSimpan) {
         setNewModelName('');
@@ -230,7 +261,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
             variant="primary"
             form="add-model-manual-form"
             isLoading={isSavingModel}
-            disabled={tujuanSedangDihapus}
+            disabled={tujuanSedangDihapus || tambahIdentikBerjalan}
             icon={<Plus className="w-4 h-4" />}
           >
             {t('penyedia.simpanModel')}
@@ -241,6 +272,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       <form id="add-model-manual-form" noValidate onSubmit={handleAddModelManual} className="space-y-4 text-xs">
         {modePilihPenyedia && (
           <Select
+            disabled={isSavingModel}
             label={t('model.pilihPenyedia')}
             required
             value={idPenyediaPilihan}
@@ -268,6 +300,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
           <label htmlFor="add-model-id" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('penyedia.idModelLabel')}</label>
           <input
             id="add-model-id"
+            disabled={isSavingModel}
             type="text"
             name="model_name"
             aria-invalid={galatNamaModel ? true : undefined}

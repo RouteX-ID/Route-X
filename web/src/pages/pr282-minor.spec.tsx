@@ -167,9 +167,15 @@ vi.mock('focus-trap-react', async () => {
   return { default: Passthrough };
 });
 
+const mockToast = {
+  success: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  info: vi.fn(),
+};
 vi.mock('../context/ToastContext', async () => {
   const { buatUseToastMock } = await import('../test/mock-bersama');
-  return { useToast: buatUseToastMock() };
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast })) };
 });
 
 const buatProvider = (id: string, nama: string): Provider => ({
@@ -4378,7 +4384,9 @@ describe('PR #282 review 6453040817 — galat probe independen, hasil lama awet,
     expect(String(panggilanGalat[0][0])).toContain(
       'proxy Alpha menolak koneksi',
     );
-    expect(panggilanGalat[0][2]).toEqual({ dedupeKey: 'probe-pool-a-1' });
+    // Ronde 7 temuan 11: kunci memakai seq monotonik
+    // tingkat modul — format tetap, angka tidak dikunci.
+    expect(panggilanGalat[0][2].dedupeKey).toMatch(/^probe-pool-a-\d+$/);
     expect(ujiA).not.toBeDisabled();
     expect(ujiB).toBeDisabled();
 
@@ -4399,7 +4407,10 @@ describe('PR #282 review 6453040817 — galat probe independen, hasil lama awet,
       useToast().toast.error as ReturnType<typeof vi.fn>
     ).mock.calls;
     expect(panggilanGalat2).toHaveLength(2);
-    expect(panggilanGalat2[1][2]).toEqual({ dedupeKey: 'probe-pool-a-3' });
+    expect(panggilanGalat2[1][2].dedupeKey).toMatch(/^probe-pool-a-\d+$/);
+    expect(panggilanGalat2[1][2].dedupeKey).not.toBe(
+      panggilanGalat[0][2].dedupeKey,
+    );
 
     // Sukses B yang tergantikan run ulang A tetap senyap
     // toast-nya, tetapi buktinya disimpan per pool (review
@@ -4437,7 +4448,7 @@ describe('PR #282 review 6453040817 — galat probe independen, hasil lama awet,
     expect(panggilanGalat).toHaveLength(1);
     expect(String(panggilanGalat[0][0])).toContain('Pool Alpha');
     expect(String(panggilanGalat[0][0])).toContain('timeout Alpha');
-    expect(panggilanGalat[0][2]).toEqual({ dedupeKey: 'probe-pool-a-1' });
+    expect(panggilanGalat[0][2].dedupeKey).toMatch(/^probe-pool-a-\d+$/);
 
     await act(async () => {
       penyelesai.get('pool-b')!.res(hasilSehat('203.0.113.5'));
@@ -9174,5 +9185,404 @@ describe('Blacksmith PR h-black01#1 ronde 5 — perutean, wisaya, hasil remount,
     fireEvent.click(ujiABaru);
     expect(mockEgressTest).toHaveBeenCalledWith('pool-a');
     void selesaikanGet;
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 7.
+describe('Blacksmith PR h-black01#1 ronde 7 — snapshot pra-mutasi, penerima halaman, probe tertunda', () => {
+  const buatAturan7 = (
+    id: string,
+    name: string,
+    providers: RoutingRule['providers'] = [],
+  ): RoutingRule => ({
+    id,
+    name,
+    description: '',
+    priority: 50,
+    match_model_id: 'm-1',
+    match_capabilities: [],
+    strategy: 'priority',
+    max_attempts: 1,
+    backoff_ms: 200,
+    failure_threshold: 5,
+    open_duration_ms: 30000,
+    half_open_probes: 2,
+    enabled: true,
+    created_at: '',
+    updated_at: '',
+    providers,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockRoutingSetProviders.mockResolvedValue({});
+    mockEgressUpdate.mockResolvedValue({});
+    mockEgressTest.mockResolvedValue({
+      status: 'healthy',
+      latency_ms: 5,
+      exit_ip: '203.0.113.9',
+    });
+  });
+
+  it('temuan 3+4: simpan kandidat aturan tertahan — drawer snapshot tidak dibuka; selesai sesudah remount menyegarkan halaman aktif', async () => {
+    const aturanLama = buatAturan7('r-1', 'Aturan Utama', [
+      { provider_id: 'prov-a', position: 1, weight: 5 },
+    ]);
+    const aturanBaru = buatAturan7('r-1', 'Aturan Hasil Simpan', [
+      { provider_id: 'prov-a', position: 1, weight: 9 },
+    ]);
+    let tersimpan = false;
+    mockRoutingListAll.mockImplementation(async () => ({
+      items: [tersimpan ? aturanBaru : aturanLama],
+    }));
+    let selesaikanSimpan!: () => void;
+    mockRoutingSetProviders.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanSimpan = () => {
+            tersimpan = true;
+            res({});
+          };
+        }),
+    );
+    const pertama = render(bungkus(<RoutingRules />));
+    expect(await screen.findByText('Aturan Utama')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Kelola penyedia untuk aturan Aturan Utama',
+      }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText('Bobot Provider Alpha'),
+      { target: { value: '9' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Penyedia' }));
+    expect(mockRoutingSetProviders).toHaveBeenCalledTimes(1);
+    // Tutup drawer: tombol buka snapshot pra-mutasi
+    // nonaktif selama simpan berjalan.
+    fireEvent.click(screen.getByRole('button', { name: /Tutup panel/ }));
+    expect(
+      screen.getByRole('button', { name: 'Ubah aturan Aturan Utama' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', {
+        name: 'Kelola penyedia untuk aturan Aturan Utama',
+      }),
+    ).toBeDisabled();
+
+    // Pindah halaman + kembali; daftar baru termuat lama.
+    pertama.unmount();
+    render(bungkus(<RoutingRules />));
+    expect(await screen.findByText('Aturan Utama')).toBeInTheDocument();
+    const panggilanSebelum = mockRoutingListAll.mock.calls.length;
+    await act(async () => {
+      selesaikanSimpan();
+    });
+    // Penerima halaman aktif memuat ulang daftarnya.
+    expect(
+      await screen.findByText('Aturan Hasil Simpan'),
+    ).toBeInTheDocument();
+    expect(mockRoutingListAll.mock.calls.length).toBeGreaterThan(
+      panggilanSebelum,
+    );
+  });
+
+  it('temuan 3+4: simpan edit pool tertahan — Ubah nonaktif; selesai sesudah remount menyegarkan halaman aktif', async () => {
+    const poolBaru = { ...POOL_A, name: 'Pool Hasil Simpan' };
+    let tersimpan = false;
+    mockEgressList.mockImplementation(async () => ({
+      items: [tersimpan ? poolBaru : POOL_A, POOL_B],
+    }));
+    let selesaikanSimpan!: () => void;
+    mockEgressUpdate.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanSimpan = () => {
+            tersimpan = true;
+            res({});
+          };
+        }),
+    );
+    const pertama = render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /Ubah/ })[0]);
+    fireEvent.change(await screen.findByLabelText(/Nama Pool/), {
+      target: { value: 'Pool Hasil Simpan' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Simpan Perubahan' }),
+    );
+    expect(mockEgressUpdate).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Tutup panel/ }));
+    expect(
+      screen.getAllByRole('button', { name: /Ubah/ })[0],
+    ).toBeDisabled();
+    expect(
+      screen.getAllByRole('button', { name: /Ubah/ })[1],
+    ).not.toBeDisabled();
+
+    pertama.unmount();
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    await act(async () => {
+      selesaikanSimpan();
+    });
+    expect(
+      await screen.findByText('Pool Hasil Simpan'),
+    ).toBeInTheDocument();
+  });
+
+  it('temuan 10: hasil probe tiba sebelum daftar penerima pertama termuat — panel muncul sesudah daftar lepas', async () => {
+    let selesaikanProbe!: (v: unknown) => void;
+    mockEgressTest.mockImplementation(
+      () =>
+        new Promise((res) => {
+          selesaikanProbe = res as (v: unknown) => void;
+        }),
+    );
+    const pertama = render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/ })[0]);
+    expect(mockEgressTest).toHaveBeenCalledWith('pool-a');
+    pertama.unmount();
+
+    // Halaman hasil remount: GET daftar pertama tertahan.
+    let selesaikanDaftar!: (v: { items: EgressPool[] }) => void;
+    mockEgressList.mockImplementation(
+      () =>
+        new Promise<{ items: EgressPool[] }>((res) => {
+          selesaikanDaftar = res;
+        }),
+    );
+    render(bungkus(<Egress />));
+    await act(async () => {
+      selesaikanProbe({
+        status: 'healthy',
+        latency_ms: 5,
+        exit_ip: '203.0.113.77',
+        exit_country: 'SG',
+        colo: 'SIN',
+      });
+    });
+    await act(async () => {
+      selesaikanDaftar({ items: [POOL_A, POOL_B] });
+    });
+    expect(await screen.findByText(/203\.0\.113\.77/)).toBeInTheDocument();
+  });
+
+  it('temuan 11: kunci dedup toast probe berbeda sesudah remount', async () => {
+    mockEgressTest.mockRejectedValue(new Error('probe gagal'));
+    const pertama = render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/ })[0]);
+    });
+    await vi.waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledTimes(1),
+    );
+    const kunciPertama = (
+      mockToast.error.mock.calls[0][2] as { dedupeKey: string }
+    ).dedupeKey;
+    pertama.unmount();
+
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/ })[0]);
+    });
+    await vi.waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledTimes(2),
+    );
+    const kunciKedua = (
+      mockToast.error.mock.calls[1][2] as { dedupeKey: string }
+    ).dedupeKey;
+    expect(kunciKedua).not.toBe(kunciPertama);
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 5+6+7 (kredensial).
+describe('Blacksmith PR h-black01#1 ronde 7 — antrean egress vs DELETE selesai, inline kredensial', () => {
+  const POOL_C = buatPool('pool-c', 'Pool Gamma');
+  const sesi7 = {
+    id: 'sesi-7',
+    provider_id: 'prov-a',
+    credential_id: 'cred-7',
+    account_email: 'akun7@example.com',
+    client_id: 'client-uji',
+    redirect_uri: 'https://example.com/callback',
+    scopes: [],
+    enabled: true,
+    egress_pool_id: 'pool-a',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as OAuthSession;
+  const cred7 = {
+    id: 'cred-7',
+    label: 'oauth:akun7@example.com',
+    egress_pool_id: 'pool-a',
+    enabled: true,
+  } as unknown as Credential;
+
+  const renderTab = (
+    apiStub: unknown,
+    toast = {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    },
+    tanpaSesiOAuth = false,
+  ) =>
+    render(
+      <CredentialsTab
+        selectedProvider={PROV_A}
+        credentials={[
+          tanpaSesiOAuth
+            ? ({ ...cred7, label: 'Kunci Langsung' } as Credential)
+            : cred7,
+        ]}
+        oauthSessions={tanpaSesiOAuth ? [] : [sesi7]}
+        egressPools={[POOL_A, POOL_B, POOL_C]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={toast}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub as typeof ApiClient}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('temuan 5: pilihan antrean ke pool yang DELETE-nya selesai sebelum dispatch tidak diterbitkan', async () => {
+    let selesaikanPut!: (v: Record<string, never>) => void;
+    const setEgressPool = vi.fn(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPut = res;
+        }),
+    );
+    const apiStub = {
+      auth: { me: vi.fn(async () => ({})) },
+      credentials: { setEgressPool },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({}) as KuotaSesi),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+      },
+    };
+    renderTab(apiStub);
+    const selector = await screen.findByRole('button', {
+      name: /Jalur Keluar \(Proksi\) untuk akun akun7@example\.com/,
+    });
+    fireEvent.click(selector);
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('option', { name: /Pool Beta/ }));
+    });
+    expect(setEgressPool).toHaveBeenCalledTimes(1);
+    expect(setEgressPool).toHaveBeenCalledWith('prov-a', 'cred-7', 'pool-b');
+    // Antrekan pilihan Pool Gamma selagi PUT Beta tertahan.
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Jalur Keluar \(Proksi\) untuk akun akun7@example\.com/,
+      }),
+    );
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('option', { name: /Pool Gamma/ }));
+    });
+    expect(setEgressPool).toHaveBeenCalledTimes(1);
+    // DELETE Pool Gamma selesai + kuncinya lepas sebelum
+    // dispatch antrean (pengumuman terkonfirmasi).
+    const { umumkanEntitasTerhapus } = await import(
+      '../lib/entitasTerhapus'
+    );
+    const { identitasSesiKini } = await import('../lib/identitasSesi');
+    act(() => {
+      umumkanEntitasTerhapus(
+        'poolEgress',
+        'pool-c',
+        identitasSesiKini(),
+      );
+    });
+    await act(async () => {
+      selesaikanPut({});
+    });
+    // Tidak ada PUT lanjutan ke pool terhapus.
+    expect(setEgressPool).toHaveBeenCalledTimes(1);
+    expect(setEgressPool).not.toHaveBeenCalledWith(
+      'prov-a',
+      'cred-7',
+      'pool-c',
+    );
+  });
+
+  it('temuan 6+7: POST tambah kredensial identik didedup sesudah Batal+buka lagi; draf beku selama simpan', async () => {
+    const penahan: Array<(v: Record<string, never>) => void> = [];
+    const create = vi.fn(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          penahan.push(res);
+        }),
+    );
+    const apiStub = {
+      auth: { me: vi.fn(async () => ({})) },
+      credentials: {
+        create,
+        setEgressPool: vi.fn(async () => ({})),
+      },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({}) as KuotaSesi),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+    };
+    renderTab(
+      apiStub,
+      { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+      true,
+    );
+    const bukaForm = async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: /Tambah Kunci/,
+        }),
+      );
+    };
+    await bukaForm();
+    fireEvent.change(screen.getByLabelText(/Label Kredensial/), {
+      target: { value: 'Kunci Satu' },
+    });
+    const fieldSecret = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(fieldSecret, { target: { value: 'sk-uji-satu' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Kredensial|Tambah Kredensial$/ }));
+    expect(create).toHaveBeenCalledTimes(1);
+    // Draf sesi form ini beku selama POST berjalan.
+    expect(screen.getByLabelText(/Label Kredensial/)).toBeDisabled();
+
+    // Batal + buka lagi, isi sama: POST kedua ditolak.
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    await bukaForm();
+    fireEvent.change(screen.getByLabelText(/Label Kredensial/), {
+      target: { value: 'Kunci Satu' },
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-satu' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Kredensial|Tambah Kredensial$/ }));
+    expect(create).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      penahan[0]({});
+    });
   });
 });

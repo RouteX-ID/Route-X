@@ -361,7 +361,9 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       expect(mockToastError).toHaveBeenCalledWith(
         'Singapore SOCKS5 · Uji koneksi egress gagal: Koneksi timeout ke exit node',
         'Uji Egress Gagal',
-        expect.objectContaining({ dedupeKey: 'probe-pool-sg-1-1' })
+        expect.objectContaining({
+          dedupeKey: expect.stringMatching(/^probe-pool-sg-1-\d+$/),
+        })
       );
     });
 
@@ -398,7 +400,9 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       expect(mockToastError).toHaveBeenCalledWith(
         'Singapore SOCKS5 · Gagal terhubung melalui proxy Singapore SOCKS5: dial tcp: lookup proxy-sg.internal: no such host',
         'Uji Egress Gagal',
-        expect.objectContaining({ dedupeKey: 'probe-pool-sg-1-1' })
+        expect.objectContaining({
+          dedupeKey: expect.stringMatching(/^probe-pool-sg-1-\d+$/),
+        })
       );
     });
 

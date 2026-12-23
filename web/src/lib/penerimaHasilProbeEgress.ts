@@ -47,9 +47,22 @@ export interface PenerimaHasilProbeEgress {
 // sesudah remount dan batas DELETE instance baru tidak
 // mencakup probe instance lama.
 let urutanProbeTerakhir = 0;
-export const urutanProbeBerikutnya = (): number =>
-  ++urutanProbeTerakhir;
+const urutanProbeTerakhirPerPool = new Map<string, number>();
+export const urutanProbeBerikutnya = (poolId?: string): number => {
+  urutanProbeTerakhir += 1;
+  if (poolId !== undefined) {
+    urutanProbeTerakhirPerPool.set(poolId, urutanProbeTerakhir);
+  }
+  return urutanProbeTerakhir;
+};
 export const urutanProbeKini = (): number => urutanProbeTerakhir;
+// Ronde 7 temuan 10: hasil probe tertunda (daftar
+// penerima belum termuat) dibuang bila probe yang
+// lebih baru atas pool yang sama sudah dimulai —
+// panel lama tidak hidup lagi di belakang probe baru
+// yang gagal.
+export const urutanProbeTerakhirPool = (poolId: string): number =>
+  urutanProbeTerakhirPerPool.get(poolId) ?? 0;
 
 const penerimaPerSesi = new Map<
   string,

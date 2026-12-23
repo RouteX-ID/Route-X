@@ -1300,3 +1300,147 @@ describe('CreateProviderModal — alih mode saat simpan (ronde 6)', () => {
     });
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 6+7+9 (wisaya).
+describe('CreateProviderModal — dedup submit, draf beku, sukses parsial (ronde 7)', () => {
+  beforeEach(() => {
+    toastStub.success.mockClear();
+    toastStub.error.mockClear();
+    toastStub.warn.mockClear();
+  });
+
+  const apiWisaya = (create: ReturnType<typeof vi.fn>) => ({
+    providers: {
+      create,
+      syncModels: vi.fn(async () => ({ count: 3 })),
+      oauthExchange: vi.fn(async () => ({})),
+    },
+    credentials: { create: vi.fn(async () => ({})) },
+  });
+
+  it('temuan 7+9: draf beku selama POST; target mulai dihapus — sukses parsial, nol POST kredensial/sinkron', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import(
+      '../../lib/identitasSesi'
+    );
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    let selesaikanCreate!: (v: Provider) => void;
+    const create = vi.fn(
+      () =>
+        new Promise<Provider>((res) => {
+          selesaikanCreate = res;
+        }),
+    );
+    const api = apiWisaya(create);
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r7' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Daftarkan Penyedia/ }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    // Temuan 7: kontrol pembentuk payload beku.
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toBeDisabled();
+    expect(
+      screen.getByRole('checkbox', { name: /Tarik|Sinkron|model/i }),
+    ).toBeDisabled();
+
+    // Penyedia baru mulai dihapus selagi POST tertahan.
+    const kunciHapus = kunciPendingOperasi(
+      'hapusPenyedia',
+      identitasSesiKini(),
+      'prov-baru-r7',
+    );
+    act(() => {
+      result.current.mulai(kunciHapus);
+    });
+    try {
+      await act(async () => {
+        selesaikanCreate({
+          id: 'prov-baru-r7',
+          name: 'penyedia-baru-r7',
+          display_name: 'Penyedia Baru R7',
+        } as unknown as Provider);
+      });
+      expect(api.credentials.create).not.toHaveBeenCalled();
+      expect(api.providers.syncModels).not.toHaveBeenCalled();
+      expect(toastStub.success).not.toHaveBeenCalled();
+      expect(toastStub.warn).toHaveBeenCalledTimes(1);
+      const pesan = String(toastStub.warn.mock.calls[0][0]);
+      expect(pesan).toContain('kredensial tidak disimpan');
+      expect(pesan).toContain('sinkronisasi model dibatalkan');
+    } finally {
+      act(() => {
+        result.current.selesai(kunciHapus);
+      });
+    }
+  });
+
+  it('temuan 6: tutup+buka lagi submit identik tidak menerbitkan POST kedua', async () => {
+    const penahan: Array<(v: Provider) => void> = [];
+    const create = vi.fn(
+      () =>
+        new Promise<Provider>((res) => {
+          penahan.push(res);
+        }),
+    );
+    const api = apiWisaya(create);
+    const props = {
+      selectedPreset: KNOWN_PROVIDERS[0],
+      api: api as unknown as typeof ApiClient,
+    };
+    const { rerender } = renderModal(props);
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r7-dedup' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Daftarkan Penyedia/ }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <CreateProviderModal
+        isOpen={false}
+        onClose={vi.fn()}
+        providers={[]}
+        egressPools={[]}
+        loadData={vi.fn(async () => undefined)}
+        handleOpenDrawer={vi.fn()}
+        toast={toastStub}
+        {...props}
+      />,
+    );
+    rerender(
+      <CreateProviderModal
+        isOpen={true}
+        onClose={vi.fn()}
+        providers={[]}
+        egressPools={[]}
+        loadData={vi.fn(async () => undefined)}
+        handleOpenDrawer={vi.fn()}
+        toast={toastStub}
+        {...props}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r7-dedup' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Daftarkan Penyedia/ }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      penahan[0]({
+        id: 'prov-dedup-r7',
+        name: 'penyedia-dedup-r7',
+        display_name: 'Penyedia Dedup R7',
+      } as unknown as Provider);
+    });
+  });
+});

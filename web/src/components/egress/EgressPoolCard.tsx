@@ -22,6 +22,9 @@ export interface EgressPoolCardProps {
   // (konfirmasi/DELETE berjalan) — tombol Hapus nonaktif selama
   // pending, mengikuti pola isTesting di baris yang sama.
   isDeleting?: boolean;
+  // Ronde 7 temuan 3: simpan edit pool ini berjalan —
+  // tombol Ubah nonaktif (snapshot pra-mutasi).
+  isSaving?: boolean;
   // Review Blacksmith PR h-black01#1 ronde 5 temuan 8:
   // DELETE pool ini sukses tetapi GET konfirmasi belum
   // berhasil — kartu lama masih tampil, Uji Ping-nya
@@ -41,6 +44,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
   onDelete,
   aksiTerkunci = false,
   isDeleting = false,
+  isSaving = false,
   probeTerkunci = false,
 }) => {
   const { t } = useBahasa();
@@ -144,7 +148,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => onEdit(pool)}
-          disabled={aksiTerkunci || isDeleting}
+          disabled={aksiTerkunci || isDeleting || isSaving}
           icon={<Edit2 className="w-3.5 h-3.5" />}
           className="text-xs"
         >
@@ -154,7 +158,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="danger"
           size="sm"
           onClick={() => onDelete(pool.id, pool.name)}
-          disabled={aksiTerkunci || isDeleting}
+          disabled={aksiTerkunci || isDeleting || isSaving}
           isLoading={isDeleting}
           icon={<Trash2 className="w-3.5 h-3.5" />}
           className="text-xs"

@@ -477,6 +477,26 @@ export const Providers: React.FC = () => {
     setCreateModalTargetOverride((prev) =>
       prev?.id === providerId ? null : prev,
     );
+    // Ronde 7 temuan 5: DELETE penyedia terkonfirmasi
+    // menaikkan epoch kuota penyedia itu + membuang
+    // entri kuotanya — muat kuota pengganti yang
+    // menahan fetch tidak menerbitkan/mendaratkan
+    // hasil untuk penyedia yang sudah hilang.
+    epochReloadKuotaRef.current.set(
+      providerId,
+      (epochReloadKuotaRef.current.get(providerId) ?? 0) + 1,
+    );
+    setKuotaPerSesi((prev) => {
+      let berubah = false;
+      const berikut = { ...prev };
+      for (const [sessionId, entri] of Object.entries(prev)) {
+        if (entri.providerId === providerId) {
+          delete berikut[sessionId];
+          berubah = true;
+        }
+      }
+      return berubah ? berikut : prev;
+    });
   });
   const invalidasiKuotaSesiSendiri = (sessionId: string) => {
     generasiKuotaRef.current.set(
@@ -490,6 +510,11 @@ export const Providers: React.FC = () => {
       return berikut;
     });
   };
+  // Ronde 7 temuan 5: sesi OAuth terhapus
+  // menginvalidasi panel kuotanya di halaman aktif.
+  useEntitasTerhapus('sesiOAuth', (sessionId) => {
+    invalidasiKuotaSesiSendiri(sessionId);
+  });
   usePenerimaRekonsiliasiPenyedia(selectedProvider?.id, {
     muatUlangRincian: loadProviderDetails,
     // Ronde 3 temuan 4: DELETE terkonfirmasi dari
@@ -1587,11 +1612,25 @@ export const Providers: React.FC = () => {
       return;
     }
     if (selectingProxyPresetPerProvider[provId] != null) return;
+    // Ronde 7 temuan 6 (sapuan): dedup PUT preset di
+    // registry modul per penyedia+sesi — remount/
+    // buka ulang Pengaturan selagi PUT berjalan tidak
+    // menerbitkan PUT preset kedua.
+    const kunciPreset = kunciPendingOperasi(
+      'simpanPresetEgress',
+      identitasSesiKini(),
+      provId,
+    );
+    if (!probing.mulai(kunciPreset)) return;
     setSelectingProxyPresetPerProvider((prev) => ({ ...prev, [provId]: poolId ?? 'direct' }));
     try {
-      await api.providers.update(provId, {
-        egress_pool_id: poolId === null ? "" : poolId,
-      });
+      try {
+        await api.providers.update(provId, {
+          egress_pool_id: poolId === null ? "" : poolId,
+        });
+      } finally {
+        probing.selesai(kunciPreset);
+      }
       // Sapuan review 6445528173 + 6447791558: jalur egress
       // berubah → hasil uji lewat jalur lama diinvalidasi
       // seketika lewat kontrak ID + field termutasi; sidik

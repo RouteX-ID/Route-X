@@ -190,15 +190,34 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   // karena refetch — kalau tidak, edit yang belum disimpan selalu hilang
   // sebelum operator sempat menekan Simpan.
   const prevProviderIdRef = React.useRef<string | undefined>(undefined);
+  // Ronde 7 temuan 2: potret dasar formulir sesi ini —
+  // nilai saat formulir diinisialisasi/digabung terakhir.
+  // Formulir yang dibuka ulang selagi PUT pendahulu
+  // masih berjalan terinisialisasi nilai lama; saat PUT
+  // itu terkonfirmasi, overlay memperbarui
+  // selectedProvider (ID sama) dan field yang BELUM
+  // diedit sesi ini wajib mengikuti nilai terkonfirmasi
+  // itu — tanpa gabungan ini simpan nama saja mengirim
+  // kembali URL lama. Field yang sudah diedit operator
+  // tidak pernah ditimpa gabungan.
+  const configFormRef = React.useRef(configForm);
+  configFormRef.current = configForm;
+  const potretDasarRef = React.useRef({
+    display_name: selectedProvider?.display_name || '',
+    base_url: selectedProvider?.base_url || '',
+    priority: selectedProvider?.priority ?? 100,
+    weight: selectedProvider?.weight ?? 100,
+  });
   useEffect(() => {
     if (selectedProvider && prevProviderIdRef.current !== selectedProvider.id) {
       prevProviderIdRef.current = selectedProvider.id;
-      setConfigForm({
+      potretDasarRef.current = {
         display_name: selectedProvider.display_name || '',
         base_url: selectedProvider.base_url || '',
         priority: selectedProvider.priority ?? 100,
         weight: selectedProvider.weight ?? 100,
-      });
+      };
+      setConfigForm({ ...potretDasarRef.current });
       // Neon R1 PR #63: validitas + galat dari provider lama tidak
       // boleh terbawa ke provider baru (tanpa unmount).
       setKolomTakSah(new Set());
@@ -207,6 +226,33 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       setGalatSimpan(null);
       setIsSavingConfig(false);
       setMenyimpanSystemAsUser(false);
+    } else if (selectedProvider) {
+      // ID sama: gabungkan nilai terkonfirmasi terbaru
+      // hanya ke field yang belum diedit sesi ini
+      // (prev === potret dasar) atau yang sudah sama
+      // dengan nilai terbaru (terkonfirmasi apa adanya);
+      // potret dasar field itu ikut maju. Refetch biasa
+      // tidak menginisialisasi ulang draf yang diedit.
+      const terbaru = {
+        display_name: selectedProvider.display_name || '',
+        base_url: selectedProvider.base_url || '',
+        priority: selectedProvider.priority ?? 100,
+        weight: selectedProvider.weight ?? 100,
+      };
+      const dasar = potretDasarRef.current;
+      const prev = configFormRef.current;
+      const berikut = { ...prev };
+      (Object.keys(terbaru) as Array<keyof typeof terbaru>).forEach(
+        (kunci) => {
+          if (prev[kunci] === dasar[kunci] || prev[kunci] === terbaru[kunci]) {
+            berikut[kunci] = terbaru[kunci] as never;
+            dasar[kunci] = terbaru[kunci] as never;
+          }
+        },
+      );
+      if (JSON.stringify(berikut) !== JSON.stringify(prev)) {
+        setConfigForm(berikut);
+      }
     }
   }, [selectedProvider]);
 
@@ -262,12 +308,19 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setIsSavingConfig(true);
     const generasi = generasiTargetRef.current;
     try {
-      await api.providers.update(provId, configForm);
-      // Kunci dedup hanya selama PUT terbang — simpan
-      // ulang sah selagi GET konfirmasi sesudahnya
-      // tertahan (overlay ronde 1), indikator lokal
-      // instance ini tetap berjalan sampai finally.
-      pendingSimpan.selesai(kunciSimpan);
+      // Ronde 7 temuan 1: kunci dedup dilepas tepat
+      // SATU kali, di finally permintaan tulisnya
+      // sendiri — simpan ulang sah selagi GET
+      // konfirmasi sesudahnya tertahan (overlay ronde
+      // 1), dan penyelesaian lama tidak melepas kunci
+      // simpan penerus yang sudah dimulai di antaranya
+      // (registry Set tanpa pemilik). Indikator lokal
+      // instance ini tetap berjalan sampai finally luar.
+      try {
+        await api.providers.update(provId, configForm);
+      } finally {
+        pendingSimpan.selesai(kunciSimpan);
+      }
       // Hanya field form ini yang termutasi — digabung induk ke
       // state terbaru; membuka ulang drawer dari snapshot lama
       // (perilaku lama) menimpa field bersamaan dan memuat ulang
@@ -297,7 +350,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // tampil sebagai bukti endpoint kini. Nilai yang
       // memang sama tidak menggugurkan bukti:
       // catatPerubahanKonfigurasi membandingkan sidiknya.
-      pendingSimpan.selesai(kunciSimpan);
       if (galatTanpaPerubahan(err)) {
         onSidikKonfigurasiBerubah?.(provId, { ...configForm });
         await refetchProviders?.();
@@ -310,7 +362,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       if (generasiTargetRef.current === generasi) setGalatSimpan(errMsg);
       toast.error(t('penyedia.gagalSimpanKonfigurasi', { pesan: errMsg }));
     } finally {
-      pendingSimpan.selesai(kunciSimpan);
       if (generasiTargetRef.current === generasi) setIsSavingConfig(false);
     }
   };
@@ -335,8 +386,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     const generasi = generasiTargetRef.current;
     setMenyimpanSystemAsUser(true);
     try {
-      await api.providers.update(provId, { system_as_user: berikut });
-      pendingSimpan.selesai(kunciSimpan);
+      // Ronde 7 temuan 1: satu pelepasan di finally
+      // PUT-nya sendiri, pola simpan konfigurasi.
+      try {
+        await api.providers.update(provId, { system_as_user: berikut });
+      } finally {
+        pendingSimpan.selesai(kunciSimpan);
+      }
       onSidikKonfigurasiBerubah?.(provId, { system_as_user: berikut });
       toast.success(
         berikut
@@ -355,7 +411,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // segarkan daftar penyedia saja; klik berikutnya lalu
       // mengirim nilai lawan yang benar, bukan mengulang
       // nilai yang sama. Galat ambigu tetap rekonsiliasi.
-      pendingSimpan.selesai(kunciSimpan);
       if (galatTanpaPerubahan(err)) {
         onSidikKonfigurasiBerubah?.(provId, {
           system_as_user: berikut,
@@ -367,7 +422,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahMitigasi', { pesan: errMsg }));
     } finally {
-      pendingSimpan.selesai(kunciSimpan);
       if (generasiTargetRef.current === generasi) {
         setMenyimpanSystemAsUser(false);
       }

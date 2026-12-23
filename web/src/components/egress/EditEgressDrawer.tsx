@@ -33,7 +33,7 @@ export interface EditEgressDrawerProps {
   pool: EgressPool | null;
   isOpen?: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (sesiAsal?: string | null, poolId?: string) => void;
 }
 
 const INITIAL_EDIT_FORM: EditEgressFormData = {
@@ -154,9 +154,11 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     const formKotorSaatSubmit =
       JSON.stringify(editForm) !== JSON.stringify(potretAwal);
 
+    const sesiAsalSimpan = identitasSesiKini();
+    const poolIdSimpan = pool.id;
     const kunciSimpan = kunciPendingOperasi(
       'simpanPoolEgress',
-      identitasSesiKini(),
+      sesiAsalSimpan,
       pool.id,
     );
     if (!pendingSimpan.mulai(kunciSimpan)) return;
@@ -176,7 +178,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
 
       await api.egress.update(pool.id, payload);
       toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
-      onSuccess();
+      onSuccess(sesiAsalSimpan, poolIdSimpan);
       if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
@@ -198,7 +200,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       // berjalan agar bukti lama tidak diklaim bukti
       // konfigurasi baru.
       if (!galatTanpaPerubahan(err) || formKotorSaatSubmit) {
-        onSuccess();
+        onSuccess(sesiAsalSimpan, poolIdSimpan);
       }
     } finally {
       pendingSimpan.selesai(kunciSimpan);
@@ -234,7 +236,8 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
         </>
       }
     >
-      <form id="edit-egress-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form id="edit-egress-form" noValidate onSubmit={handleSubmit}>
+        <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4 text-xs">
         <div>
           <label htmlFor="edit-egress-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
           <input
@@ -268,6 +271,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
           />
         </div>
         <Select
+          disabled={isSubmitting}
           id="edit-egress-kind"
           label={t('egress.protokolProxy')}
           value={editForm.kind}
@@ -331,6 +335,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             label={t('egress.aktifkanPool')}
           />
         </div>
+        </fieldset>
       </form>
     </Drawer>
   );

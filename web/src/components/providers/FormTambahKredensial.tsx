@@ -113,6 +113,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
             ref={(el) => { tabRefs.current[0] = el; }}
             tabIndex={inlineAuthTab === 'apikey' ? 0 : -1}
             onKeyDown={(e) => onTabKeyDown(e, 0)}
+            disabled={isSavingKey}
             onClick={() => setInlineAuthTab('apikey')}
             // B-1727 (ronde 1 Neon, UI #4): sub-tab desktop 30px,
             // bukan 28px (tab lokal di dalam drawer ≥ 30px).
@@ -130,6 +131,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
             ref={(el) => { tabRefs.current[1] = el; }}
             tabIndex={inlineAuthTab === 'authlogin' ? 0 : -1}
             onKeyDown={(e) => onTabKeyDown(e, 1)}
+            disabled={isSavingKey}
             onClick={() => setInlineAuthTab('authlogin')}
             // B-1727 (ronde 1 Neon, UI #4): sama seperti sub-tab di
             // atas — lantai desktop 30px.
@@ -167,8 +169,13 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
               'aria-labelledby': `cred-tab-${inlineAuthTab}`,
             }
           : {})}
-        className="space-y-2.5 text-xs"
+        className="text-xs"
       >
+        {/* Ronde 7 temuan 7 (sapuan): kontrol pembentuk
+            payload beku selama simpan sesi form ini;
+            Batal di luar fieldset tetap bisa membuka
+            draf berikutnya. */}
+        <fieldset disabled={isSavingKey} className="min-w-0 border-0 p-0 m-0 space-y-2.5">
         {!isAntigravity && (
           <div>
             {/* B-1024: penanda wajib semu dicabut — label memang
@@ -297,7 +304,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
           </label>
           <Select
             id="cred-egress"
-            disabled={poolsTerkunci}
+            disabled={poolsTerkunci || isSavingKey}
             value={inlineEgressPoolId}
             onChange={(val) => setInlineEgressPoolId(val)}
             placeholder={t('penyedia.ikutiPenyediaLangsung')}
@@ -313,6 +320,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
           />
         </div>
 
+        </fieldset>
         <div className="flex items-center justify-between pt-1">
           <span className="text-label text-text-muted flex items-center gap-1">
             <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> {t('penyedia.enkripsiAes')}

@@ -291,7 +291,16 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         </SeksiLangkahTambahProvider>
 
         <SeksiLangkahTambahProvider indeks={1} langkahAktif={langkahAktif}>
+        {/* Ronde 7 temuan 7: seluruh kontrol pembentuk
+            payload seksi Sambungkan beku selama submit
+            sesi wisaya ini; Select portal menerima
+            disabled eksplisit lewat prop. */}
+        <fieldset
+          disabled={isSaving}
+          className="min-w-0 border-0 p-0 m-0 space-y-4"
+        >
         <FieldRegistrasiProvider
+          disabled={isSaving}
           bagian="registrasi"
           isAddToPoolMode={isAddToPoolMode}
           currentPreset={currentPreset}
@@ -321,6 +330,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           authExtractionHint={authExtractionHint}
         >
           <FieldRegistrasiProvider
+            disabled={isSaving}
             bagian="egress"
             egressPools={egressPools}
             selectedEgressPoolId={selectedEgressPoolId}
@@ -329,6 +339,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         </TabAutentikasiProvider>
 
         <FieldRegistrasiProvider
+          disabled={isSaving}
           bagian="lanjutan"
           isAddToPoolMode={isAddToPoolMode}
           currentPreset={currentPreset}
@@ -338,12 +349,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           showAdvanced={showAdvanced}
           setShowAdvanced={setShowAdvanced}
         />
+        </fieldset>
         </SeksiLangkahTambahProvider>
 
         <SeksiLangkahTambahProvider indeks={2} langkahAktif={langkahAktif}>
           {(effectiveApiKey || currentPreset?.authLoginType === 'local_socket') ? (
             <Checkbox
               id="syncModelsToggle"
+              disabled={isSaving}
               checked={syncAfterSave}
               onChange={(e) => setSyncAfterSave(e.target.checked)}
               label={t('penyedia.tarikModelOtomatis')}

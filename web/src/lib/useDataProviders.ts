@@ -680,6 +680,11 @@ export function useDataProviders(opsi: {
       if (!confirmed) return;
 
       await api.credentials.delete(provId, cred.id);
+      // Ronde 7 temuan 5: versi penghapusan
+      // terkonfirmasi membatalkan antrean PUT egress
+      // kredensial ini yang dispatch sesudah DELETE
+      // selesai.
+      umumkanEntitasTerhapus('kredensial', cred.id, sesiAsal);
       opsi.onKonfigurasiProviderBerubah(provId);
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
       // FE-22 (issue #49): hapus kredensial mengubah hitungan

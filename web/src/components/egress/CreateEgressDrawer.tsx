@@ -11,6 +11,11 @@ import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor
 import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 
 interface CreateEgressFormData {
   name: string;
@@ -23,7 +28,7 @@ interface CreateEgressFormData {
 export interface CreateEgressDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (sesiAsal?: string | null) => void;
 }
 
 const INITIAL_FORM: CreateEgressFormData = {
@@ -52,6 +57,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
   const generasiLapisan = useGenerasiLapisan(isOpen, null, () =>
     setIsSubmitting(false),
   );
+  const pendingBuat = usePendingOperasiModul();
   // B-1019: galat validasi klien per-field wajib (pola GalatField
   // B-812, sejajar CloudProvisionDrawer di folder yang sama) — dulu
   // form noValidate ini tanpa satu pun pemeriksaan, jadi submit
@@ -83,12 +89,31 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       toast.error(t('egress.periksaKolomWajib'), t('egress.dataTidakLengkap'));
       return;
     }
+    // Ronde 7 temuan 6: dedup POST buat identik di
+    // registry modul per identitas nonrahasia
+    // (nama+protokol+region; URL proksi rahasia tidak
+    // masuk kunci) — Batal + buka lagi tidak
+    // menerbitkan POST kedua selagi yang pertama
+    // berjalan.
+    const sesiAsalBuat = identitasSesiKini();
+    const kunciBuat = kunciPendingOperasi(
+      'buatPoolEgress',
+      sesiAsalBuat,
+      formData.name.trim(),
+      formData.kind,
+      formData.region.trim(),
+    );
+    if (!pendingBuat.mulai(kunciBuat)) return;
     setIsSubmitting(true);
     const generasi = generasiLapisan.tangkap();
     try {
-      await api.egress.create(formData);
+      try {
+        await api.egress.create(formData);
+      } finally {
+        pendingBuat.selesai(kunciBuat);
+      }
       toast.success(t('egress.poolDitambahkan'), t('egress.egressDibuat'));
-      onSuccess();
+      onSuccess(sesiAsalBuat);
       if (generasiLapisan.masihAktif(generasi)) {
         setFormData(INITIAL_FORM);
         onClose();
@@ -101,7 +126,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       // lewat callback induk membaca keadaan sebenarnya.
       // Ini bukan klaim sukses: toast galat di atas tetap dan
       // drawer tetap terbuka untuk percobaan operator.
-      onSuccess();
+      onSuccess(sesiAsalBuat);
     } finally {
       if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
@@ -144,7 +169,8 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
         </>
       }
     >
-      <form id="create-egress-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form id="create-egress-form" noValidate onSubmit={handleSubmit}>
+        <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4 text-xs">
         <div>
           <label htmlFor="create-egress-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
           <input
@@ -179,6 +205,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
           />
         </div>
         <Select
+          disabled={isSubmitting}
           id="create-egress-kind"
           label={t('egress.protokolProxy')}
           value={formData.kind}
@@ -243,6 +270,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
         </div>
+        </fieldset>
       </form>
     </Drawer>
   );

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { SettingsTab } from './SettingsTab';
 import type { SettingsTabProps } from './SettingsTab';
 import type { Provider, EgressPool } from '../../types';
@@ -261,5 +261,114 @@ describe('SettingsTab — padding kartu Direct + kotak bahaya p-3 (B-1836)', () 
       expect(kelas).not.toContain('py-2');
       expect(kelas).toContain('min-h-[44px]');
     }
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 1+2.
+describe('SettingsTab — kunci penerus + merge field tak-disentuh (ronde 7)', () => {
+  it('temuan 1: konfirmasi simpan A selesai sesudah simpan B mulai — simpan C tetap ditolak sampai B selesai', async () => {
+    const penyelesaiPut: Array<() => void> = [];
+    const update = vi.fn(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          penyelesaiPut.push(() => res({}));
+        }),
+    );
+    let selesaikanMuatA!: () => void;
+    let muatPertama = true;
+    const loadData = vi.fn(() => {
+      if (muatPertama) {
+        muatPertama = false;
+        return new Promise<void>((res) => {
+          selesaikanMuatA = res;
+        });
+      }
+      return Promise.resolve();
+    });
+    const elemen = () => (
+      <SettingsTab
+        {...propsDasar()}
+        isManualProvider
+        loadData={loadData}
+        api={{ providers: { update } } as unknown as SettingsTabProps['api']}
+      />
+    );
+    const simpan = () =>
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    const sesiA = render(elemen());
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama A' },
+    });
+    simpan();
+    expect(update).toHaveBeenCalledTimes(1);
+    // PUT A selesai, GET konfirmasi A tertahan.
+    await act(async () => {
+      penyelesaiPut[0]();
+    });
+    expect(loadData).toHaveBeenCalledTimes(1);
+    // Sesi Pengaturan baru memulai simpan B selagi
+    // konfirmasi A tertahan.
+    sesiA.unmount();
+    const sesiB = render(elemen());
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama B' },
+    });
+    simpan();
+    expect(update).toHaveBeenCalledTimes(2);
+    // Konfirmasi A selesai: tidak boleh melepas kunci B.
+    await act(async () => {
+      selesaikanMuatA();
+    });
+    sesiB.unmount();
+    render(elemen());
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama C' },
+    });
+    simpan();
+    expect(update).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      penyelesaiPut[1]();
+    });
+  });
+
+  it('temuan 2: URL terbaru dari server mengisi field tak-disentuh, edit nama operator bertahan', async () => {
+    const update = vi.fn(async () => ({}));
+    const props = {
+      ...propsDasar(),
+      isManualProvider: true,
+      api: { providers: { update } } as unknown as SettingsTabProps['api'],
+    };
+    const { rerender } = render(<SettingsTab {...props} />);
+    // Sesi dibuka ulang sebelum PUT pertama selesai:
+    // form membawa URL lama, operator mengedit nama saja.
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama Baru Operator' },
+    });
+    // PUT pertama selesai; daftar segar membawa URL baru.
+    rerender(
+      <SettingsTab
+        {...props}
+        selectedProvider={{
+          ...PROVIDER,
+          base_url: 'https://api-baru.example.com',
+        }}
+      />,
+    );
+    expect(screen.getByLabelText(/URL Dasar/)).toHaveValue(
+      'https://api-baru.example.com',
+    );
+    expect(screen.getByLabelText(/Nama Tampilan/)).toHaveValue(
+      'Nama Baru Operator',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        'prov-1',
+        expect.objectContaining({
+          display_name: 'Nama Baru Operator',
+          base_url: 'https://api-baru.example.com',
+        }),
+      ),
+    );
   });
 });

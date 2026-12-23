@@ -42,7 +42,7 @@ export interface RuleProvidersDrawerProps {
   rule: RoutingRule | null;
   models: Model[];
   providers: Provider[];
-  onSuccess: () => void;
+  onSuccess: (sesiAsal?: string | null) => void;
   // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
   // induk — daftar kosong di drawer berarti belum terukur.
   sumberGagal?: string | null;
@@ -288,9 +288,10 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
         return;
       }
     }
+    const sesiAsalSimpan = identitasSesiKini();
     const kunciSimpan = kunciPendingOperasi(
       'simpanAturan',
-      identitasSesiKini(),
+      sesiAsalSimpan,
       rule.id,
     );
     if (!pendingHapus.mulai(kunciSimpan)) return;
@@ -308,7 +309,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
         ),
       });
       toast.success(t('perutean.penyediaBobotDiperbarui'), t('perutean.aturanDiperbaruiJudul'));
-      onSuccess();
+      onSuccess(sesiAsalSimpan);
       if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalSimpanPenyedia', { pesan: getErrorMessage(err) }));
@@ -370,8 +371,8 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
         id="providers-routing-rule-form"
         noValidate
         onSubmit={handleSaveProviders}
-        className="space-y-4 text-xs"
       >
+        <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4 text-xs">
 <BannerSumberGagal sumberBasi={sumberBasi} sumberKosong={sumberKosong} sumberGagal={sumberGagal} />
         {galatProvider && (
           <GalatField id="rule-providers-galat" className="text-label text-status-error">
@@ -448,6 +449,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
             );
           })}
         </div>
+        </fieldset>
       </form>
     </Drawer>
   );

@@ -55,7 +55,21 @@ export type JenisPendingOperasi =
   | 'simpanAturan'
   | 'simpanHarga'
   | 'simpanKonfigurasiPenyedia'
-  | 'simpanSystemAsUser';
+  | 'simpanSystemAsUser'
+  // Ronde 7 temuan 6 + sapuan: POST tambah/buat yang
+  // indikator formulirnya direset sesi lapisan baru
+  // tetap dideduplikasi registry ini per identitas
+  // target nonrahasia — membuka ulang formulir yang
+  // sama tidak menerbitkan POST identik kedua selagi
+  // POST pertama berjalan. Kredensial dikunci per
+  // penyedia (tanpa secret/token/URL proksi di kunci).
+  | 'tambahModel'
+  | 'tambahKredensial'
+  | 'buatPoolEgress'
+  | 'buatAturan'
+  | 'sebarkanPoolEgress'
+  | 'buatPenyediaWisaya'
+  | 'simpanPresetEgress';
 
 const kunciBerjalan = new Set<string>();
 let snapshotBerjalan: ReadonlySet<string> = new Set();

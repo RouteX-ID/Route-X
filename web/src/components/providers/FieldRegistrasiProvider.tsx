@@ -37,7 +37,7 @@ interface PropsFieldRegistrasi {
   galatProvider: GalatProviderBaru | null;
 }
 
-export type FieldRegistrasiProviderProps =
+export type FieldRegistrasiProviderProps = (
   | ({ bagian: 'registrasi' } & PropsFieldRegistrasi)
   | {
       bagian: 'egress';
@@ -45,7 +45,13 @@ export type FieldRegistrasiProviderProps =
       selectedEgressPoolId: string;
       setSelectedEgressPoolId: React.Dispatch<React.SetStateAction<string>>;
     }
-  | ({ bagian: 'lanjutan'; showAdvanced: boolean; setShowAdvanced: React.Dispatch<React.SetStateAction<boolean>> } & PropsFieldRegistrasi);
+  | ({ bagian: 'lanjutan'; showAdvanced: boolean; setShowAdvanced: React.Dispatch<React.SetStateAction<boolean>> } & PropsFieldRegistrasi)
+) & {
+  // Ronde 7 temuan 7: beku selama submit wisaya
+  // berjalan — Select portal perlu disabled eksplisit
+  // di luar fieldset induk.
+  disabled?: boolean;
+};
 
 export const FieldRegistrasiProvider: React.FC<FieldRegistrasiProviderProps> = (props) => {
   const { t } = useBahasa();
@@ -65,6 +71,7 @@ export const FieldRegistrasiProvider: React.FC<FieldRegistrasiProviderProps> = (
         </label>
         <Select
           id="provider-egress"
+          disabled={props.disabled}
           value={selectedEgressPoolId}
           onChange={(val) => setSelectedEgressPoolId(val)}
           placeholder={t('penyedia.ikutiPenyediaLangsung')}
@@ -208,6 +215,7 @@ export const FieldRegistrasiProvider: React.FC<FieldRegistrasiProviderProps> = (
               <div className="col-span-1">
                 <Select
                   label={t('penyedia.jenisLabel')}
+                  disabled={props.disabled}
                   value={newProv.kind}
                   onChange={(val) => setNewProv({ ...newProv, kind: val })}
                   options={[

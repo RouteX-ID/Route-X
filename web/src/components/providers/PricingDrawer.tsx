@@ -130,6 +130,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   // dibuka, dan tombol "pakai acuan" lalu mengisi formulir harga
   // MILIK pemetaan lain ke pemetaan ini.
   const muatReqRef = useRef(0);
+  const muatRef = useRef<() => Promise<void>>(async () => {});
   const mappingIdRef = useRef<string | undefined>(undefined);
   mappingIdRef.current = mappingId;
   // Sapuan review Blacksmith PR h-black01#1 ronde 5
@@ -171,6 +172,36 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   const simpanHargaBerjalan =
     kunciSimpanHarga !== null &&
     pendingOperasi.kunci.has(kunciSimpanHarga);
+  // Ronde 7 temuan 8: drawer yang dibuka ulang (instance
+  // sama maupun pintu lain hasil remount) selagi POST
+  // harga pemetaan ini tertahan memuat riwayat lama;
+  // penyelesaian POST itu dulu melewati muat() karena
+  // generasi berganti, jadi Harga efektif tetap lama
+  // walau katalog tersegar. Transisi kunci simpanHarga
+  // pemetaan yang sedang terbuka dari berjalan ke
+  // selesai memuat ulang riwayat drawer aktif ini —
+  // draf baru tidak disentuh muat(). Simpan milik
+  // instance+sesi ini sendiri dikecualikan (jalur
+  // simpan-nya sudah memuat ulang); penanda itu
+  // dibersihkan tiap pemetaan berganti/tertutup agar
+  // pembukaan ulang tidak ikut terkecuali.
+  const simpanSendiriRef = useRef(false);
+  const simpanHargaSebelumnyaRef = useRef(false);
+  useEffect(() => {
+    simpanSendiriRef.current = false;
+    simpanHargaSebelumnyaRef.current = false;
+  }, [mappingId]);
+  useEffect(() => {
+    const sebelumnya = simpanHargaSebelumnyaRef.current;
+    simpanHargaSebelumnyaRef.current = simpanHargaBerjalan;
+    if (sebelumnya && !simpanHargaBerjalan && mappingId) {
+      if (simpanSendiriRef.current) {
+        simpanSendiriRef.current = false;
+        return;
+      }
+      void muatRef.current();
+    }
+  }, [simpanHargaBerjalan, mappingId]);
 
   // Sapuan ronde 3 temuan 4: DELETE pemetaan yang
   // terkonfirmasi sukses (dari instance halaman lama
@@ -194,10 +225,15 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
     }
   });
 
+  // Ronde 7: muat ULANG (konfirmasi simpan/drawer
+  // dibuka ulang) tidak mengosongkan tampilan —
+  // form+draf tetap tampil, fokus tidak hilang;
+  // indikator memuat hanya muat pertama pemetaan ini.
+  const pernahMuatRef = useRef<string | undefined>(undefined);
   const muat = useCallback(async () => {
     if (!mappingId) return;
     const reqId = ++muatReqRef.current;
-    setMemuat(true);
+    if (pernahMuatRef.current !== mappingId) setMemuat(true);
     setGalat(null);
     try {
       const [hist, ref] = await Promise.all([
@@ -205,6 +241,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         api.models.pricingReference(mappingId),
       ]);
       if (muatReqRef.current !== reqId || mappingIdRef.current !== mappingId) return;
+      pernahMuatRef.current = mappingId;
       setRiwayat(hist.items ?? []);
       setAcuan(ref);
     } catch (err) {
@@ -216,6 +253,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
     }
   }, [mappingId]);
 
+  muatRef.current = muat;
   useEffect(() => {
     if (mappingId) void muat();
   }, [mappingId, muat]);
@@ -275,22 +313,29 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       mapping.id,
     );
     if (!pendingOperasi.mulai(kunciSimpan)) return;
+    simpanSendiriRef.current = true;
     setMenyimpan(true);
     const generasi = generasiLapisan.tangkap();
     setGalatForm(null);
     setGalatValidasiHarga(false);
     try {
-      await api.models.setPrice(mapping.id, {
-        // FE-19: normalisasi koma desimal → titik (lihat
-        // normalisasiDesimal) sebelum kirim ke ParseUSD.
-        input_per_1m_usd: normalisasiDesimal(input),
-        output_per_1m_usd: normalisasiDesimal(output),
-        // Kosong SENGAJA tidak dikirim sebagai "0": backend menafsirkan
-        // cached yang absen/kosong sebagai "ikuti harga input".
-        ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
-      });
-      // Kunci dedup hanya selama POST harga terbang.
-      pendingOperasi.selesai(kunciSimpan);
+      // Ronde 7 temuan 1: kunci dedup dilepas tepat
+      // satu kali di finally POST-nya sendiri —
+      // penyelesaian lama tidak melepas kunci simpan
+      // harga penerus selagi muat konfirmasi tertahan.
+      try {
+        await api.models.setPrice(mapping.id, {
+          // FE-19: normalisasi koma desimal → titik (lihat
+          // normalisasiDesimal) sebelum kirim ke ParseUSD.
+          input_per_1m_usd: normalisasiDesimal(input),
+          output_per_1m_usd: normalisasiDesimal(output),
+          // Kosong SENGAJA tidak dikirim sebagai "0": backend menafsirkan
+          // cached yang absen/kosong sebagai "ikuti harga input".
+          ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
+        });
+      } finally {
+        pendingOperasi.selesai(kunciSimpan);
+      }
       toast.success(t('penyedia.hargaDiperbaruiPesan', { nama: mapping.upstream_model_name }), t('penyedia.hargaDiperbarui'));
       const masihSama =
         generasiLapisan.masihAktif(generasi) &&
@@ -305,7 +350,13 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       void queryClient
         ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
-      if (masihSama) await muat();
+      // Ronde 7 temuan 8: rekonsiliasi data server
+      // terpisah dari kepemilikan draf — drawer yang
+      // dibuka ulang untuk pemetaan yang sama tetap
+      // memuat riwayat terbaru walau generasinya
+      // berganti; draf sesi baru hanya dibersihkan
+      // cabang masihSama di atas.
+      if (mappingIdRef.current === mapping.id) await muat();
     } catch (err) {
       if (
         generasiLapisan.masihAktif(generasi) &&
@@ -326,7 +377,6 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
       if (mappingIdRef.current === mapping.id) await muat();
     } finally {
-      pendingOperasi.selesai(kunciSimpan);
       if (generasiLapisan.masihAktif(generasi)) setMenyimpan(false);
     }
   };
@@ -392,7 +442,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   {t('penyedia.sumberAcuan', { sumber: acuan.source || '—', tanggal: acuan.fetched_on || '—' })}
                 </p>
                 <div className="mt-2">
-                  <Button variant="secondary" size="sm" onClick={pakaiAcuan}>
+                  <Button variant="secondary" size="sm" onClick={pakaiAcuan} disabled={menyimpan}>
                     {t('penyedia.pakaiHargaAcuan')}
                   </Button>
                 </div>
@@ -413,7 +463,10 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                 required natif pada kolom, di dalam form noValidate
                 agar validasi tetap milik handler aplikasi (pesan
                 GalatField B-812), bukan gelembung native. */}
-            <form noValidate onSubmit={simpan} className="mt-2 space-y-2.5">
+            <form noValidate onSubmit={simpan} className="mt-2">
+              {/* Ronde 7 temuan 7 (sapuan): draf harga beku
+                  selama simpan sesi drawer ini. */}
+              <fieldset disabled={menyimpan} className="min-w-0 border-0 p-0 m-0 space-y-2.5">
               <div>
                 <label htmlFor="harga-input" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                   {t('penyedia.labelHargaInput')}
@@ -478,6 +531,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
               <p className="text-label text-text-muted">
                 {t('penyedia.hargaBaruCatatan')}
               </p>
+              </fieldset>
             </form>
           </section>
 

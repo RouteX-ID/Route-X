@@ -143,3 +143,52 @@ describe('AddModelModal — indikator sesi baru + penjaga DELETE (ronde 6)', () 
     }
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 6+7.
+describe('AddModelModal — dedup POST identik + draf beku (ronde 7)', () => {
+  it('A tertahan: draf beku; buka lagi A identik ditolak, B bisa, selesai A tidak mematikan B', async () => {
+    const { act } = await import('@testing-library/react');
+    const penahan: Array<(v: Record<string, never>) => void> = [];
+    const addModel = vi.fn(
+      () => new Promise<Record<string, never>>((res) => { penahan.push(res); }),
+    );
+    const props = {
+      onClose: vi.fn(),
+      loadProviderDetails: vi.fn(async () => {}),
+      toast: { success: vi.fn(), error: vi.fn() },
+      api: { providers: { addModel } } as unknown as typeof ApiClient,
+    };
+    const { rerender } = render(
+      <AddModelModal isOpen selectedProvider={PROVIDER} {...props} />,
+    );
+    fireEvent.change(screen.getByLabelText(/ID Model/), { target: { value: 'model-a' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Model/ }));
+    expect(addModel).toHaveBeenCalledTimes(1);
+    // Temuan 7: draf sesi ini beku selama POST berjalan.
+    expect(screen.getByLabelText(/ID Model/)).toBeDisabled();
+
+    // Batal + buka lagi: indikator sesi baru reset,
+    // tetapi POST identik A tetap didedup registry.
+    rerender(<AddModelModal isOpen={false} selectedProvider={PROVIDER} {...props} />);
+    rerender(<AddModelModal isOpen selectedProvider={PROVIDER} {...props} />);
+    fireEvent.change(screen.getByLabelText(/ID Model/), { target: { value: 'model-a' } });
+    const tombolA2 = screen.getByRole('button', { name: /Simpan Model/ });
+    expect(tombolA2).toBeDisabled();
+    fireEvent.click(tombolA2);
+    expect(addModel).toHaveBeenCalledTimes(1);
+
+    // Nama lain tetap bisa disimpan.
+    fireEvent.change(screen.getByLabelText(/ID Model/), { target: { value: 'model-b' } });
+    const tombolB = screen.getByRole('button', { name: /Simpan Model/ });
+    expect(tombolB).not.toBeDisabled();
+    fireEvent.click(tombolB);
+    expect(addModel).toHaveBeenCalledTimes(2);
+    expect(addModel).toHaveBeenLastCalledWith(PROVIDER.id, 'model-b');
+
+    await act(async () => { penahan[0]({}); });
+    // Indikator B masih berjalan sesudah A selesai.
+    expect(screen.getByRole('button', { name: /Simpan Model/ })).toBeDisabled();
+    expect(screen.getByLabelText(/ID Model/)).toHaveValue('model-b');
+    await act(async () => { penahan[1]({}); });
+  });
+});

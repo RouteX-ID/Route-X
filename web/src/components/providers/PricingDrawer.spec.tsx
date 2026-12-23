@@ -391,3 +391,136 @@ describe('PricingDrawer — penjaga DELETE (ronde 6)', () => {
     }
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 1+7+8.
+describe('PricingDrawer — kunci penerus, draf beku, harga efektif dibuka ulang (ronde 7)', () => {
+  const isiHarga = (input: string, output: string) => {
+    fireEvent.change(screen.getByLabelText(/Input \(USD/), {
+      target: { value: input },
+    });
+    fireEvent.change(screen.getByLabelText(/Output \(USD/), {
+      target: { value: output },
+    });
+  };
+  const klikPasang = () =>
+    fireEvent.click(screen.getByRole('button', { name: /Pasang harga/ }));
+
+  it('temuan 7: draf beku selama POST sesi drawer ini, aktif lagi sesudah galat', async () => {
+    let tolak!: (e: Error) => void;
+    mockSetPrice.mockImplementation(
+      () =>
+        new Promise((_res, rej) => {
+          tolak = rej;
+        }),
+    );
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('5', '25');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(/Input \(USD/)).toBeDisabled();
+    expect(screen.getByLabelText(/Output \(USD/)).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /Pakai harga acuan/ }),
+    ).toBeDisabled();
+    await act(async () => {
+      tolak(new Error('gagal'));
+    });
+    expect(screen.getByLabelText(/Input \(USD/)).not.toBeDisabled();
+    expect(screen.getByLabelText(/Input \(USD/)).toHaveValue('5');
+  });
+
+  it('temuan 8: drawer dibuka ulang selagi POST berjalan — harga efektif terbarui, draf baru bertahan', async () => {
+    let selesaikanPost!: () => void;
+    mockSetPrice.mockImplementation(
+      () =>
+        new Promise<Price>((res) => {
+          selesaikanPost = () => res(HARGA_BERLAKU);
+        }),
+    );
+    const hargaBaru: Price = {
+      ...HARGA_BERLAKU,
+      id: 'price-3',
+      input_per_1m_usd: '7',
+      output_per_1m_usd: '35',
+      effective_from: '2026-09-03T00:00:00Z',
+    };
+    let riwayatBaru = false;
+    mockHistory.mockImplementation(async () => ({
+      items: riwayatBaru
+        ? [hargaBaru, HARGA_BERLAKU]
+        : [HARGA_BERLAKU, HARGA_LAMA],
+    }));
+    const pertama = renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('7', '35');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(1);
+    // Tutup + buka lagi (instance baru) selagi POST tertahan;
+    // GET riwayat sesi baru selesai dengan harga lama.
+    pertama.unmount();
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('9', '45');
+    riwayatBaru = true;
+    await act(async () => {
+      selesaikanPost();
+    });
+    // Harga efektif sesi aktif terbarui dari POST pendahulu…
+    expect(await screen.findByText('$7 / 1M token')).toBeTruthy();
+    // …tanpa menghapus draf baru sesi ini.
+    expect(screen.getByLabelText(/Input \(USD/)).toHaveValue('9');
+    expect(screen.getByLabelText(/Output \(USD/)).toHaveValue('45');
+  });
+
+  it('temuan 1: muat konfirmasi simpan A selesai sesudah simpan B mulai — simpan C ditolak sampai B selesai', async () => {
+    const penyelesaiPost: Array<() => void> = [];
+    mockSetPrice.mockImplementation(
+      () =>
+        new Promise<Price>((res) => {
+          penyelesaiPost.push(() => res(HARGA_BERLAKU));
+        }),
+    );
+    let selesaikanMuatA!: () => void;
+    let jumlahMuat = 0;
+    mockHistory.mockImplementation(() => {
+      jumlahMuat += 1;
+      if (jumlahMuat === 2) {
+        return new Promise((res) => {
+          selesaikanMuatA = () =>
+            res({ items: [HARGA_BERLAKU, HARGA_LAMA] });
+        });
+      }
+      return Promise.resolve({ items: [HARGA_BERLAKU, HARGA_LAMA] });
+    });
+    const sesiA = renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('5', '25');
+    klikPasang();
+    await act(async () => {
+      penyelesaiPost[0]();
+    });
+    // Muat konfirmasi A tertahan; sesi drawer baru
+    // memulai simpan B.
+    sesiA.unmount();
+    const sesiB = renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('6', '30');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      selesaikanMuatA();
+    });
+    // Konfirmasi A selesai tidak melepas kunci B:
+    // sesi ketiga tetap ditolak.
+    sesiB.unmount();
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('8', '40');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      penyelesaiPost[1]();
+    });
+  });
+});

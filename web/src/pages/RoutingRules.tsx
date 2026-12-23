@@ -37,6 +37,10 @@ import {
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../lib/pendingOperasiModul';
+import {
+  penerimaMutasiHalamanAktif,
+  usePenerimaMutasiHalaman,
+} from '../lib/penerimaMutasiHalaman';
 
 export const RoutingRules: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -91,6 +95,21 @@ export const RoutingRules: React.FC = () => {
     deletingRuleIdRef.current === id ||
     pendingOperasiBerjalan(
       kunciPendingOperasi('hapusAturan', identitasSesiKini(), id),
+    );
+  // Ronde 7 temuan 3: aturan yang simpan edit/kandidat-
+  // nya masih berjalan tidak dibuka dari snapshot pra-
+  // mutasi — registry hanya menahan submit kedua,
+  // drawer yang dibuka dengan objek lama bisa
+  // menyimpan kembali kandidat/bobot lama sesudah
+  // kunci lepas. Status diturunkan ke tombol kartu.
+  const aturanSedangDisimpanIds = turunkanIdsPendingOperasi(
+    pendingHapusAturan.kunci,
+    'simpanAturan',
+    identitasSesiKini(),
+  );
+  const aturanSedangDisimpan = (id: string) =>
+    pendingOperasiBerjalan(
+      kunciPendingOperasi('simpanAturan', identitasSesiKini(), id),
     );
   // Sapuan review Blacksmith PR h-black01#1 ronde 4
   // temuan 3 (pola pool egress): DELETE aturan yang
@@ -337,6 +356,29 @@ export const RoutingRules: React.FC = () => {
     void loadRules();
   }, []);
 
+  // Ronde 7 temuan 4: halaman ini penerima
+  // penyelesaian mutasi aturan sesi yang sama —
+  // simpan/toggle/hapus yang selesai sesudah remount
+  // menyegarkan daftar + membatalkan simulasi halaman
+  // yang kini tampil, bukan instance lama.
+  usePenerimaMutasiHalaman('perutean', () => {
+    resetSimulasi();
+    void loadRules();
+  });
+  const tanganiMutasiAturan = (sesiAsal?: string | null) => {
+    const penerima =
+      sesiAsal !== undefined
+        ? penerimaMutasiHalamanAktif('perutean', sesiAsal)
+        : null;
+    if (penerima) {
+      penerima();
+      return;
+    }
+    resetSimulasi();
+    void loadRules();
+  };
+
+
   const handleToggle = async (r: RoutingRule) => {
     // B-691: pertahanan lapis kedua di belakang switch yang
     // nonaktif — tidak ada toggle atas kartu aturan basi.
@@ -344,23 +386,22 @@ export const RoutingRules: React.FC = () => {
     // dikunci — payload/keadaan pra-refresh tidak boleh menulis.
     if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
-    if (aturanSedangDihapus(r.id)) return;
+    if (aturanSedangDihapus(r.id) || aturanSedangDisimpan(r.id)) return;
     // B-984: pertahanan lapis kedua di belakang switch kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas aturan yang sama
     // selama PUT pertamanya berjalan.
     if (!togglingRule.mulai(r.id)) return;
+    const sesiAsalToggle = identitasSesiKini();
     try {
       await api.routing.toggle(r.id, !r.enabled);
-      resetSimulasi();
       toast.success(t(!r.enabled ? 'perutean.aturanDiaktifkan' : 'perutean.aturanDinonaktifkan'), t('perutean.statusAturanDiubah'));
-      void loadRules();
+      tanganiMutasiAturan(sesiAsalToggle);
     } catch (err: unknown) {
       toast.error(t('perutean.gagalUbahStatusAturan', { pesan: getErrorMessage(err) }));
       // Sapuan review 6463615657: PUT toggle gagal bisa
       // terapan di server — simulasi direset + daftar dimuat
       // ulang membaca status sebenarnya.
-      resetSimulasi();
-      void loadRules();
+      tanganiMutasiAturan(sesiAsalToggle);
     } finally {
       // Hanya lepas indikator milik aturan ini.
       togglingRule.selesai(r.id);
@@ -372,6 +413,7 @@ export const RoutingRules: React.FC = () => {
     // kartu basi — Fase 35 hanya membekukan toggle.
     if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
+    if (aturanSedangDisimpan(id)) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
@@ -400,16 +442,14 @@ export const RoutingRules: React.FC = () => {
       await api.routing.delete(id);
       pengumumanSendiriRef.current.add(id);
       umumkanEntitasTerhapus('aturanPerutean', id, sesiAsal);
-      resetSimulasi();
       toast.success(t('perutean.aturanDihapusPesan'), t('perutean.aturanDihapusJudul'));
-      void loadRules();
+      tanganiMutasiAturan(sesiAsal);
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMenghapus', { pesan: getErrorMessage(err) }));
       // Sapuan review 6463615657: DELETE gagal bisa terapan
       // di server — simulasi direset + daftar dimuat ulang
       // membaca keadaan sebenarnya.
-      resetSimulasi();
-      void loadRules();
+      tanganiMutasiAturan(sesiAsal);
     } finally {
       deletingRuleIdRef.current = null;
       pendingHapusAturan.selesai(kunciHapus);
@@ -419,10 +459,8 @@ export const RoutingRules: React.FC = () => {
   // Review 6446646794: onSuccess drawer buat/edit/provider —
   // drawer memanggilnya segera sesudah mutasi API berhasil,
   // jadi reset simulasi di sini mendahului loadRules.
-  const tanganiMutasiAturan = () => {
-    resetSimulasi();
-    void loadRules();
-  };
+  // tanganiMutasiAturan didefinisikan di atas
+  // handleToggle (penerima mutasi halaman).
 
   const handleOpenEdit = (r: RoutingRule) => {
     // B-714: drawer edit membangun payload utuh dari objek
@@ -434,7 +472,7 @@ export const RoutingRules: React.FC = () => {
     // pertama. Dikunci sampai muat ulang selesai.
     if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
-    if (aturanSedangDihapus(r.id)) return;
+    if (aturanSedangDihapus(r.id) || aturanSedangDisimpan(r.id)) return;
     setEditingRule(r);
     setIsEditOpen(true);
   };
@@ -444,7 +482,7 @@ export const RoutingRules: React.FC = () => {
     // aturan yang sama — gerbang yang sama.
     if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
-    if (aturanSedangDihapus(r.id)) return;
+    if (aturanSedangDihapus(r.id) || aturanSedangDisimpan(r.id)) return;
     setSelectedRuleForProviders(r);
     setIsProvidersDrawerOpen(true);
   };
@@ -623,6 +661,7 @@ export const RoutingRules: React.FC = () => {
               rulesBasi={rulesTerkunci}
               isToggling={togglingRule.ids.has(r.id)}
               isDeleting={deletingRuleIds.has(r.id)}
+              isSaving={aturanSedangDisimpanIds.has(r.id)}
               onEdit={handleOpenEdit}
               onConfigureProviders={handleOpenProviders}
               onToggle={handleToggle}

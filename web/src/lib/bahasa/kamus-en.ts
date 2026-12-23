@@ -786,6 +786,8 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.kredensialGagalSimpan': 'credential failed to save: {pesan}',
   'penyedia.discoveryModel': 'Running discovery & pulling upstream models…',
   'penyedia.sinkronisasiModelGagal': 'model sync failed: {pesan}',
+  'penyedia.kredensialDibatalkanHapus': 'the credential was not saved because the target provider/pool is being deleted',
+  'penyedia.sinkronDibatalkanHapus': 'model sync was cancelled because the target provider/pool is being deleted',
   'penyedia.providerDibuatNamun': 'Provider "{nama}" was created, but {peringatan}',
   'penyedia.providerTerdaftarCatatanModelSatu': 'Provider "{nama}" registered ({catatan}, {jumlah} model pulled)',
   'penyedia.providerTerdaftarCatatanModelLain': 'Provider "{nama}" registered ({catatan}, {jumlah} models pulled)',

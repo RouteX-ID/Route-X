@@ -49,7 +49,7 @@ export interface EditRuleDrawerProps {
   rule: RoutingRule | null;
   models: Model[];
   providers: Provider[];
-  onSuccess: () => void;
+  onSuccess: (sesiAsal?: string | null) => void;
   // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
   // induk — daftar kosong di drawer berarti belum terukur.
   sumberGagal?: string | null;
@@ -617,9 +617,10 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         };
       }
 
+      const sesiAsalSimpan = identitasSesiKini();
       const kunciSimpan = kunciPendingOperasi(
         'simpanAturan',
-        identitasSesiKini(),
+        sesiAsalSimpan,
         rule.id,
       );
       if (!pendingHapus.mulai(kunciSimpan)) {
@@ -633,7 +634,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       }
       const namaUpdate = (payload.name as string) || rule.name;
       toast.success(t('perutean.aturanDiperbaruiPesan', { nama: namaUpdate }), t('perutean.aturanDiperbaruiJudul'));
-      onSuccess();
+      onSuccess(sesiAsalSimpan);
       if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: getErrorMessage(err) }));
@@ -678,6 +679,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           <div className="grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={editMode === 'model_only'}
               onClick={() => setEditMode('model_only')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -695,6 +697,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={editMode === 'combo_routing'}
               onClick={() => setEditMode('combo_routing')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -713,7 +716,8 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           </div>
         </div>
 
-        <form id="edit-routing-rule-form" noValidate onSubmit={handleEditSave} className="space-y-4">
+        <form id="edit-routing-rule-form" noValidate onSubmit={handleEditSave}>
+          <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="edit-rule-nama" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
@@ -750,6 +754,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           {editMode === 'model_only' && (
             <div className="space-y-3 pt-1 border-t border-border/40">
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetModel')}
                 required
                 error={galatModel ? t(galatModel.kunci, galatModel.nilai) : undefined}
@@ -780,6 +785,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 })}
               />
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetPenyediaOpsional')}
                 error={galatProvider ? t(galatProvider.kunci, galatProvider.nilai) : undefined}
                 value={editTargetProviderId}
@@ -922,6 +928,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
               </div>
             )}
           </div>
+          </fieldset>
         </form>
       </div>
     </Drawer>

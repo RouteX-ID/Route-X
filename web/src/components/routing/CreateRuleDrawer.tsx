@@ -36,6 +36,7 @@ import { identitasSesiKini } from '../../lib/identitasSesi';
 import {
   kunciPendingOperasi,
   pendingOperasiBerjalan,
+  usePendingOperasiModul,
 } from '../../lib/pendingOperasiModul';
 
 export interface CreateRuleDrawerProps {
@@ -43,7 +44,7 @@ export interface CreateRuleDrawerProps {
   onClose: () => void;
   models: Model[];
   providers: Provider[];
-  onSuccess: () => void;
+  onSuccess: (sesiAsal?: string | null) => void;
   // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
   // induk — daftar kosong di drawer berarti belum terukur.
   sumberGagal?: string | null;
@@ -154,6 +155,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
   const generasiLapisan = useGenerasiLapisan(isOpen, null, () =>
     setIsSubmitting(false),
   );
+  const pendingBuat = usePendingOperasiModul();
 
   // Catatan PR #140: tidak ada filter per-mode atas kolomTakSah —
   // InputBilangan melaporkan sah saat dilepas (cleanup FE-21),
@@ -363,9 +365,28 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
         };
       }
 
-      await api.routing.create(payload);
+      // Ronde 7 temuan 6: dedup POST buat identik di
+      // registry modul — Batal + buka lagi mereset
+      // indikator sesi baru, payload yang sama persis
+      // tidak diterbitkan kedua selagi POST pertama
+      // berjalan (payload aturan nonrahasia).
+      const sesiAsalBuat = identitasSesiKini();
+      const kunciBuat = kunciPendingOperasi(
+        'buatAturan',
+        sesiAsalBuat,
+        JSON.stringify(payload),
+      );
+      if (!pendingBuat.mulai(kunciBuat)) {
+        setIsSubmitting(false);
+        return;
+      }
+      try {
+        await api.routing.create(payload);
+      } finally {
+        pendingBuat.selesai(kunciBuat);
+      }
       toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
-      onSuccess();
+      onSuccess(sesiAsalBuat);
       // Ronde 6 temuan 4: seluruh perubahan lokal form
       // masuk penjaga generasi — penyelesaian buat lama
       // tidak mengosongkan draf drawer berikutnya.
@@ -416,6 +437,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           <div className="grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={mode === 'model_only'}
               onClick={() => setMode('model_only')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -433,6 +455,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={mode === 'combo_routing'}
               onClick={() => setMode('combo_routing')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -451,7 +474,9 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           </div>
         </div>
 
-        <form id="create-routing-rule-form" noValidate onSubmit={handleCreate} className="space-y-4">
+        <form id="create-routing-rule-form" noValidate onSubmit={handleCreate}>
+          {/* Ronde 7 temuan 7: kontrol pembentuk payload beku selama simpan sesi ini. */}
+          <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="create-rule-nama" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
@@ -489,6 +514,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           {mode === 'model_only' && (
             <div className="space-y-3 pt-1 border-t border-border/40">
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetModel')}
                 required
                 error={galatModel ? t(galatModel.kunci, galatModel.nilai) : undefined}
@@ -516,6 +542,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 })}
               />
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetPenyediaOpsional')}
                 error={galatProvider ? t(galatProvider.kunci, galatProvider.nilai) : undefined}
                 value={targetProviderId}
@@ -652,6 +679,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
               </div>
             )}
           </div>
+          </fieldset>
         </form>
       </div>
     </Drawer>

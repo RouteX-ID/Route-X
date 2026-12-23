@@ -575,6 +575,20 @@ export function useSubmitProviderBaru({
     const sesiAsalSubmit = identitasSesiKini();
 
     if (modalMode === 'add_to_pool' && targetExistingProvider) {
+      // Ronde 7 temuan 6 (sapuan): dedup submit wisaya
+      // di registry modul — remount/reset indikator
+      // sesi baru tidak menerbitkan POST kredensial
+      // kedua ke penyedia tujuan yang sama (kunci sama
+      // dengan tambah kredensial inline).
+      const kunciTambahKredensial = kunciPendingOperasi(
+        'tambahKredensial',
+        identitasSesiKini(),
+        targetExistingProvider.id,
+      );
+      if (!pendingHapus.mulai(kunciTambahKredensial)) {
+        setIsSaving(false);
+        return;
+      }
       try {
         if (!effectiveApiKey) {
           setGalatToken(true);
@@ -622,7 +636,17 @@ export function useSubmitProviderBaru({
         // onMutasiKonfigurasiProvider).
         onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
 
-        if (syncAfterSave && !targetSedangDihapus(targetExistingProvider.id)) {
+        if (
+          syncAfterSave &&
+          (targetSedangDihapus(targetExistingProvider.id) ||
+            poolPilihanSedangDihapus())
+        ) {
+          // Ronde 7 temuan 9: sinkron dibatalkan
+          // penghapusan bukan sukses biasa.
+          if (masihAktif()) {
+            toast.warn(t('penyedia.sinkronDibatalkanHapus'));
+          }
+        } else if (syncAfterSave) {
           setSavingStep(t('penyedia.menyinkronkanModel'));
           try {
             // Ronde 5 temuan 7: sinkron otomatis lewat
@@ -659,10 +683,19 @@ export function useSubmitProviderBaru({
               );
             }
             }
-          } catch {
+          } catch (err: unknown) {
             // Sinkron gagal bisa terapan sebagian (sapuan review
             // 6447791558): katalog tetap diinvalidasi.
+            // Ronde 7 temuan 9: kegagalannya diperingatkan,
+            // bukan tenggelam di sukses akun.
             void invalidasiKatalogPemetaan(targetExistingProvider.id);
+            if (masihAktif()) {
+              toast.warn(
+                t('penyedia.sinkronisasiModelGagal', {
+                  pesan: pesanGalatMentah(err),
+                }),
+              );
+            }
           }
         }
 
@@ -682,6 +715,7 @@ export function useSubmitProviderBaru({
         onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
         await loadData();
       } finally {
+        pendingHapus.selesai(kunciTambahKredensial);
         if (masihAktif()) {
           setIsSaving(false);
           setSavingStep('');
@@ -700,6 +734,19 @@ export function useSubmitProviderBaru({
         return;
       }
       setGalatProvider(null);
+      // Ronde 7 temuan 6 (sapuan): dedup buat penyedia
+      // identik di registry modul per sesi+slug nama
+      // (tanpa secret) — remount/reset indikator sesi
+      // baru tidak menerbitkan POST kedua.
+      const kunciBuatPenyedia = kunciPendingOperasi(
+        'buatPenyediaWisaya',
+        identitasSesiKini(),
+        slugNamaProvider(newProv.name),
+      );
+      if (!pendingHapus.mulai(kunciBuatPenyedia)) {
+        setIsSaving(false);
+        return;
+      }
       setIsSaving(true);
       setSavingStep(t('penyedia.mendaftarkanProvider'));
 
@@ -734,6 +781,12 @@ export function useSubmitProviderBaru({
         // pilihan mulai dihapus selagi POST berjalan.
         const antreanDibatalkanHapus =
           targetSedangDihapus(created.id) || poolPilihanSedangDihapus();
+        if (effectiveApiKey && antreanDibatalkanHapus) {
+          // Ronde 7 temuan 9: kredensial dibatalkan
+          // penghapusan — sukses parsial, bukan sukses
+          // biasa.
+          authWarning = () => t('penyedia.kredensialDibatalkanHapus');
+        }
         if (effectiveApiKey && !antreanDibatalkanHapus) {
           if (authTab === 'oauth') {
             setSavingStep(t('penyedia.menukarTokenOauthWorker'));
@@ -774,6 +827,14 @@ export function useSubmitProviderBaru({
         }
         let pulledCount = 0;
         let syncWarning: (() => string) | null = null;
+        if (
+          syncAfterSave &&
+          (effectiveApiKey ||
+            currentPreset?.authLoginType === 'local_socket') &&
+          (antreanDibatalkanHapus || targetSedangDihapus(created.id))
+        ) {
+          syncWarning = () => t('penyedia.sinkronDibatalkanHapus');
+        }
         if (
           syncAfterSave &&
           !antreanDibatalkanHapus &&
@@ -851,6 +912,7 @@ export function useSubmitProviderBaru({
         // provider yang sebenarnya terdaftar tidak tersembunyi.
         await loadData();
       } finally {
+        pendingHapus.selesai(kunciBuatPenyedia);
         if (masihAktif()) {
           setIsSaving(false);
           setSavingStep('');

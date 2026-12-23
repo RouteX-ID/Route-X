@@ -28,7 +28,11 @@ import {
   dengarkanPerubahanIdentitasSesi,
 } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
-import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import {
+  umumkanEntitasTerhapus,
+  useEntitasTerhapus,
+  versiEntitasTerhapus,
+} from '../../lib/entitasTerhapus';
 import {
   kunciPendingOperasi,
   pendingOperasiBerjalan,
@@ -197,6 +201,13 @@ interface PilihanEgress {
   antreBerisiko: boolean;
   instancePenerima: string;
   sudahDicekKonflik: boolean;
+  // Ronde 7 temuan 5: potret versi penghapusan
+  // terkonfirmasi (kredensial/penyedia/sesi pemilik/
+  // pool target) saat pilihan diterima — dispatch
+  // sesudah DELETE salah satunya selesai + kuncinya
+  // lepas dibatalkan perbandingan versi ini, bukan
+  // hanya penjaga DELETE-sedang-berjalan.
+  versiHapus: string;
 }
 interface RantaiEgressKredensial {
   generasi: number;
@@ -983,6 +994,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       }
     };
     const sesiKini = identitasSesiKini();
+    const potretVersiHapus = (
+      target: string | null,
+      sesiPemilikId: string | null,
+    ) =>
+      JSON.stringify([
+        versiEntitasTerhapus('kredensial', credId, sesiKini),
+        versiEntitasTerhapus('penyedia', provId, sesiKini),
+        sesiPemilikId
+          ? versiEntitasTerhapus('sesiOAuth', sesiPemilikId, sesiKini)
+          : 0,
+        target
+          ? versiEntitasTerhapus('poolEgress', target, sesiKini)
+          : 0,
+      ]);
     // Ronde 2 temuan 4: callback rantai terikat sesi saat
     // pilihan diterima (sesiKini), bukan sesi aktif saat
     // rantai selesai.
@@ -1006,6 +1031,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           antreBerisiko: false,
           instancePenerima: instanceTabId,
           sudahDicekKonflik: false,
+          versiHapus: potretVersiHapus(
+            poolId,
+            sesiPemilikDariPemrakarsa ??
+              sesiTerlihat?.id ??
+              rantaiSebelumnya?.sesiPemilikId ??
+              null,
+          ),
         },
         berjalan: false,
         // Review 6466024730: rantai penerus yang menunggu
@@ -1111,6 +1143,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               rantai.instancePemilik !== instanceTabId))),
       instancePenerima: instanceTabId,
       sudahDicekKonflik: false,
+      versiHapus: '',
     };
     // Review 6462316853: callback rekonsiliasi + invalidasi
     // kuota instance penerima terbaru menggantikan closure
@@ -1122,6 +1155,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     } else if (sesiTerlihat) {
       rantai.sesiPemilikId = sesiTerlihat.id;
     }
+    rantai.pilihan.versiHapus = potretVersiHapus(
+      poolId,
+      rantai.sesiPemilikId,
+    );
     if (rantai.berjalan) {
       // Review 6460980223: pilihan antrean ini diterima
       // instance INI (termasuk hasil remount selagi
@@ -1233,7 +1270,42 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             rantai.sesiPemrakarsa,
             poolTarget,
           ),
-        ));
+        )) ||
+      // Ronde 7 temuan 5: DELETE yang sudah SELESAI
+      // sebelum dispatch (kuncinya sudah lepas) tetap
+      // membatalkan pilihan antrean ini — versi
+      // penghapusan terkonfirmasi bergerak dari potret
+      // saat pilihan diterima. Hanya dinilai untuk
+      // pilihan yang targetnya yang sedang diperiksa.
+      (rantai.pilihan.target === poolTarget &&
+        rantai.pilihan.versiHapus !== '' &&
+        rantai.pilihan.versiHapus !==
+          JSON.stringify([
+            versiEntitasTerhapus(
+              'kredensial',
+              credId,
+              rantai.sesiPemrakarsa,
+            ),
+            versiEntitasTerhapus(
+              'penyedia',
+              provId,
+              rantai.sesiPemrakarsa,
+            ),
+            rantai.sesiPemilikId
+              ? versiEntitasTerhapus(
+                  'sesiOAuth',
+                  rantai.sesiPemilikId,
+                  rantai.sesiPemrakarsa,
+                )
+              : 0,
+            poolTarget
+              ? versiEntitasTerhapus(
+                  'poolEgress',
+                  poolTarget,
+                  rantai.sesiPemrakarsa,
+                )
+              : 0,
+          ]));
     // Review 6466024730: PUT yang sempat tertunda/mengantre
     // (rantai penerus menunggu pendahulunya, pilihan antrean
     // di belakang PUT/rekonsiliasi/verifikasi, retry dan
@@ -2153,6 +2225,24 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // tidak boleh mendarat sesudah sesi berganti.
     const sesiMuatKuota = identitasSesiKini();
     const sesiKuotaBerubah = () => identitasSesiKini() !== sesiMuatKuota;
+    // Ronde 7 temuan 5 (pola sejenis): versi
+    // penghapusan terkonfirmasi penyedia pemilik +
+    // sesi ini ditangkap saat muat diterima — DELETE
+    // yang selesai selagi muat pengganti menahan/
+    // fetch berjalan membuat muat ini usang sebelum
+    // dispatch maupun sebelum hasilnya mendarat,
+    // walau kunci DELETE-nya sudah lepas dan epoch
+    // kuota halaman belum bergerak.
+    const versiHapusKuotaAwal = JSON.stringify([
+      versiEntitasTerhapus('penyedia', provId, sesiMuatKuota),
+      versiEntitasTerhapus('sesiOAuth', sessionId, sesiMuatKuota),
+    ]);
+    const targetKuotaTerhapus = () =>
+      versiHapusKuotaAwal !==
+      JSON.stringify([
+        versiEntitasTerhapus('penyedia', provId, sesiMuatKuota),
+        versiEntitasTerhapus('sesiOAuth', sessionId, sesiMuatKuota),
+      ]);
     const tokenKuota = `${generasiKuota}:${epochReloadKuota}`;
     const berjalan = kuotaBerjalanRef.current.get(sessionId);
     if (berjalan?.token === tokenKuota) return;
@@ -2193,7 +2283,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         await berjalan.selesai;
         // Epoch/generasi bergerak lagi selagi menahan: muat ini
         // sudah usang sebelum fetch-nya terbit — jangan fetch.
-        if (muatKuotaUsang() || sesiKuotaBerubah()) {
+        if (muatKuotaUsang() || sesiKuotaBerubah() || targetKuotaTerhapus()) {
           muatKuotaDibatalkanUsang = true;
           return;
         }
@@ -2235,7 +2325,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           api,
           sesiMuatKuota,
         );
-        if (muatKuotaUsang() || sesiKuotaBerubah()) {
+        if (muatKuotaUsang() || sesiKuotaBerubah() || targetKuotaTerhapus()) {
           muatKuotaDibatalkanUsang = true;
           return;
         }
@@ -2305,7 +2395,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // berjalan, atau rincian provider dimuat ulang
       // sesudahnya: hasil ini milik keadaan lama, jangan
       // hidupkan panelnya lagi.
-      if (muatKuotaUsang() || sesiKuotaBerubah()) {
+      if (muatKuotaUsang() || sesiKuotaBerubah() || targetKuotaTerhapus()) {
         muatKuotaDibatalkanUsang = true;
         return;
       }
@@ -2330,7 +2420,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       if (muatKuotaTertunda) {
         const hasilCekUlangKuota =
           await periksaSesiPemrakarsaDiServer(api, sesiMuatKuota);
-        if (muatKuotaUsang() || sesiKuotaBerubah()) {
+        if (muatKuotaUsang() || sesiKuotaBerubah() || targetKuotaTerhapus()) {
           muatKuotaDibatalkanUsang = true;
           return;
         }
@@ -2405,7 +2495,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         };
       });
     } catch {
-      if (muatKuotaUsang() || sesiKuotaBerubah()) {
+      if (muatKuotaUsang() || sesiKuotaBerubah() || targetKuotaTerhapus()) {
         muatKuotaDibatalkanUsang = true;
         return;
       }
@@ -2431,7 +2521,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       if (muatKuotaTertunda) {
         const hasilCekCatchKuota =
           await periksaSesiPemrakarsaDiServer(api, sesiMuatKuota);
-        if (muatKuotaUsang() || sesiKuotaBerubah()) {
+        if (muatKuotaUsang() || sesiKuotaBerubah() || targetKuotaTerhapus()) {
           muatKuotaDibatalkanUsang = true;
           return;
         }
@@ -2552,6 +2642,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // sesi yang menerbitkan DELETE ini.
       sesiAsal = identitasSesiKini();
       await api.providers.deleteOAuthSession(provId, session.id);
+      // Ronde 7 temuan 5: umumkan penghapusan
+      // terkonfirmasi — versi hapusnya membatalkan
+      // antrean PUT egress + muat kuota tertunda sesi
+      // ini.
+      umumkanEntitasTerhapus('sesiOAuth', session.id, sesiAsal);
       invalidasiKuotaSesi(session.id, sesiAsal, provId);
       toast.success(t('penyedia.akunDihapusPesan', { email: session.account_email }), t('penyedia.akunDihapus'));
       // FE-22: hitungan akun pada ringkasan pool berubah.
@@ -2614,11 +2709,24 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     }
     setGalatSecret(false);
 
+    // Ronde 7 temuan 6: dedup POST tambah kredensial
+    // di registry modul per penyedia+sesi (tanpa
+    // secret/token/URL proksi di kunci) — Batal +
+    // buka lagi mereset indikator form baru, POST
+    // kedua ke penyedia yang sama tidak diterbitkan
+    // selagi POST pertama berjalan.
+    const kunciTambahKredensial = kunciPendingOperasi(
+      'tambahKredensial',
+      identitasSesiKini(),
+      selectedProvider.id,
+    );
+    if (!refreshingOAuth.mulai(kunciTambahKredensial)) return;
     setIsSavingKey(true);
     const generasiSimpan = generasiInlineRef.current;
     const provId = selectedProvider.id;
     const sesiAsal = identitasSesiKini();
     try {
+      try {
       if (isAntigravity) {
         const oauthRes = await api.providers.oauthExchange(provId, {
           code: keySecret,
@@ -2632,6 +2740,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           egress_pool_id: inlineEgressPoolId || undefined,
         });
         toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
+      }
+      } finally {
+        refreshingOAuth.selesai(kunciTambahKredensial);
       }
       if (generasiInlineRef.current === generasiSimpan) {
         resetInlineForm();

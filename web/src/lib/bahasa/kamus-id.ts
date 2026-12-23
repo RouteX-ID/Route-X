@@ -786,6 +786,8 @@ export const kamusId = {
   'penyedia.kredensialGagalSimpan': 'kredensial gagal disimpan: {pesan}',
   'penyedia.discoveryModel': 'Melakukan discovery & menarik model upstream…',
   'penyedia.sinkronisasiModelGagal': 'sinkronisasi model gagal: {pesan}',
+  'penyedia.kredensialDibatalkanHapus': 'kredensial tidak disimpan karena penyedia/pool tujuan sedang dihapus',
+  'penyedia.sinkronDibatalkanHapus': 'sinkronisasi model dibatalkan karena penyedia/pool tujuan sedang dihapus',
   'penyedia.providerDibuatNamun': 'Provider "{nama}" dibuat, namun {peringatan}',
   'penyedia.providerTerdaftarCatatanModelSatu': 'Provider "{nama}" berhasil didaftarkan ({catatan}, {jumlah} model ditarik)',
   'penyedia.providerTerdaftarCatatanModelLain': 'Provider "{nama}" berhasil didaftarkan ({catatan}, {jumlah} model ditarik)',

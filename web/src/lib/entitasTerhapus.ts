@@ -33,7 +33,14 @@ export type JenisEntitasTerhapus =
   | 'poolEgress'
   | 'pemetaanModel'
   | 'penyedia'
-  | 'aturanPerutean';
+  | 'aturanPerutean'
+  // Ronde 7 temuan 5: kredensial + sesi OAuth ikut
+  // diumumkan (tanpa pendengar tutup lapisan) agar
+  // versi penghapusan terkonfirmasinya di bawah bisa
+  // membatalkan antrean PUT egress yang targetnya
+  // sudah terhapus sebelum dispatch.
+  | 'kredensial'
+  | 'sesiOAuth';
 
 type PendengarEntitasTerhapus = (
   jenis: JenisEntitasTerhapus,
@@ -43,11 +50,45 @@ type PendengarEntitasTerhapus = (
 
 const pendengar = new Set<PendengarEntitasTerhapus>();
 
+// Ronde 7 temuan 5: versi penghapusan TERKONFIRMASI
+// per sesi+jenis+ID di tingkat modul. Penjaga registry
+// DELETE (pendingOperasiModul) hanya menjawab apakah
+// DELETE sedang berjalan — antrean tulis yang dispatch
+// sesudah DELETE selesai + kuncinya lepas lolos
+// penjaga itu dan menulis ke entitas yang sudah
+// hilang. Kerja tertunda menangkap versi ini saat
+// pilihan/permintaan diterima dan membandingkannya
+// lagi tepat sebelum dispatch/pengakuan hasil: versi
+// bergerak berarti DELETE terkonfirmasi terjadi di
+// antaranya. Hanya keberhasilan DELETE definitif
+// yang menaikkan versi (umumkanEntitasTerhapus hanya
+// dipanggil cabang sukses) — batal/gagal tidak.
+// Terikat sesi asal seperti pengumumannya: hapus sesi
+// lama tidak membatalkan kerja sesi penerus, dan ID
+// buat-ulang yang dipilih sesudah penghapusan
+// menangkap versi barunya sendiri.
+const versiHapusPerEntitas = new Map<string, number>();
+const kunciVersiHapus = (
+  jenis: JenisEntitasTerhapus,
+  id: string,
+  sesiAsal: string | null,
+) => JSON.stringify([jenis, sesiAsal, id]);
+
+export function versiEntitasTerhapus(
+  jenis: JenisEntitasTerhapus,
+  id: string,
+  sesiAsal: string | null,
+): number {
+  return versiHapusPerEntitas.get(kunciVersiHapus(jenis, id, sesiAsal)) ?? 0;
+}
+
 export function umumkanEntitasTerhapus(
   jenis: JenisEntitasTerhapus,
   id: string,
   sesiAsal: string | null,
 ): void {
+  const kunci = kunciVersiHapus(jenis, id, sesiAsal);
+  versiHapusPerEntitas.set(kunci, (versiHapusPerEntitas.get(kunci) ?? 0) + 1);
   for (const p of [...pendengar]) p(jenis, id, sesiAsal);
 }
 
