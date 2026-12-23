@@ -91,7 +91,7 @@ describe('SystemHealthSection — penanda data terakhir grid jobs (B-668)', () =
 
     // Muat ulang gagal (diagnostics tetap sehat).
     jobsMock.mockRejectedValue(new Error('worker endpoint 503'));
-    fireEvent.click(screen.getByTitle('Muat ulang data kesehatan sistem'));
+    fireEvent.click(screen.getByRole('button', { name: 'Segarkan' }));
 
     // QueryError persisten menamai sumber + penanda data terakhir.
     expect(await screen.findByText(/daftar worker gagal dimuat/)).toBeInTheDocument();

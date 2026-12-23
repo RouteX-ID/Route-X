@@ -52,8 +52,8 @@ export const BackupTab: React.FC<BackupTabProps> = ({
     // lain — lihat catatan yang sama di DomainTab.
     <section className="max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Database className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-3 min-w-0">
+          <Database className="w-4 h-4 text-text-muted shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
@@ -252,9 +252,10 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             <Button
               type="button"
               variant="primary"
+              size="sm"
               onClick={onExport}
               isLoading={isExporting}
-              icon={<Download className="w-4 h-4" />}
+              icon={<Download className="w-3.5 h-3.5" />}
               className="w-full justify-center"
             >
               {isExporting ? t('pengaturan.menyiapkanCadangan') : t('pengaturan.unduhCadanganSql', { format: exportFormat === 'sql.gz' ? '.sql.gz' : '.sql' })}

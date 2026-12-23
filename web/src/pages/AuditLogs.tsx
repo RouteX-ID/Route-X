@@ -429,55 +429,49 @@ export const AuditLogs: React.FC = () => {
         lebar="standar"
       >
         {selected && (
-          <dl className="space-y-3 text-xs">
-            <div>
-              <dt className="text-text-muted font-mono text-label uppercase tracking-wide">{t('audit.kolomAksi')}</dt>
-              <dd className="mt-0.5 text-text-primary break-all">
-                {labelAksiAudit(selected.action)}
-                {labelAksiAudit(selected.action) !== selected.action && (
-                  <span className="block font-mono text-label text-text-muted">{selected.action}</span>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-text-muted font-mono text-label uppercase tracking-wide">{t('audit.kolomAktor')}</dt>
-              <dd className="mt-0.5 text-text-primary break-all">
-                {labelAktor(selected)}
-                {selected.actor_role ? ` · ${labelPeran(selected.actor_role)}` : ''}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-text-muted font-mono text-label uppercase tracking-wide">{t('audit.kolomSumberDaya')}</dt>
-              <dd className="mt-0.5 text-text-primary break-all">
-                {labelSumberDayaAudit(selected.resource_type)}
-                {labelSumberDayaAudit(selected.resource_type) !== selected.resource_type && (
-                  <span className="font-mono text-label text-text-muted"> ({selected.resource_type})</span>
-                )}
-                {selected.resource_id ? ` · ${selected.resource_id}` : ''}
-              </dd>
-            </div>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-xs">
+            <dt className="text-text-muted">{t('audit.kolomAksi')}</dt>
+            <dd className="text-text-primary break-all">
+              {labelAksiAudit(selected.action)}
+              {labelAksiAudit(selected.action) !== selected.action && (
+                <span className="block font-mono text-label text-text-muted">{selected.action}</span>
+              )}
+            </dd>
+            <dt className="text-text-muted">{t('audit.kolomAktor')}</dt>
+            <dd className="text-text-primary break-all">
+              {labelAktor(selected)}
+              {selected.actor_role ? ` · ${labelPeran(selected.actor_role)}` : ''}
+            </dd>
+            <dt className="text-text-muted">{t('audit.kolomSumberDaya')}</dt>
+            <dd className="text-text-primary break-all">
+              {labelSumberDayaAudit(selected.resource_type)}
+              {labelSumberDayaAudit(selected.resource_type) !== selected.resource_type && (
+                <span className="font-mono text-label text-text-muted"> ({selected.resource_type})</span>
+              )}
+              {selected.resource_id ? ` · ${selected.resource_id}` : ''}
+            </dd>
             {selected.ip && (
-              <div>
-                <dt className="text-text-muted font-mono text-label uppercase tracking-wide">{t('audit.alamatIp')}</dt>
-                <dd className="mt-0.5 font-mono text-text-primary">{selected.ip}</dd>
-              </div>
+              <>
+                <dt className="text-text-muted">{t('audit.alamatIp')}</dt>
+                <dd className="font-mono text-text-primary">{selected.ip}</dd>
+              </>
             )}
             {selected.request_id && (
-              <div>
-                <dt className="text-text-muted font-mono text-label uppercase tracking-wide">{t('audit.idPermintaan')}</dt>
-                <dd className="mt-0.5 font-mono text-text-primary break-all">{selected.request_id}</dd>
-              </div>
+              <>
+                <dt className="text-text-muted">{t('audit.idPermintaan')}</dt>
+                <dd className="font-mono text-text-primary break-all">{selected.request_id}</dd>
+              </>
             )}
             {selected.user_agent && (
-              <div>
-                <dt className="text-text-muted font-mono text-label uppercase tracking-wide">{t('audit.agenPengguna')}</dt>
-                <dd className="mt-0.5 text-text-secondary break-all">{selected.user_agent}</dd>
-              </div>
+              <>
+                <dt className="text-text-muted">{t('audit.agenPengguna')}</dt>
+                <dd className="text-text-secondary break-words">{selected.user_agent}</dd>
+              </>
             )}
             {selected.metadata && Object.keys(selected.metadata).length > 0 && (
-              <div>
-                <dt className="text-text-muted font-mono text-label uppercase tracking-wide">{t('audit.metadata')}</dt>
-                <dd className="mt-0.5">
+              <div className="col-span-2 pt-1.5">
+                <dt className="text-text-muted">{t('audit.metadata')}</dt>
+                <dd className="mt-1.5">
                   <pre className="bg-bg-surface-2/60 border border-border/60 rounded-md p-3 font-mono text-label text-text-secondary overflow-x-auto whitespace-pre-wrap break-all">
                     {JSON.stringify(selected.metadata, null, 2)}
                   </pre>

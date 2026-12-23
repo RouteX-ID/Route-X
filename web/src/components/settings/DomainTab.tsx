@@ -48,8 +48,8 @@ export const DomainTab: React.FC<DomainTabProps> = ({
     // lebar atas; layar kecil tidak terpengaruh.
     <section className="max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Globe className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-3">
+          <Globe className="w-4 h-4 text-text-muted shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
@@ -157,15 +157,15 @@ export const DomainTab: React.FC<DomainTabProps> = ({
         <div className="divide-y divide-border/60 border-y border-border/60 text-xs">
           <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">{t('pengaturan.jenisRecord')}</span>
-            <span className="font-mono text-text-primary text-right break-all">{t('pengaturan.aRecord')}</span>
+            <span className="font-mono text-text-primary text-right break-words min-w-0">{t('pengaturan.aRecord')}</span>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">{t('pengaturan.namaHost')}</span>
-            <span className="font-mono text-text-primary text-right break-all">{t('pengaturan.namaHostContoh')}</span>
+            <span className="font-mono text-text-primary text-right break-words min-w-0">{t('pengaturan.namaHostContoh')}</span>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">{t('pengaturan.nilaiTarget')}</span>
-            <span className="font-mono text-text-primary text-right break-all">{serverIP || t('pengaturan.belumTersedia')}</span>
+            <span className="font-mono text-text-primary text-right break-words min-w-0">{serverIP || t('pengaturan.belumTersedia')}</span>
           </div>
         </div>
       </div>

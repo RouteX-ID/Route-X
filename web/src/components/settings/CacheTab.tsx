@@ -294,8 +294,8 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           sama ke 1024px (subnavigasi Pengaturan tampil,
           panel ±496px, judul 65x72px lagi) — xl yang aman. */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Zap className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-3 min-w-0">
+          <Zap className="w-4 h-4 text-text-muted shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <div className="flex items-center gap-2">
               {/* B-865: judul tab = h2, sejajar DomainTab/BackupTab/

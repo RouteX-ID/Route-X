@@ -513,7 +513,6 @@ export const kamusId = {
   'observabilitas.gagalPicuWorker': 'Gagal memicu worker: {pesan}',
   'observabilitas.mengujiGateway': 'Menguji Gateway…',
   'observabilitas.ujiLangsungGateway': 'Uji Langsung Gateway',
-  'observabilitas.muatUlangKesehatan': 'Muat ulang data kesehatan sistem',
   'observabilitas.ujiTerakhirGagal': 'Uji terakhir gagal',
   'observabilitas.ujiTerakhir': 'Uji terakhir: {waktu} ({durasi} ms)',
   'observabilitas.lencanaUjiGagal': 'UJI TERAKHIR GAGAL',

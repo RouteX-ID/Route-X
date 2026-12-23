@@ -95,7 +95,7 @@ describe('SystemHealthSection — gerbang Jalankan Sekarang atas jobs basi (B-71
     expect(await screen.findByText('billing-rollup-b719')).toBeInTheDocument();
 
     jobsMock.mockRejectedValue(new Error('worker endpoint 503'));
-    fireEvent.click(screen.getByTitle('Muat ulang data kesehatan sistem'));
+    fireEvent.click(screen.getByRole('button', { name: 'Segarkan' }));
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
 
     const jalankan = screen.getByRole('button', { name: 'Jalankan billing-rollup-b719 sekarang' });

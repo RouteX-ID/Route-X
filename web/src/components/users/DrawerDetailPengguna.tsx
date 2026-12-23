@@ -104,6 +104,7 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
         isOpen={detailUserId !== null}
         onClose={() => void mintaTutupDetail(tutupDetail)}
         title={t('pengguna.kelolaJudul')}
+        subtitle={pengguna?.display_name || undefined}
         lebar="lebar"
         footer={
           <>
@@ -159,6 +160,9 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
                 <div className="flex items-center gap-2">
                   <span className={judulSeksi}>{t('pengguna.statusAkun')}</span>
                   <Badge variant={varianStatusPengguna(pengguna.status)}>{labelStatusPengguna(pengguna.status)}</Badge>
+                  {sedangTerkunci(pengguna, sekarang) && (
+                    <span className="text-label text-amber-300">{t('pengguna.terkunciSementara')}</span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   {sedangTerkunci(pengguna, sekarang) && (
@@ -202,7 +206,9 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
 
             <div className="pt-4 border-t border-border/60">
               <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.ubahPeran')}</span>
-              <div className="flex gap-2">
+              {/* Ponsel: opsi peran terlalu panjang untuk sebaris dengan
+                  tombolnya — ditumpuk agar tombol tidak keluar drawer. */}
+              <div className="flex flex-col sm:flex-row gap-2">
                 <Select
                   aria-label={t('pengguna.peranAria')}
                   value={peranDetail}
@@ -242,13 +248,14 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
                   aria-describedby={galatKelolaNama ? 'kelola-nama-galat' : undefined}
                   // B-1708-A4 (ronde 1 Neon): input Kelola Pengguna ikut
                   // pola lantai formulir seperti 3 input Tambah Pengguna.
-                  className="flex-1 px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                  className="flex-1 min-w-0 px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                 />
                 <Button
                   variant="secondary"
                   disabled={aksiTerkunci}
                   isLoading={menyimpanNama}
                   onClick={handleSimpanNama}
+                  className="shrink-0 whitespace-nowrap"
                 >
                   {t('pengguna.simpanNama')}
                 </Button>

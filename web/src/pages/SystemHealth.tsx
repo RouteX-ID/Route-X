@@ -366,7 +366,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
                 Pemeriksaan. */}
             <Button
               variant="secondary"
-              size="md"
+              size="sm"
               onClick={() => void handleUjiLatensi()}
               isLoading={mengujiLatensi}
               aria-label={t('observabilitas.ujiLatensiAria')}
@@ -376,10 +376,9 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
             </Button>
             <Button
               variant="secondary"
-              size="md"
+              size="sm"
               onClick={muatSemua}
               isLoading={memuatApaPun}
-              title={t('observabilitas.muatUlangKesehatan')}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
             >
               {t('umum.segarkan')}

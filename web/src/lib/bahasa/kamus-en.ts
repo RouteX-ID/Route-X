@@ -513,7 +513,6 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'observabilitas.gagalPicuWorker': 'Failed to trigger worker: {pesan}',
   'observabilitas.mengujiGateway': 'Testing Gateway…',
   'observabilitas.ujiLangsungGateway': 'Live Test Gateway',
-  'observabilitas.muatUlangKesehatan': 'Reload system health data',
   'observabilitas.ujiTerakhirGagal': 'Last test failed',
   'observabilitas.ujiTerakhir': 'Last test: {waktu} ({durasi} ms)',
   'observabilitas.lencanaUjiGagal': 'LAST TEST FAILED',
