@@ -23,7 +23,14 @@ function perluasNotasiIlmiah(s: string): string {
   return `${sign}${digits.slice(0, titik)}.${digits.slice(titik)}`;
 }
 
-export function formatUSD(value?: string | number | null, fractionDigits = 4): string {
+// digitMinimum: pecahan yang selalu ditampilkan walau nol. Bawaan 0
+// membuang nol ekor; jumlah uang yang dibandingkan berdampingan (kartu
+// anggaran) memakai 2 agar terbaca sebagai dolar dan sen.
+export function formatUSD(
+  value?: string | number | null,
+  fractionDigits = 4,
+  digitMinimum = 0,
+): string {
   const digits = Number.isInteger(fractionDigits)
     ? Math.min(MAX_FRACTION_DIGITS, Math.max(0, fractionDigits))
     : 4;
@@ -63,7 +70,7 @@ export function formatUSD(value?: string | number | null, fractionDigits = 4): s
   const groupedWhole = wholeDigits.join('').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   if (digits === 0) return `$${sign}${groupedWhole}`;
 
-  const fraction = fracDigits.join('').replace(/0+$/, '');
+  const fraction = fracDigits.join('').replace(/0+$/, '').padEnd(Math.min(digitMinimum, digits), '0');
   return fraction.length > 0 ? `$${sign}${groupedWhole}.${fraction}` : `$${sign}${groupedWhole}`;
 }
 

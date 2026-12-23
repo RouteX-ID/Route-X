@@ -53,10 +53,12 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
         {target && <div className="text-label text-text-muted mt-1 truncate">{jenis}</div>}
       </div>
 
-      <dl className="grid grid-cols-3 gap-x-4 max-lg:col-span-2 max-lg:row-start-2">
+      {/* items-end: label yang membungkus di layar sempit tidak menggeser
+          sejajarnya nilai antar-kolom. */}
+      <dl className="grid grid-cols-3 items-end gap-x-4 max-lg:col-span-2 max-lg:row-start-2">
         {metrik.map((m) => (
           <div key={m.kunci} className="min-w-0">
-            <dt className="text-label text-text-muted truncate">{m.label}</dt>
+            <dt className="text-label text-text-muted break-words">{m.label}</dt>
             <dd className="font-mono tabular-nums text-sm font-semibold text-text-primary mt-0.5 truncate">{m.nilai}</dd>
           </div>
         ))}

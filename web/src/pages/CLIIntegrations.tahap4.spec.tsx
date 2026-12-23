@@ -215,6 +215,9 @@ describe('panel kunci', () => {
     render(
       <CLIApiKeyToolbar userApiKey="" setUserApiKey={vi.fn()} showGlobalKey={false} setShowGlobalKey={vi.fn()} registeredKeys={kunci} />,
     );
+    // Nama panjang + label status membungkus di dalam panel, tidak keluar
+    // tepinya pada lebar 320px.
+    expect(screen.getAllByRole('button', { name: /^Kunci \d/ })[0]).toHaveClass('flex-wrap', 'max-w-full');
     const chip = () => screen.getAllByRole('button', { name: /^Kunci \d/ }).map((b) => b.textContent);
     expect(chip()).toHaveLength(6);
     expect(chip()[0]).toContain('Kunci 4');

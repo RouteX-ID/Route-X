@@ -124,7 +124,7 @@ export const ModalUbahKlien: React.FC<ModalUbahKlienProps> = ({
               {(kunciUbah.scopes || []).map((s) => (s === 'inference' ? t('client.inferensi') : s)).join(', ') || '—'}
             </strong>
             {t('client.cakupanTidakDapatDiubah')}
-            <strong>{t('client.cakupanYangDiizinkan')}</strong>
+            <strong>{t('kunciApi.aturCakupan')}</strong>
             {t('client.cakupanTidakDapatDiubah2')}
           </p>
 
