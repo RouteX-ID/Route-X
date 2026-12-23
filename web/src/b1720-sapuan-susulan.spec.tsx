@@ -281,16 +281,16 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
     expect(hitung(src, 'onClick={bukaFormTambahInline}')).toBe(2);
     expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx')).not.toContain('onClick={() => setIsAddingKeyInline(true)}');
   });
-  it('api_key fallback diselaraskan tiap perubahan (termasuk saat textarea dikosongkan)', () => {
-    expect(src).toContain('setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));');
+  it('draf API key terpisah dari kode OAuth (ronde 16 temuan 6)', () => {
+    expect(src).not.toContain('setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));');
   });
 
   const ANTI = {
     id: 'prov-antigravity',
     name: 'antigravity',
     display_name: 'Antigravity',
-    kind: 'antigravity',
-    base_url: 'https://api.example.com/v1',
+    kind: 'google',
+    base_url: 'https://daily-cloudcode-pa.googleapis.com',
     enabled: true,
     credential_strategy: 'round_robin',
     created_at: '2026-01-01T00:00:00Z',
@@ -342,10 +342,10 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
   it('CTA kosong penyedia biasa membuka tab apikey + label awal Kunci API Utama', () => {
     const PROVIDER = {
       id: 'prov-uji',
-      name: 'uji-provider',
+      name: 'openai-main',
       display_name: 'Provider Uji',
       kind: 'openai',
-      base_url: 'https://api.example.com/v1',
+      base_url: 'https://api.openai.com/v1',
       enabled: true,
       credential_strategy: 'round_robin',
       created_at: '2026-01-01T00:00:00Z',
@@ -391,13 +391,15 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
 describe('B-1727 (ronde 1 Neon, UI #4/#5): lantai + padding form inline CredentialsTab', () => {
   // B-1904 R7 tahap 1: panel strategi di induk, panel form di anak — gabungan.
   const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx');
-  it('input #cred-label & #cred-secret sm:min-h-[38px]; sm:min-h-0 punah dari keduanya', () => {
-    expect(hitung(src, 'sm:min-h-[38px]')).toBeGreaterThanOrEqual(3);
+  it('input #cred-label & #cred-secret sm:pointer-fine:min-h-[38px]; sm:min-h-0 punah dari keduanya', () => {
+    // Audit tahap 3: penyusutan desktop hanya pointer-fine —
+    // tablet sentuh ≥sm mempertahankan lantai 44px.
+    expect(hitung(src, 'sm:pointer-fine:min-h-[38px]')).toBeGreaterThanOrEqual(3);
     expect(src).not.toContain('py-1.5 min-h-[44px] sm:min-h-0');
     expect(src).not.toContain('pr-9 min-h-[44px] sm:min-h-0');
   });
-  it('kedua sub-tab autentikasi sm:min-h-[30px]; 28px lama punah dari sub-tab', () => {
-    expect(hitung(src, 'min-h-[44px] sm:min-h-[30px] font-medium')).toBe(2);
+  it('kedua sub-tab autentikasi sm:pointer-fine:min-h-[30px]; 28px lama punah dari sub-tab', () => {
+    expect(hitung(src, 'min-h-[44px] sm:pointer-fine:min-h-[30px] font-medium')).toBe(2);
     expect(src).not.toContain('min-h-[44px] sm:min-h-[28px] font-medium');
   });
   it('panel strategi + panel form inline p-3 sm:p-5', () => {

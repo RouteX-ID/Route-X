@@ -12,7 +12,7 @@ import type { Credential, OAuthSession, Provider } from '../../types';
 // klik ulang tidak mengirim aksi kedua; sesudah selesai tombol
 // aktif kembali. Penjaga sesi OAuth hidup di tab ini; penjaga
 // kredensial diteruskan dari Providers sebagai prop
-// togglingKeyId (state pending tinggal di pemilik handler).
+// togglingKeyIds (state pending tinggal di pemilik handler).
 
 const PROVIDER = {
   id: 'prov-uji',
@@ -117,13 +117,13 @@ describe('CredentialsTab — penjaga pending toggle sesi OAuth + kredensial (B-9
     expect(tombol).not.toBeDisabled();
   });
 
-  it('kredensial: saat togglingKeyId menunjuk kredensial ini tombol nonaktif, klik tidak mengirim aksi kedua', async () => {
+  it('kredensial: saat togglingKeyIds menunjuk kredensial ini tombol nonaktif, klik tidak mengirim aksi kedua', async () => {
     let resolve!: () => void;
     const promise = new Promise<void>((r) => {
       resolve = r;
     });
     mockToggleKey.mockImplementation(() => promise);
-    const { rerender } = renderTab({ togglingKeyId: null });
+    const { rerender } = renderTab({ togglingKeyIds: new Set() });
 
     const tombol = screen.getByRole('button', {
       name: 'Nonaktifkan kunci API ke mode siaga',
@@ -143,7 +143,7 @@ describe('CredentialsTab — penjaga pending toggle sesi OAuth + kredensial (B-9
         confirmModal={vi.fn(async () => true)}
         api={apiStub}
         copyWithFeedback={vi.fn()}
-        togglingKeyId="cred-2"
+        togglingKeyIds={new Set(['cred-2'])}
       />,
     );
     expect(tombol).toBeDisabled();

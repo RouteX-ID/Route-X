@@ -55,10 +55,12 @@ describe('B-1636 batch deviasi sensus simetri', () => {
   });
 
   it('DS-03: strip ringkasan Provider ber-padding vertikal desktop 20px', () => {
-    // Tahap 2 Pantau: Penyedia (Gateway) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    const p = baca('components/providers/ShowcasePreset.tsx');
-    expect(p).toContain('px-3 py-3 sm:px-5 sm:py-5');
+    // Refaktor UI/UX Des 2026: strip buatan tangan ShowcasePreset
+    // (dihapus) diganti KpiStrip bersama di RingkasanPenyedia — padding
+    // 12/20px kini milik sel KpiCell (kelasSelKpi), tetap 20px desktop.
+    const p = baca('components/providers/RingkasanPenyedia.tsx');
+    expect(p).toContain('<KpiStrip');
+    expect(baca('components/common/KpiStrip.tsx')).toContain('min-w-0 p-3 sm:p-5');
     expect(p).not.toContain('px-3 py-3 sm:px-5 sm:py-4');
   });
 

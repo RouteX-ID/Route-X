@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { aturBahasaAktif } from '../../lib/bahasa/inti';
 import { CreateProviderModal } from './CreateProviderModal';
@@ -265,7 +265,7 @@ describe('CreateProviderModal — live region hasil uji socket (B-1001)', () => 
 describe('CreateProviderModal — penentu jalur submit mengikuti tab aktif (FE-03/FE-04)', () => {
   const apiTiruan = () => ({
     providers: {
-      create: vi.fn(async () => ({ id: 'prov-baru', name: 'antigravity-deepmind' })),
+      create: vi.fn(async () => ({ id: 'prov-baru', name: 'antigravity-deepmind', kind: 'google', base_url: 'https://daily-cloudcode-pa.googleapis.com' })),
       oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
       syncModels: vi.fn(async () => ({ count: 0 })),
     },
@@ -532,16 +532,20 @@ describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
 
   it('B-1917 setuju ganti preset → kunci, fallback, token terekstrak, hint, mata, dan galat token kosong', async () => {
     const existing = {
-      id: 'prov-openai',
-      name: 'openai',
-      display_name: 'OpenAI',
-      kind: 'openai',
-      base_url: 'https://api.openai.com/v1',
+      id: 'prov-antigravity',
+      name: 'antigravity-deepmind',
+      display_name: 'Google Antigravity',
+      kind: 'google',
+      base_url: 'https://daily-cloudcode-pa.googleapis.com',
       enabled: true,
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
     } as unknown as Provider;
-    renderModal({ selectedPreset: KNOWN_PROVIDERS[0], providers: [existing] });
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS.find((p) => p.id === 'antigravity')!,
+      providers: [existing],
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API & Token/ }));
     // Galat token dulu: simpan pool tanpa token.
     fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
     expect(await screen.findByText(/Token, URL redirect, atau API Key wajib diisi/)).toBeInTheDocument();
@@ -578,9 +582,10 @@ describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
 
   it('B-1917 tolak ganti preset → kredensial dipertahankan utuh', async () => {
     mockConfirm.mockResolvedValueOnce(false);
-    renderModal();
-    // Tanpa preset panel pemilih mulai terbuka, jadi kartu kustom
-    // manual terlihat dan pressed-nya dapat diperiksa sesudah tolak.
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS.find((p) => p.id === 'antigravity')!,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API & Token/ }));
     const kunci = screen.getByLabelText(/Kunci Rahasia API/);
     fireEvent.change(kunci, { target: { value: 'sk-tetap-di-sini' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tampilkan kunci API' }));
@@ -594,7 +599,7 @@ describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
     await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
     // Preset tidak berganti: kustom manual tetap yang terpilih.
     expect(
-      screen.getByRole('button', { name: 'Pilih Penyedia Kustom Manual', pressed: true }),
+      screen.getByRole('button', { name: 'Pilih preset Google Antigravity', pressed: true }),
     ).toBeInTheDocument();
     // Tab OAuth: nilai + petunjuk ekstraksi tetap ada.
     expect(screen.getByLabelText(/Salin URL Redirect/)).toHaveValue('code=TOKENRAHASIA123456');
@@ -1014,5 +1019,859 @@ describe('CreateProviderModal — override target penyedia kustom (B-1921)', () 
     expect((screen.getByLabelText(/Nama Akun/) as HTMLInputElement).value).toBe(
       'Kunci Utama',
     );
+  });
+});
+
+// Review Blacksmith PR h-black01#1 ronde 5 temuan 4+7:
+// penyelesaian simpan wisaya lama tidak menutup wisaya
+// baru/membuka drawer terhapus; sinkron otomatis wisaya
+// lewat registry sinkron yang sama dengan manual.
+describe('CreateProviderModal — generasi wisaya + sinkron terjaga (ronde 5)', () => {
+  const provA = {
+    id: 'prov-a-r5',
+    name: 'openai-main',
+    display_name: 'OpenAI',
+    kind: 'openai',
+    base_url: 'https://api.openai.com/v1',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as Provider;
+  const provB = {
+    id: 'prov-b-r5',
+    name: 'google-gemini',
+    display_name: 'Google Gemini',
+    kind: 'google',
+    base_url: 'https://generativelanguage.googleapis.com',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as Provider;
+
+  beforeEach(() => {
+    toastStub.success.mockClear();
+    toastStub.error.mockClear();
+    toastStub.warn.mockClear();
+  });
+
+  it.each(['selesai', 'gagal'] as const)(
+    'temuan 4: sinkron A tertahan (%s), A dihapus, wisaya B dibuka+diisi — B tetap terbuka, draf utuh, drawer A tidak dibuka',
+    async (akhir) => {
+      const { umumkanEntitasTerhapus } = await import(
+        '../../lib/entitasTerhapus'
+      );
+      const { identitasSesiKini } = await import(
+        '../../lib/identitasSesi'
+      );
+      let selesaikanSinkron!: (v: { count: number }) => void;
+      let gagalkanSinkron!: (e: Error) => void;
+      const api = {
+        providers: {
+          syncModels: vi.fn(
+            () =>
+              new Promise<{ count: number }>((res, rej) => {
+                selesaikanSinkron = res;
+                gagalkanSinkron = rej;
+              }),
+          ),
+        },
+        credentials: { create: vi.fn(async () => ({})) },
+      };
+      const onClose = vi.fn();
+      const handleOpenDrawer = vi.fn();
+      const props = {
+        onClose,
+        egressPools: [],
+        loadData: vi.fn(async () => undefined),
+        handleOpenDrawer,
+        toast: toastStub,
+        api: api as unknown as typeof ApiClient,
+      };
+      const { rerender } = render(
+        <CreateProviderModal
+          isOpen={true}
+          selectedPreset={KNOWN_PROVIDERS[0]}
+          providers={[provA, provB]}
+          targetProviderOverride={provA}
+          {...props}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+        target: { value: 'kunci-uji-r5-a' },
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+      );
+      await waitFor(() =>
+        expect(api.providers.syncModels).toHaveBeenCalledWith('prov-a-r5'),
+      );
+
+      // A dihapus selagi sinkron tertahan: wisaya target
+      // aktif tertutup, generasi dibatalkan sinkron.
+      await act(async () => {
+        umumkanEntitasTerhapus(
+          'penyedia',
+          'prov-a-r5',
+          identitasSesiKini(),
+        );
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      rerender(
+        <CreateProviderModal
+          isOpen={false}
+          selectedPreset={KNOWN_PROVIDERS[0]}
+          providers={[provB]}
+          targetProviderOverride={null}
+          {...props}
+        />,
+      );
+      // Wisaya B dibuka + draf diisi.
+      rerender(
+        <CreateProviderModal
+          isOpen={true}
+          selectedPreset={null}
+          providers={[provB]}
+          targetProviderOverride={provB}
+          {...props}
+        />,
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: /Tambahkan ke Pool/,
+        }),
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+        target: { value: 'kunci-draf-b-r5' },
+      });
+
+      await act(async () => {
+        if (akhir === 'selesai') selesaikanSinkron({ count: 3 });
+        else gagalkanSinkron(new Error('sinkron putus'));
+      });
+      // B tetap terbuka, draf + indikator utuh, drawer A
+      // tidak dibuka, onClose tidak terpanggil lagi.
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(handleOpenDrawer).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/Kunci Rahasia API/)).toHaveValue(
+        'kunci-draf-b-r5',
+      );
+      expect(
+        screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+      ).not.toBeDisabled();
+    },
+  );
+
+  it('temuan 7: sinkron manual tertahan + tambah akun otomatis — maksimal satu discovery, peringatan perlu diulang; B kontrol tetap sinkron', async () => {
+    const { sinkronModelTerjaga } = await import(
+      '../../lib/pendingOperasiModul'
+    );
+    const { identitasSesiKini } = await import(
+      '../../lib/identitasSesi'
+    );
+    // Sinkron manual B tertahan (kunci registry sama).
+    let selesaikanManual!: (v: { count: number }) => void;
+    const manual = sinkronModelTerjaga(
+      'prov-b-r5',
+      identitasSesiKini(),
+      () =>
+        new Promise<{ count: number }>((res) => {
+          selesaikanManual = res;
+        }),
+    );
+    const api = {
+      providers: { syncModels: vi.fn(async () => ({ count: 1 })) },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: null,
+      providers: [provB],
+      targetProviderOverride: provB,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r5-b' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+      );
+    });
+    // Akun ditambah, discovery kedua tidak diterbitkan,
+    // peringatan sinkron perlu diulang tampil.
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-b-r5',
+      expect.anything(),
+    );
+    expect(api.providers.syncModels).not.toHaveBeenCalled();
+    expect(toastStub.warn).toHaveBeenCalledWith(
+      expect.stringContaining('ulangi Tarik Model'),
+    );
+    await act(async () => {
+      selesaikanManual({ count: 0 });
+      await manual;
+    });
+  });
+
+  it('temuan 7 urutan terbalik: sinkron otomatis wisaya tertahan — sinkron manual penyedia sama ditolak null, satu discovery', async () => {
+    const { sinkronModelTerjaga } = await import(
+      '../../lib/pendingOperasiModul'
+    );
+    const { identitasSesiKini } = await import(
+      '../../lib/identitasSesi'
+    );
+    let selesaikanOtomatis!: (v: { count: number }) => void;
+    const api = {
+      providers: {
+        syncModels: vi.fn(
+          () =>
+            new Promise<{ count: number }>((res) => {
+              selesaikanOtomatis = res;
+            }),
+        ),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: null,
+      providers: [provB],
+      targetProviderOverride: provB,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r5-c' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+    );
+    await waitFor(() =>
+      expect(api.providers.syncModels).toHaveBeenCalledTimes(1),
+    );
+    const manual = await sinkronModelTerjaga(
+      'prov-b-r5',
+      identitasSesiKini(),
+      async () => ({ count: 99 }),
+    );
+    expect(manual).toBeNull();
+    expect(api.providers.syncModels).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      selesaikanOtomatis({ count: 1 });
+    });
+  });
+});
+
+// Ronde 6 temuan 1: alih mode/preset selama simpan
+// dilarang (B-1918) — wisaya tidak terkunci permanen.
+describe('CreateProviderModal — alih mode saat simpan (ronde 6)', () => {
+  it('credentials.create tertahan: tombol alih mode nonaktif, selesai tidak macet', async () => {
+    let selesaikan!: (v: Record<string, never>) => void;
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({ id: 'prov-baru' })),
+        oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
+        syncModels: vi.fn(async () => ({ count: 0 })),
+      },
+      credentials: {
+        create: vi.fn(
+          () => new Promise<Record<string, never>>((res) => { selesaikan = res; }),
+        ),
+      },
+    };
+    const existing = {
+      id: 'prov-openai', name: 'openai', display_name: 'OpenAI', kind: 'openai',
+      base_url: 'https://api.openai.com/v1', enabled: true,
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Provider;
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [existing],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    expect(api.credentials.create).toHaveBeenCalledTimes(1);
+    const alih = screen.getByRole('button', {
+      name: /Buat entitas penyedia baru terpisah/,
+    });
+    expect(alih).toBeDisabled();
+    fireEvent.click(alih);
+    expect(api.providers.create).not.toHaveBeenCalled();
+
+    const { act } = await import('@testing-library/react');
+    await act(async () => { selesaikan({}); });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Batal/ })).not.toBeDisabled();
+    });
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 6+7+9 (wisaya).
+describe('CreateProviderModal — dedup submit, draf beku, sukses parsial (ronde 7)', () => {
+  beforeEach(() => {
+    toastStub.success.mockClear();
+    toastStub.error.mockClear();
+    toastStub.warn.mockClear();
+  });
+
+  const apiWisaya = (create: ReturnType<typeof vi.fn>) => ({
+    providers: {
+      create,
+      syncModels: vi.fn(async () => ({ count: 3 })),
+      oauthExchange: vi.fn(async () => ({})),
+    },
+    credentials: { create: vi.fn(async () => ({})) },
+  });
+
+  it('temuan 7+9: draf beku selama POST; target mulai dihapus — sukses parsial, nol POST kredensial/sinkron', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import(
+      '../../lib/identitasSesi'
+    );
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    let selesaikanCreate!: (v: Provider) => void;
+    const create = vi.fn(
+      () =>
+        new Promise<Provider>((res) => {
+          selesaikanCreate = res;
+        }),
+    );
+    const api = apiWisaya(create);
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r7' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Daftarkan Penyedia/ }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    // Temuan 7: kontrol pembentuk payload beku.
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toBeDisabled();
+    expect(
+      screen.getByRole('checkbox', { name: /Tarik|Sinkron|model/i }),
+    ).toBeDisabled();
+
+    // Penyedia baru mulai dihapus selagi POST tertahan.
+    const kunciHapus = kunciPendingOperasi(
+      'hapusPenyedia',
+      identitasSesiKini(),
+      'prov-baru-r7',
+    );
+    act(() => {
+      result.current.mulai(kunciHapus);
+    });
+    try {
+      await act(async () => {
+        selesaikanCreate({
+          id: 'prov-baru-r7',
+          name: 'penyedia-baru-r7',
+          display_name: 'Penyedia Baru R7',
+        } as unknown as Provider);
+      });
+      expect(api.credentials.create).not.toHaveBeenCalled();
+      expect(api.providers.syncModels).not.toHaveBeenCalled();
+      expect(toastStub.success).not.toHaveBeenCalled();
+      expect(toastStub.warn).toHaveBeenCalledTimes(1);
+      const pesan = String(toastStub.warn.mock.calls[0][0]);
+      expect(pesan).toContain('kredensial tidak disimpan');
+      expect(pesan).toContain('sinkronisasi model dibatalkan');
+    } finally {
+      act(() => {
+        result.current.selesai(kunciHapus);
+      });
+    }
+  });
+
+  it('temuan 6: tutup+buka lagi submit identik tidak menerbitkan POST kedua', async () => {
+    const penahan: Array<(v: Provider) => void> = [];
+    const create = vi.fn(
+      () =>
+        new Promise<Provider>((res) => {
+          penahan.push(res);
+        }),
+    );
+    const api = apiWisaya(create);
+    const props = {
+      selectedPreset: KNOWN_PROVIDERS[0],
+      api: api as unknown as typeof ApiClient,
+    };
+    const { rerender } = renderModal(props);
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r7-dedup' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Daftarkan Penyedia/ }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <CreateProviderModal
+        isOpen={false}
+        onClose={vi.fn()}
+        providers={[]}
+        egressPools={[]}
+        loadData={vi.fn(async () => undefined)}
+        handleOpenDrawer={vi.fn()}
+        toast={toastStub}
+        {...props}
+      />,
+    );
+    rerender(
+      <CreateProviderModal
+        isOpen={true}
+        onClose={vi.fn()}
+        providers={[]}
+        egressPools={[]}
+        loadData={vi.fn(async () => undefined)}
+        handleOpenDrawer={vi.fn()}
+        toast={toastStub}
+        {...props}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-uji-r7-dedup' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Daftarkan Penyedia/ }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      penahan[0]({
+        id: 'prov-dedup-r7',
+        name: 'penyedia-dedup-r7',
+        display_name: 'Penyedia Dedup R7',
+      } as unknown as Provider);
+    });
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 2+5+10 (wisaya).
+describe('CreateProviderModal — cek ulang hapus pool tiap tahap + dedup kredensial (ronde 8)', () => {
+  beforeEach(() => {
+    toastStub.success.mockClear();
+    toastStub.error.mockClear();
+    toastStub.warn.mockClear();
+  });
+
+  const POOL_R8: EgressPool = {
+    id: 'pool-r8', name: 'Pool R8', description: '', kind: 'socks5',
+    enabled: true, weight: 100, region: 'sg', created_at: '2026-01-01T00:00:00Z',
+  };
+
+  const pilihPoolR8 = async () => {
+    fireEvent.click(screen.getByLabelText(/Jalur Keluar \(Proksi Egress\) Opsional/));
+    fireEvent.click(await screen.findByRole('option', { name: /Pool R8 \(SOCKS5\)/ }));
+  };
+
+  it('temuan 2 urutan 1: DELETE pool selesai selagi POST penyedia tertahan — kredensial+sinkron dibatalkan, peringatan parsial', async () => {
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    let selesaikanCreate!: (v: Provider) => void;
+    const api = {
+      providers: {
+        create: vi.fn(
+          () =>
+            new Promise<Provider>((res) => {
+              selesaikanCreate = res;
+            }),
+        ),
+        syncModels: vi.fn(async () => ({ count: 3 })),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      egressPools: [POOL_R8],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-r8-1' },
+    });
+    await pilihPoolR8();
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    expect(api.providers.create).toHaveBeenCalledTimes(1);
+    // DELETE pool selesai + kuncinya lepas selagi POST tertahan.
+    act(() => {
+      umumkanEntitasTerhapus('poolEgress', 'pool-r8', identitasSesiKini());
+    });
+    await act(async () => {
+      selesaikanCreate({
+        id: 'prov-r8-1',
+        name: 'penyedia-r8-1',
+        display_name: 'Penyedia R8',
+      } as unknown as Provider);
+    });
+    expect(api.credentials.create).not.toHaveBeenCalled();
+    expect(api.providers.syncModels).not.toHaveBeenCalled();
+    expect(toastStub.success).not.toHaveBeenCalled();
+    expect(toastStub.warn).toHaveBeenCalled();
+    const pesan = String(toastStub.warn.mock.calls[toastStub.warn.mock.calls.length - 1]?.[0]);
+    expect(pesan).toContain('kredensial tidak disimpan');
+  });
+
+  it('temuan 2 urutan 2: DELETE pool mulai selagi POST kredensial tertahan — sinkron dibatalkan', async () => {
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    let selesaikanKredensial!: (v: Record<string, never>) => void;
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({
+          id: 'prov-r8-2',
+          name: 'penyedia-r8-2',
+          display_name: 'Penyedia R8 Dua',
+        })),
+        syncModels: vi.fn(async () => ({ count: 3 })),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+      credentials: {
+        create: vi.fn(
+          () =>
+            new Promise<Record<string, never>>((res) => {
+              selesaikanKredensial = res;
+            }),
+        ),
+      },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      egressPools: [POOL_R8],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-r8-2' },
+    });
+    await pilihPoolR8();
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await waitFor(() => expect(api.credentials.create).toHaveBeenCalledTimes(1));
+    act(() => {
+      umumkanEntitasTerhapus('poolEgress', 'pool-r8', identitasSesiKini());
+    });
+    await act(async () => {
+      selesaikanKredensial({});
+    });
+    expect(api.providers.syncModels).not.toHaveBeenCalled();
+    expect(toastStub.warn).toHaveBeenCalled();
+    const pesan = String(toastStub.warn.mock.calls[toastStub.warn.mock.calls.length - 1]?.[0]);
+    expect(pesan).toContain('sinkronisasi model dibatalkan');
+  });
+
+  it('temuan 5: POST kredensial pintu lain berjalan untuk penyedia baru — create_new tidak menerbitkan POST kedua, sinkron tak diklaim', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'tambahKredensial',
+      identitasSesiKini(),
+      'prov-r8-3',
+    );
+    act(() => {
+      result.current.mulai(kunci);
+    });
+    try {
+      const api = {
+        providers: {
+          create: vi.fn(async () => ({
+            id: 'prov-r8-3',
+            name: 'penyedia-r8-3',
+            display_name: 'Penyedia R8 Tiga',
+          })),
+          syncModels: vi.fn(async () => ({ count: 3 })),
+          oauthExchange: vi.fn(async () => ({})),
+        },
+        credentials: { create: vi.fn(async () => ({})) },
+      };
+      renderModal({
+        selectedPreset: KNOWN_PROVIDERS[0],
+        api: api as unknown as typeof ApiClient,
+      });
+      fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+        target: { value: 'kunci-r8-3' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+      await waitFor(() => expect(toastStub.warn).toHaveBeenCalled());
+      expect(api.credentials.create).not.toHaveBeenCalled();
+      expect(api.providers.syncModels).not.toHaveBeenCalled();
+      const pesan = String(toastStub.warn.mock.calls[toastStub.warn.mock.calls.length - 1]?.[0]);
+      expect(pesan).toContain('Penyimpanan kredensial sebelumnya');
+    } finally {
+      act(() => {
+        result.current.selesai(kunci);
+      });
+    }
+  });
+
+  it('temuan 10: add_to_pool tertahan dedup — alasan tampil, submit nonaktif, draf bisa disunting, aktif lagi sesudah POST pertama selesai', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'tambahKredensial',
+      identitasSesiKini(),
+      'prov-openai-r8',
+    );
+    act(() => {
+      result.current.mulai(kunci);
+    });
+    try {
+      const existing = {
+        id: 'prov-openai-r8',
+        name: 'openai',
+        display_name: 'OpenAI',
+        kind: 'openai',
+        base_url: 'https://api.openai.com/v1',
+        enabled: true,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      } as unknown as Provider;
+      const api = {
+        providers: {
+          create: vi.fn(async () => ({})),
+          syncModels: vi.fn(async () => ({ count: 0 })),
+          oauthExchange: vi.fn(async () => ({})),
+        },
+        credentials: { create: vi.fn(async () => ({})) },
+      };
+      renderModal({
+        selectedPreset: KNOWN_PROVIDERS[0],
+        providers: [existing],
+        api: api as unknown as typeof ApiClient,
+      });
+      expect(
+        await screen.findByText(/Penyimpanan kredensial sebelumnya/),
+      ).toBeInTheDocument();
+      const tombol = screen.getByRole('button', { name: /Tambahkan ke Pool/ });
+      expect(tombol).toBeDisabled();
+      const token = screen.getByLabelText(/Kunci Rahasia API/);
+      expect(token).not.toBeDisabled();
+      fireEvent.change(token, { target: { value: 'kunci-berbeda-r8' } });
+      expect(token).toHaveValue('kunci-berbeda-r8');
+      act(() => {
+        result.current.selesai(kunci);
+      });
+      await waitFor(() => expect(tombol).not.toBeDisabled());
+    } finally {
+      act(() => {
+        result.current.selesai(kunci);
+      });
+    }
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 9.
+describe('CreateProviderModal — konfirmasi preset vs target terhapus (ronde 8)', () => {
+  afterEach(() => {
+    mockConfirm.mockReset();
+    mockConfirm.mockResolvedValue(true);
+  });
+
+  it('temuan 9: konfirmasi ganti preset tertahan, DELETE target selesai + daftar tanpa target — persetujuan tidak mengembalikan add_to_pool ke target terhapus', async () => {
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const existing = {
+      id: 'prov-openai-r8',
+      name: 'openai',
+      display_name: 'OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Provider;
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({ id: 'prov-baru-r8' })),
+        syncModels: vi.fn(async () => ({ count: 0 })),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    const props = {
+      onClose: vi.fn(),
+      selectedPreset: null,
+      egressPools: [],
+      loadData: vi.fn(async () => undefined),
+      handleOpenDrawer: vi.fn(),
+      toast: toastStub,
+      api: api as unknown as typeof ApiClient,
+    };
+    const { rerender } = render(
+      <CreateProviderModal isOpen providers={[existing]} {...props} />,
+    );
+    // Draf kotor agar ganti preset meminta konfirmasi.
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-draf-r8' },
+    });
+    let setujui!: (v: boolean) => void;
+    mockConfirm.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((res) => {
+          setujui = res;
+        }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Pilih preset OpenAI/ }),
+    );
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+    // DELETE target selesai + daftar terbaru tanpa target
+    // selagi konfirmasi terbuka.
+    act(() => {
+      umumkanEntitasTerhapus(
+        'penyedia',
+        'prov-openai-r8',
+        identitasSesiKini(),
+      );
+    });
+    rerender(<CreateProviderModal isOpen providers={[]} {...props} />);
+    await act(async () => {
+      setujui(true);
+    });
+    // Mode buat baru, bukan tambah akun ke target terhapus.
+    expect(
+      await screen.findByRole('button', { name: /Daftarkan Penyedia/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Tambahkan ke Pool/ }),
+    ).toBeNull();
+  });
+});
+
+// Blacksmith ronde 20 temuan 1+9.
+describe('ronde 20 — wisaya Azure/OpenAI', () => {
+  const presetAzure = KNOWN_PROVIDERS.find((p) => p.id === 'azure')!;
+  const presetOpenAI = KNOWN_PROVIDERS.find((p) => p.id === 'openai')!;
+  const buatApi = () => ({
+    providers: {
+      create: vi.fn(async (data: Record<string, unknown>) => ({
+        id: 'prov-baru',
+        ...data,
+      })),
+      syncModels: vi.fn(async () => ({ count: 0 })),
+    },
+    credentials: {
+      create: vi.fn(async (_id: string, _data?: unknown) => ({})),
+    },
+  });
+  const prov = (o: Record<string, unknown>) =>
+    ({
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      ...o,
+    }) as unknown as Provider;
+
+  it('preset Azure create_new: Pengaturan Lanjutan terbuka, submit template nol POST', async () => {
+    const api = buatApi();
+    renderModal({
+      selectedPreset: presetAzure,
+      providers: [],
+      api: api as unknown as typeof ApiClient,
+    });
+    const pemicu = await screen.findByRole('button', {
+      name: /Pengaturan Lanjutan/,
+    });
+    expect(pemicu).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText(/URL Dasar/)).toHaveValue(presetAzure.baseUrl);
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-azure' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await act(async () => {});
+    expect(api.providers.create).not.toHaveBeenCalled();
+    expect(api.credentials.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'https://res.openai.azure.com/openai/deployments/DEPLOYMENT',
+    'https://RESOURCE.openai.azure.com/openai/deployments/mydep',
+  ])('template setengah diisi %s tetap nol POST', async (url) => {
+    const api = buatApi();
+    renderModal({
+      selectedPreset: presetAzure,
+      providers: [],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/URL Dasar/), {
+      target: { value: url },
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-azure' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await act(async () => {});
+    expect(api.providers.create).not.toHaveBeenCalled();
+    expect(api.credentials.create).not.toHaveBeenCalled();
+  });
+
+  it('URL deployment konkret diterima dan terkirim persis', async () => {
+    const api = buatApi();
+    renderModal({
+      selectedPreset: presetAzure,
+      providers: [],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/URL Dasar/), {
+      target: {
+        value: 'https://res.openai.azure.com/openai/deployments/mydep',
+      },
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-azure' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await waitFor(() => expect(api.providers.create).toHaveBeenCalledTimes(1));
+    expect(api.providers.create.mock.calls[0][0]).toMatchObject({
+      base_url: 'https://res.openai.azure.com/openai/deployments/mydep',
+    });
+  });
+
+  it('target POST mengikuti vendor endpoint, bukan nama', async () => {
+    const existing = prov({
+      id: 'prov-publik',
+      name: 'azure-openai',
+      display_name: 'Azure OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+    });
+    // Wisaya Azure: bukan target pool penyedia publik itu.
+    const apiAzure = buatApi();
+    const { unmount } = renderModal({
+      selectedPreset: presetAzure,
+      providers: [existing],
+      api: apiAzure as unknown as typeof ApiClient,
+    });
+    expect(
+      await screen.findByRole('button', { name: /Daftarkan Penyedia/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Tambahkan ke Pool/ }),
+    ).toBeNull();
+    unmount();
+
+    // Wisaya OpenAI: add_to_pool ke ID itu, tanpa buat baru.
+    const apiOpenAI = buatApi();
+    renderModal({
+      selectedPreset: presetOpenAI,
+      providers: [existing],
+      api: apiOpenAI as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-openai' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() =>
+      expect(apiOpenAI.credentials.create).toHaveBeenCalled(),
+    );
+    expect(apiOpenAI.credentials.create.mock.calls[0][0]).toBe('prov-publik');
+    expect(apiOpenAI.providers.create).not.toHaveBeenCalled();
   });
 });

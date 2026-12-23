@@ -1,8 +1,14 @@
 import { useMemo } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Model, Price, Provider, ProviderModel } from '../../types';
 import { pesanGalatMentah } from '../../utils/error';
+import { muatDaftarProvider } from '../../lib/daftarProvider';
 import {
   buatAntrean,
   keadaanHargaDariRiwayat,
@@ -30,7 +36,63 @@ const antreanPemetaan = buatAntrean(4);
 
 const KUNCI_KANONIK = ['katalogModel', 'kanonik'] as const;
 
-function useModelKanonik() {
+// Review Blacksmith PR h-black01#1 ronde 1 temuan 4:
+// katalog kanonis dimuat berhalaman (listAll mengikuti
+// kursor). invalidateQueries saja dapat memakai ulang
+// promise muat awal yang masih terbang — halaman pertama
+// yang sudah diterima sebelum mutasi tidak diminta ulang,
+// jadi hitungan model kartu menghitung pemetaan yang baru
+// dihapus/ditambah. Batalkan dulu bacaan terbang itu (pola
+// segarkanHarga di bawah), baru invalidasi memaksa bacaan
+// pascamutasi utuh.
+// Review ronde 2 temuan 3: baris katalog Model & Harga
+// dibentuk susunBaris() dari query pemetaan per penyedia
+// (['katalogModel','pemetaan',providerId]), bukan dari
+// kanonis — menyegarkan kanonis saja membiarkan baris +
+// aksi harga pemetaan yang baru dihapus tetap tampil di
+// halaman katalog yang termuat selagi DELETE berjalan.
+// Helper mutasi pemetaan ini membatalkan + menginvalidasi
+// KEDUA kunci, terarah ke penyedia pemrakarsa saja agar
+// pemetaan penyedia lain tidak dimuat ulang tanpa perlu.
+export async function segarkanKatalogPemetaan(
+  client: QueryClient,
+  providerId: string,
+  idTerhapus?: string,
+  semuaPemetaanTerhapus = false,
+): Promise<void> {
+  const kunciPemetaan = ['katalogModel', 'pemetaan', providerId];
+  await Promise.all([
+    client.cancelQueries({ queryKey: KUNCI_KANONIK }),
+    client.cancelQueries({ queryKey: kunciPemetaan }),
+  ]);
+  // Review Blacksmith PR h-black01#1 ronde 4 temuan 1:
+  // cancel+invalidate saja tidak menghilangkan data
+  // cache — baris pemetaan yang DELETE-nya sudah
+  // terkonfirmasi sukses tetap tampil + aksi Atur
+  // harganya teraksi selama GET konfirmasi
+  // tertahan/gagal, dan pengumuman penghapusan yang
+  // sekali lewat tidak menutup drawer harga yang dibuka
+  // sesudahnya. ID terhapus (hanya dari cabang DELETE
+  // sukses) dibuang dari cache sesudah cancel dan
+  // sebelum invalidate. Sapuan ronde 4: DELETE penyedia
+  // meng-cascade seluruh pemetaannya — cache pemetaan
+  // penyedia itu dikosongkan dengan cara yang sama agar
+  // baris yatimnya tidak hidup lagi bila daftar penyedia
+  // gagal dibaca ulang.
+  if (semuaPemetaanTerhapus) {
+    client.setQueryData<ProviderModel[]>(kunciPemetaan, []);
+  } else if (idTerhapus) {
+    client.setQueryData<ProviderModel[]>(kunciPemetaan, (lama) =>
+      lama?.filter((m) => m.id !== idTerhapus),
+    );
+  }
+  await Promise.all([
+    client.invalidateQueries({ queryKey: KUNCI_KANONIK }),
+    client.invalidateQueries({ queryKey: kunciPemetaan }),
+  ]);
+}
+
+export function useModelKanonik() {
   return useQuery({
     queryKey: KUNCI_KANONIK,
     queryFn: async () => {
@@ -46,11 +108,11 @@ export function useKatalogModel() {
 
   const qPenyedia = useQuery({
     queryKey: ['providers'],
-    queryFn: async () => {
-      const res = await api.providers.listAll();
-      const items = Array.isArray(res) ? res : (res as { items?: Provider[] }).items || [];
-      return { items, terpotong: !Array.isArray(res) && !!(res as { terpotong?: boolean }).terpotong };
-    },
+    // Bentuk data sama persis dengan useDataProviders, termasuk
+    // stempel versi permintaan (review 6448865019) — cache
+    // bersama tidak boleh berganti bentuk tergantung halaman
+    // yang memicu fetch-nya.
+    queryFn: muatDaftarProvider,
     staleTime: 0,
   });
   const penyedia: Provider[] = useMemo(() => qPenyedia.data?.items ?? [], [qPenyedia.data]);
@@ -73,14 +135,36 @@ export function useKatalogModel() {
   const gagalPer: Record<string, string> = {};
   penyedia.forEach((p, i) => {
     const q = qPemetaanList[i];
-    if (q?.data !== undefined) perPenyedia[p.id] = q.data;
-    if (q?.isError) gagalPer[p.id] = pesanGalatMentah(q.error);
+    // Review Blacksmith PR h-black01#1 ronde 3 temuan 2:
+    // refetch pemetaan yang gagal mempertahankan data
+    // cache lama bersamaan dengan isError — baris dari
+    // data yang belum terverifikasi itu tidak boleh
+    // dibentuk (pemetaan yang baru dihapus tetap bisa
+    // diaksi Atur harga di bawah alert yang menyatakan
+    // barisnya tidak tampil). Galat menang atas data
+    // lama; penyedia lain yang sehat tetap tampil.
+    if (q?.isError) {
+      gagalPer[p.id] = pesanGalatMentah(q.error);
+    } else if (q?.data !== undefined) {
+      perPenyedia[p.id] = q.data;
+    }
   });
   const pemetaanMemuat = penyedia.length > 0 && qPemetaanList.some((q) => q.isLoading);
 
   const qKanonik = useModelKanonik();
 
-  const baris: BarisKatalog[] = susunBaris(penyedia, perPenyedia, qKanonik.data?.items ?? []);
+  // Sapuan ronde 3 (pola temuan 2): kanonis data+isError
+  // bersamaan adalah cache yang gagal diverifikasi —
+  // nama/status baris tidak diklaim darinya; kolom Model
+  // jujur memakai ID upstream + status tidak diketahui
+  // dan peringatan kanonikGagal tampil, sama seperti
+  // muat pertama yang gagal. Baris + aksi harganya
+  // sendiri dibentuk pemetaan yang terverifikasi.
+  const baris: BarisKatalog[] = susunBaris(
+    penyedia,
+    perPenyedia,
+    qKanonik.isError ? [] : (qKanonik.data?.items ?? []),
+  );
 
   const qHarga = useQueries({
     queries: baris.map((b) => ({
@@ -128,13 +212,13 @@ export function useKatalogModel() {
     await queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', idPemetaan] });
   };
 
-  const segarkanSemua = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['providers'] }),
-      queryClient.invalidateQueries({ queryKey: ['katalogModel'] }),
-      queryClient.invalidateQueries({ queryKey: ['hargaPemetaan'] }),
-    ]);
-  };
+  // Review Blacksmith PR h-black01#1 ronde 3 temuan 5:
+  // tidak ada lagi segarkanSemua global — tambah model
+  // dari katalog menyegarkan kanonis + pemetaan penyedia
+  // tujuannya saja lewat segarkanKatalogPemetaan di
+  // modalnya; penyegaran global di sini membatalkan
+  // pemetaan + harga penyedia lain tanpa perlu dan
+  // saling membatalkan dengan penyegaran terarah itu.
 
   return {
     penyedia,
@@ -145,14 +229,34 @@ export function useKatalogModel() {
     pemetaanMemuat,
     pemetaanGagalTotal: null,
     pemetaanGagalPer: gagalPer,
-    muatUlangPemetaan: () =>
-      void queryClient.invalidateQueries({ queryKey: ['katalogModel', 'pemetaan'] }),
+    muatUlangPemetaan: () => {
+      // Sapuan temuan 5 ronde 2: coba lagi sesudah galat
+      // tidak memakai ulang bacaan pemetaan yang terbang.
+      // Sapuan ronde 3 (pola temuan 5): Coba Lagi alert
+      // pemetaan hanya menyegarkan penyedia yang gagal —
+      // membatalkan + menginvalidasi pemetaan semua
+      // penyedia ikut membatalkan bacaan penyedia sehat
+      // yang sedang terbang tanpa perlu.
+      const gagalIds = Object.keys(gagalPer);
+      const saringan =
+        gagalIds.length > 0
+          ? gagalIds.map((id) => ({
+              queryKey: ['katalogModel', 'pemetaan', id],
+            }))
+          : [{ queryKey: ['katalogModel', 'pemetaan'] }];
+      void Promise.all(
+        saringan.map((f) => queryClient.cancelQueries(f)),
+      ).then(() =>
+        Promise.all(
+          saringan.map((f) => queryClient.invalidateQueries(f)),
+        ),
+      );
+    },
     kanonikMemuat: qKanonik.isLoading,
-    kanonikGagal: qKanonik.isError && !qKanonik.data,
+    kanonikGagal: qKanonik.isError,
     kanonikTerpotong: !!qKanonik.data?.terpotong,
     baris,
     hargaUntuk,
     segarkanHarga,
-    segarkanSemua,
   };
 }

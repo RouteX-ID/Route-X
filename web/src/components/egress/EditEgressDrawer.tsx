@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -9,9 +9,17 @@ import { api } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 import type { EgressPool } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
-import { pesanGalatMentah } from '../../utils/error';
+import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
+import type { HasilMutasiPool } from '../../lib/kesehatanPenyedia';
 
 interface EditEgressFormData {
   name: string;
@@ -26,7 +34,15 @@ export interface EditEgressDrawerProps {
   pool: EgressPool | null;
   isOpen?: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (
+    sesiAsal: string | null,
+    poolId: string,
+    jalurBerubah: boolean,
+    // Ronde 20 temuan 10: edit terkonfirmasi vs galat
+    // ambigu yang mungkin terapan di server.
+    jenisMutasi?: 'edit' | 'ambiguous',
+    hasilMutasi?: HasilMutasiPool,
+  ) => void;
 }
 
 const INITIAL_EDIT_FORM: EditEgressFormData = {
@@ -50,6 +66,29 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
   const [editForm, setEditForm] = useState<EditEgressFormData>(INITIAL_EDIT_FORM);
   const [showProxyUrl, setShowProxyUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 4: generasi sesi lapisan — penyelesaian simpan
+  // lama tidak menutup lapisan berikutnya dan finally-nya
+  // tidak mematikan indikator sesi baru; toast +
+  // rekonsiliasi mutasi terkirim tetap berjalan.
+  const generasiLapisan = useGenerasiLapisan(
+    isDrawerOpen,
+    pool?.id,
+    () => setIsSubmitting(false),
+  );
+  // Ronde 6 temuan 2: dedup simpan pool yang sama
+  // terpisah dari indikator sesi UI di atas.
+  const pendingSimpan = usePendingOperasiModul();
+  const kunciSimpanPool = pool
+    ? kunciPendingOperasi('simpanPoolEgress', identitasSesiKini(), pool.id)
+    : null;
+  const simpanPoolBerjalan =
+    kunciSimpanPool !== null && pendingSimpan.kunci.has(kunciSimpanPool);
+  const poolSedangDihapus =
+    pool != null &&
+    pendingSimpan.kunci.has(
+      kunciPendingOperasi('hapusPool', identitasSesiKini(), pool.id),
+    );
   // B-1019: galat validasi klien Nama Pool (satu-satunya field wajib
   // di drawer edit; URL proxy opsional-oleh-rancangan — kosong
   // berarti tidak mengubah URL saat ini). Pola GalatField B-812.
@@ -60,8 +99,19 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
   // keadaan kotor untuk penjaga tutup di bawah.
   const [potretAwal, setPotretAwal] = useState<EditEgressFormData>(INITIAL_EDIT_FORM);
 
+  // Sapuan ronde 6 temuan 3: inisialisasi sesi edit
+  // per ID pool — objek pool baru dari reload daftar
+  // (isi identik pun) tidak menginisialisasi ulang
+  // draf yang sedang diedit.
+  const idDiinisialisasiRef = useRef<string | null>(null);
   useEffect(() => {
-    if (pool) {
+    if (!pool || !isDrawerOpen) {
+      idDiinisialisasiRef.current = null;
+      return;
+    }
+    if (idDiinisialisasiRef.current === pool.id) return;
+    idDiinisialisasiRef.current = pool.id;
+    {
       const awal: EditEgressFormData = {
         name: pool.name,
         description: pool.description || '',
@@ -80,13 +130,22 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       setShowProxyUrl(false);
       setGalatNama(false);
     }
-  }, [pool]);
+  }, [pool, isDrawerOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isSubmitting) return;
+    if (isSubmitting || simpanPoolBerjalan) return;
     if (!pool) return;
+    // Sapuan ronde 6 temuan 6: edit pool yang DELETE-nya
+    // berjalan (instance mana pun) tidak diterbitkan.
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusPool', identitasSesiKini(), pool.id),
+      )
+    ) {
+      return;
+    }
 
     // B-1019: nama kosong/putih tidak boleh memanggil API.
     if (!editForm.name.trim()) {
@@ -95,29 +154,120 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       return;
     }
     setGalatNama(false);
+    // Review Blacksmith ronde 2 temuan 1: kekotoran form
+    // ditangkap saat submit dimulai — pembeda submit tanpa
+    // suntingan (no_changes membuktikan konfigurasi kini
+    // sama, bukti probe tetap sah) dari submit nilai baru
+    // yang ditolak no_changes (konsol lain sudah menerapkan
+    // nilai itu, bukti konfigurasi lama tidak sah lagi).
+    // Ronde 17 temuan 3: payload parsial ternormalisasi.
+    // Hanya field yang benar-benar berubah dari potret
+    // drawer yang dikirim, sehingga edit metadata tidak
+    // menimpa perubahan konkuren kind/enabled konsol lain.
+    const payload: Partial<EgressPool> & { proxy_url?: string } = {};
+    if (editForm.name.trim() !== potretAwal.name.trim()) {
+      payload.name = editForm.name.trim();
+    }
+    if (editForm.description.trim() !== potretAwal.description.trim()) {
+      payload.description = editForm.description.trim();
+    }
+    if (editForm.kind !== potretAwal.kind) payload.kind = editForm.kind;
+    if (editForm.region.trim() !== potretAwal.region.trim()) {
+      payload.region = editForm.region.trim();
+    }
+    if (editForm.enabled !== potretAwal.enabled) {
+      payload.enabled = editForm.enabled;
+    }
+    if (editForm.proxy_url.trim()) {
+      payload.proxy_url = editForm.proxy_url.trim();
+    }
+    const formKotorSaatSubmit = Object.keys(payload).length > 0;
+    const jalurBerubah =
+      payload.kind !== undefined ||
+      payload.enabled !== undefined ||
+      payload.proxy_url !== undefined;
 
+    const sesiAsalSimpan = identitasSesiKini();
+    const poolIdSimpan = pool.id;
+    const kunciSimpan = kunciPendingOperasi(
+      'simpanPoolEgress',
+      sesiAsalSimpan,
+      pool.id,
+    );
+    if (!pendingSimpan.mulai(kunciSimpan)) return;
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
     try {
-      const payload: Partial<EgressPool> & { proxy_url?: string } = {
-        name: editForm.name,
-        description: editForm.description,
-        kind: editForm.kind,
-        region: editForm.region,
-        enabled: editForm.enabled,
-      };
-      if (editForm.proxy_url.trim()) {
-        payload.proxy_url = editForm.proxy_url.trim();
+      const dto = await api.egress.update(pool.id, payload);
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
       }
-
-      await api.egress.update(pool.id, payload);
-      toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
-      onSuccess();
-      onClose();
+      // Ronde 21 temuan 6: DTO PUT adalah baseline
+      // definisi baru; DTO tak valid jatuh ke ambigu.
+      const dtoSah =
+        dto &&
+        dto.id === poolIdSimpan &&
+        typeof dto.kind === 'string' &&
+        typeof dto.enabled === 'boolean';
+      onSuccess(
+        sesiAsalSimpan,
+        poolIdSimpan,
+        jalurBerubah,
+        dtoSah ? 'edit' : 'ambiguous',
+        dtoSah
+          ? {
+              baseline: {
+                kind: dto.kind,
+                enabled: dto.enabled,
+                masked_hint: dto.masked_hint ?? '',
+              },
+            }
+          : {
+              ekspektasi: {
+                kind: payload.kind ?? potretAwal.kind,
+                enabled: payload.enabled ?? potretAwal.enabled,
+                masked_hint: payload.proxy_url
+                  ? null
+                  : (pool.masked_hint ?? ''),
+              },
+            },
+      );
+      if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalSimpan) onClose();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
+      }
+      // Sapuan review 6463615657: edit yang gagal bisa
+      // terapan di server (respons hilang) — callback induk
+      // melabeli panel probe historis permanen + menyegarkan
+      // daftar membaca konfigurasi sebenarnya, agar panel
+      // konfigurasi lama tidak pulih sebagai bukti kini.
+      // Bukan klaim sukses: toast galat tetap, drawer terbuka.
+      // Review Blacksmith PR h-black01#1 ronde 1 temuan 3 +
+      // ronde 2 temuan 1: 400 no_changes membuktikan
+      // permintaan ini tidak menerapkan apa pun, bukan
+      // snapshot lokal sama dengan server. Submit tanpa
+      // suntingan: konfigurasi kini memang sama, bukti
+      // probe tetap sah. Submit nilai baru yang ditolak
+      // no_changes: konsol lain sudah menerapkan nilai itu
+      // — callback invalidasi + penyegaran daftar tetap
+      // berjalan agar bukti lama tidak diklaim bukti
+      // konfigurasi baru.
+      if (!galatTanpaPerubahan(err) || formKotorSaatSubmit) {
+        onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah, 'ambiguous', {
+          ekspektasi: {
+            kind: payload.kind ?? potretAwal.kind,
+            enabled: payload.enabled ?? potretAwal.enabled,
+            masked_hint: payload.proxy_url
+              ? null
+              : (pool.masked_hint ?? ''),
+          },
+        });
+      }
     } finally {
-      setIsSubmitting(false);
+      pendingSimpan.selesai(kunciSimpan);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 
@@ -140,16 +290,17 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       title={t('egress.ubahPoolJudul')}
       footer={
         <>
-          <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>
+          <Button variant="ghost" onClick={handleClose} disabled={isSubmitting || simpanPoolBerjalan}>
             {t('umum.batal')}
           </Button>
-          <Button variant="primary" type="submit" form="edit-egress-form" isLoading={isSubmitting}>
+          <Button variant="primary" type="submit" form="edit-egress-form" isLoading={isSubmitting || simpanPoolBerjalan} disabled={poolSedangDihapus}>
             {t('egress.simpanPerubahan')}
           </Button>
         </>
       }
     >
-      <form id="edit-egress-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form id="edit-egress-form" noValidate onSubmit={handleSubmit}>
+        <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4 text-xs">
         <div>
           <label htmlFor="edit-egress-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
           <input
@@ -183,6 +334,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
           />
         </div>
         <Select
+          disabled={isSubmitting}
           id="edit-egress-kind"
           label={t('egress.protokolProxy')}
           value={editForm.kind}
@@ -246,6 +398,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             label={t('egress.aktifkanPool')}
           />
         </div>
+        </fieldset>
       </form>
     </Drawer>
   );

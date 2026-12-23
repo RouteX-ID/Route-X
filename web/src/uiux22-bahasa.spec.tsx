@@ -124,7 +124,7 @@ describe('B-1108: generator deskripsi auto Model Saja berbahasa Indonesia', () =
           rule={rule}
           models={[model]}
           providers={[]}
-          onSuccess={() => {}}
+          onReconcile={() => {}}
         />
       </ToastProvider>,
     );

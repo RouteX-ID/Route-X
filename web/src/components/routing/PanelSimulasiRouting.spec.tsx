@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { PanelSimulasiRouting } from './PanelSimulasiRouting';
+import { useState } from 'react';
+import {
+  PanelSimulasiRouting,
+  keadaanAwalSimulasiRouting,
+  type KeadaanSimulasiRouting,
+} from './PanelSimulasiRouting';
 import type { Model, SimulasiRoutingHasil } from '../../types';
 
 // D13: panel hanya menampilkan penjelasan server berlabel hipotesis;
@@ -69,6 +74,22 @@ vi.mock('../../api/client', async () => {
   };
 });
 
+
+// Review 6444390123: keadaan simulasi milik halaman (props) —
+// harness ini memegang state seperti RoutingRules.
+function PanelDenganState({ models }: { models: Model[] }) {
+  const [keadaan, setKeadaan] = useState<KeadaanSimulasiRouting>(
+    keadaanAwalSimulasiRouting,
+  );
+  return (
+    <PanelSimulasiRouting
+      models={models}
+      keadaan={keadaan}
+      onKeadaanChange={setKeadaan}
+    />
+  );
+}
+
 function aturLebar(lebar: number) {
   Object.defineProperty(window, 'innerWidth', {
     value: lebar,
@@ -97,13 +118,13 @@ describe('PanelSimulasiRouting (D13)', () => {
   });
 
   it('berlabel hipotesis sejak awal dan tombol mati sebelum model dipilih', () => {
-    render(<PanelSimulasiRouting models={[MODEL]} />);
+    render(<PanelDenganState models={[MODEL]} />);
     expect(screen.getByText('Hipotesis keputusan awal — bukan jalur aktual')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Jalankan Simulasi' })).toBeDisabled();
   });
 
   it('mengirim masukan terbatas dan menampilkan urutan, gugur, catatan', async () => {
-    render(<PanelSimulasiRouting models={[MODEL]} />);
+    render(<PanelDenganState models={[MODEL]} />);
     fireEvent.click(screen.getByLabelText(/Vision/));
     await pilihModelDanJalankan();
 
@@ -127,16 +148,39 @@ describe('PanelSimulasiRouting (D13)', () => {
   });
 
   it('hasil dibersihkan saat masukan berubah', async () => {
-    render(<PanelSimulasiRouting models={[MODEL]} />);
+    render(<PanelDenganState models={[MODEL]} />);
     await pilihModelDanJalankan();
     await waitFor(() => expect(screen.getByText('Provider A')).toBeInTheDocument());
     fireEvent.click(screen.getByLabelText(/Streaming/));
     expect(screen.queryByText('Provider A')).toBeNull();
   });
 
+  it('audit tahap 3: ubah masukan saat lari berjalan melepas tombol (tidak macet)', async () => {
+    let selesaikan!: (v: SimulasiRoutingHasil) => void;
+    simulateMock.mockImplementationOnce(
+      () => new Promise<SimulasiRoutingHasil>((res) => { selesaikan = res; }),
+    );
+    render(<PanelDenganState models={[MODEL]} />);
+    const trigger = screen.getByText('-- Pilih Model --').closest('button');
+    fireEvent.click(trigger!);
+    fireEvent.click(await screen.findByRole('option', { name: /gpt-5/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Jalankan Simulasi' }));
+    // Lari berjalan: tombol terkunci indikator.
+    expect(screen.getByRole('button', { name: 'Jalankan Simulasi' })).toBeDisabled();
+    // Masukan berubah membatalkan lari — tombol wajib bebas lagi
+    // walau janji lari lama belum selesai.
+    fireEvent.click(screen.getByLabelText(/Streaming/));
+    expect(screen.getByRole('button', { name: 'Jalankan Simulasi' })).not.toBeDisabled();
+    // Jawaban lari lama yang tiba belakangan tidak tampil dan
+    // tidak mengunci ulang tombol.
+    await act(async () => { selesaikan(HASIL); });
+    expect(screen.queryByText('Provider A')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Jalankan Simulasi' })).not.toBeDisabled();
+  });
+
   it('galat server ditampilkan, bukan hasil karangan', async () => {
     simulateMock.mockRejectedValueOnce(new Error('mesin tidak terpasang'));
-    render(<PanelSimulasiRouting models={[MODEL]} />);
+    render(<PanelDenganState models={[MODEL]} />);
     await pilihModelDanJalankan();
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(/Simulasi gagal/),

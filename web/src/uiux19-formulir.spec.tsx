@@ -416,7 +416,7 @@ describe('B-1044 — penjaga lapis 1: submit ganda hanya memanggil API sekali', 
         rule={rule}
         models={models}
         providers={[prov('prov-1', 'OpenAI'), prov('prov-2', 'Anthropic')]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     // W-01 (Polesan #9): Drawer dirender lewat portal ke document.body,
@@ -474,7 +474,7 @@ describe('B-1044 — penjaga lapis 1: submit ganda hanya memanggil API sekali', 
         rule={rule}
         models={[model]}
         providers={[PROVIDER]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const form = document.getElementById('edit-routing-rule-form')!;
@@ -505,7 +505,7 @@ describe('B-1044 — penjaga lapis 1: submit ganda hanya memanggil API sekali', 
         onClose={vi.fn()}
         models={[model]}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     // Pilih model target lewat Select primitif.

@@ -10,6 +10,12 @@ import type { Provider } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { t as terjemah } from '../../lib/bahasa/inti';
 import { RUTE } from '../../lib/navigasi';
+import {
+  statusKesehatanEfektif,
+  usePenandaKesehatanBelumTerverifikasi,
+  usePengukuranKesehatan,
+  latensiKesehatanEfektif,
+} from '../../lib/kesehatanPenyedia';
 
 export interface ProviderHealthMatrixProps {
   providers: Provider[];
@@ -69,6 +75,8 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
   menyegarkan = false,
 }) => {
   const { t } = useBahasa();
+  const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const pengukuranKesehatan = usePengukuranKesehatan();
   return (
     // Tinjauan CodeRabbit PR #281: tanpa redaman opacity-60 saat
     // menyegarkan (kontras text-text-muted jatuh ke ±2,93:1); keadaan
@@ -133,15 +141,16 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
             // penyedia aktif yang belum pernah diuji
             // (last_health_status kosong/belum-dikenal) bersifat netral
             // 'Belum Diuji' — bukan 'unhealthy'/'Terganggu'.
-            const statusKey = !p.enabled
-              ? 'disabled'
-              : p.last_health_status === 'healthy'
-              ? 'healthy'
-              : p.last_health_status === 'degraded'
-              ? 'degraded'
-              : p.last_health_status === 'unhealthy'
-              ? 'unhealthy'
-              : 'neutral';
+            // Ronde 13 temuan 5 (sapuan): status efektif
+            // sama dengan kartu Penyedia.
+            const statusEfektif = statusKesehatanEfektif(p, penandaKesehatan, pengukuranKesehatan);
+            const statusKey =
+              statusEfektif === 'healthy' ||
+              statusEfektif === 'degraded' ||
+              statusEfektif === 'unhealthy' ||
+              statusEfektif === 'disabled'
+                ? statusEfektif
+                : 'neutral';
 
             const protocolLabel = getProtocolBadge(p.kind);
 
@@ -177,8 +186,8 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                         layanan — "Terganggu · 0 ms" terbaca sebagai penyedia
                         super cepat. Latensi hanya tampil bila probe terakhir
                         mendapat jawaban (sehat/terdegradasi). */}
-                    {p.last_latency_ms != null && (statusKey === 'healthy' || statusKey === 'degraded')
-                      ? ` · ${p.last_latency_ms} ms`
+                    {latensiKesehatanEfektif(p, pengukuranKesehatan) != null && (statusKey === 'healthy' || statusKey === 'degraded')
+                      ? ` · ${latensiKesehatanEfektif(p, pengukuranKesehatan)} ms`
                       : ''}
                   </p>
                 </div>

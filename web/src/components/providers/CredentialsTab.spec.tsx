@@ -156,7 +156,7 @@ describe('CredentialsTab — nama aksesibel textarea OAuth (B-907)', () => {
   it('textarea tempel URL/kode bernama "Salin URL redirect atau kode otorisasi"', async () => {
     render(
       <CredentialsTab
-        selectedProvider={PROVIDER}
+        selectedProvider={{ ...PROVIDER, kind: 'google', base_url: 'https://daily-cloudcode-pa.googleapis.com' } as unknown as Provider}
         credentials={[]}
         oauthSessions={[SESI_OAUTH]}
         handleToggleKey={vi.fn()}
@@ -252,7 +252,11 @@ describe('CredentialsTab — tablist sub-tab autentikasi inline (B-1878)', () =>
   it('sub-tab aktif ber-aria-selected true, yang lain false, dan berganti saat diklik', () => {
     render(
       <CredentialsTab
-        selectedProvider={PROVIDER}
+        selectedProvider={{
+          ...PROVIDER,
+          name: 'openai-main',
+          base_url: 'https://api.openai.com/v1',
+        }}
         credentials={[]}
         oauthSessions={[]}
         handleToggleKey={vi.fn()}
@@ -488,12 +492,12 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
       },
     }) as unknown as typeof ApiClient;
 
-  const renderTab = (apiKuota: ReturnType<typeof buatApiKuota>) =>
+  const renderTab = (apiKuota: ReturnType<typeof buatApiKuota>, sesiId = 'sesi-1') =>
     render(
       <CredentialsTab
         selectedProvider={PROVIDER}
         credentials={[]}
-        oauthSessions={[SESI_OAUTH]}
+        oauthSessions={[{ ...SESI_OAUTH, id: sesiId } as unknown as OAuthSession]}
         handleToggleKey={vi.fn()}
         handleDeleteKey={vi.fn()}
         loadProviderDetails={vi.fn(async () => {})}
@@ -505,9 +509,9 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
     );
 
   it('cabang memuat kuota terumumkan lewat role=status aria-live=polite', async () => {
-    renderTab(buatApiKuota(vi.fn(() => new Promise(() => {}))));
+    renderTab(buatApiKuota(vi.fn(() => new Promise(() => {}))), 'sesi-kuota-memuat');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     const memuat = await screen.findByText('Memuat kuota…');
     expect(memuat).toHaveAttribute('role', 'status');
@@ -515,9 +519,9 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
   });
 
   it('cabang sukses kuota berada di dalam live region sopan', async () => {
-    renderTab(buatApiKuota(vi.fn(async () => KUOTA_OK)));
+    renderTab(buatApiKuota(vi.fn(async () => KUOTA_OK)), 'sesi-kuota-sukses');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     const isi = await screen.findByText('Tidak ada grup kuota pada respons ini.');
     const region = isi.closest('[role="status"]');
@@ -532,9 +536,10 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
           throw new Error('jaringan putus');
         }),
       ),
+      'sesi-kuota-galat',
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     const galat = await screen.findByText('Gagal memuat kuota; coba lagi');
     expect(galat).toHaveAttribute('role', 'alert');
@@ -841,10 +846,11 @@ describe('CredentialsTab — lantai tombol keadaan kosong (B-1853) & tombol mata
     const kelas = tombol.className.split(/\s+/);
     expect(kelas).toContain('min-h-[44px]');
     expect(kelas).toContain('min-w-[44px]');
-    expect(kelas).toContain('sm:min-h-0');
-    expect(kelas).toContain('sm:min-w-0');
-    expect(kelas).toContain('sm:h-7');
-    expect(kelas).toContain('sm:w-7');
+    // Audit tahap 3: penyusutan desktop hanya pointer-fine.
+    expect(kelas).toContain('sm:pointer-fine:min-h-0');
+    expect(kelas).toContain('sm:pointer-fine:min-w-0');
+    expect(kelas).toContain('sm:pointer-fine:h-7');
+    expect(kelas).toContain('sm:pointer-fine:w-7');
     // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama B-1683).
     expect(kelas).not.toContain('min-h-[28px]');
     expect(kelas).not.toContain('min-w-[28px]');
@@ -868,10 +874,10 @@ describe('CredentialsTab — lantai tombol keadaan kosong (B-1853) & tombol mata
     // (48px) menjaga teks mulai di luar jangkauan hitbox. Desktop:
     // tombol 28px + right-1 = 32px ≤ pr-9 (36px).
     expect(kelas).toContain('pr-12');
-    expect(kelas).toContain('sm:pr-9');
+    expect(kelas).toContain('sm:pointer-fine:pr-9');
     expect(kelas).not.toContain('pr-9');
     expect(kelas).toContain('min-h-[44px]');
-    expect(kelas).toContain('sm:min-h-[38px]');
+    expect(kelas).toContain('sm:pointer-fine:min-h-[38px]');
   });
 });
 
@@ -894,5 +900,205 @@ describe('CredentialsTab — visibilitas kunci direset saat formulir ditutup (B-
     expect(ambilKunci().type).toBe('password');
     const tombolMata = screen.getByRole('button', { name: 'Tampilkan kunci API' });
     expect(tombolMata).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+// Blacksmith Homebody-z ronde 14 temuan 1.
+describe('CredentialsTab — Gemini biasa bawaan API key (ronde 14)', () => {
+  const buatApi = () => ({
+    credentials: {
+      setEgressPool: vi.fn(async () => ({})),
+      create: vi.fn(async () => ({})),
+    },
+    providers: {
+      setCredentialStrategy: vi.fn(async () => ({})),
+      refreshOAuth: vi.fn(async () => ({})),
+      oauthSessionQuota: vi.fn(async () => ({})),
+      toggleOAuthSession: vi.fn(async () => ({})),
+      deleteOAuthSession: vi.fn(async () => ({})),
+      oauthExchange: vi.fn(async () => ({ account_email: 'a@example.com' })),
+    },
+  }) as unknown as typeof ApiClient;
+  const renderTab = (provider: Provider, api: typeof ApiClient) =>
+    render(
+      <CredentialsTab
+        selectedProvider={provider}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={api}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  it('Gemini endpoint resmi: tambah API key via credentials.create, bukan OAuth', async () => {
+    const api = buatApi();
+    const gemini = {
+      ...PROVIDER, id: 'prov-gemini-r14', name: 'google-gemini',
+      display_name: 'Google Gemini', kind: 'google',
+      base_url: 'https://generativelanguage.googleapis.com',
+    } as unknown as Provider;
+    renderTab(gemini, api);
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    const kunci = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(kunci, { target: { value: 'kunci-gemini-uji' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Simpan/ }));
+    await waitFor(() =>
+      expect(api.credentials.create).toHaveBeenCalledWith(
+        'prov-gemini-r14',
+        expect.objectContaining({ api_key: 'kunci-gemini-uji' }),
+      ),
+    );
+    expect(api.providers.oauthExchange).not.toHaveBeenCalled();
+  });
+
+  it('Antigravity tetap bawaan OAuth', () => {
+    const api = buatApi();
+    const antigravity = {
+      ...PROVIDER, id: 'prov-agy-r14', name: 'antigravity-deepmind',
+      display_name: 'Google Antigravity', kind: 'google',
+      base_url: 'https://daily-cloudcode-pa.googleapis.com',
+    } as unknown as Provider;
+    renderTab(antigravity, api);
+    expect(
+      screen.getByRole('button', { name: /Hubungkan Akun Google Pertama/ }),
+    ).toBeInTheDocument();
+  });
+});
+
+// Blacksmith Homebody-z ronde 15 temuan 2+3.
+describe('CredentialsTab — tab OAuth Gemini + nama tampilan (ronde 15)', () => {
+  const buatApi = () => ({
+    credentials: {
+      setEgressPool: vi.fn(async () => ({})),
+      create: vi.fn(async () => ({})),
+    },
+    providers: {
+      setCredentialStrategy: vi.fn(async () => ({})),
+      refreshOAuth: vi.fn(async () => ({})),
+      oauthSessionQuota: vi.fn(async () => ({})),
+      toggleOAuthSession: vi.fn(async () => ({})),
+      deleteOAuthSession: vi.fn(async () => ({})),
+      oauthExchange: vi.fn(async () => ({ account_email: 'a@example.com' })),
+    },
+  }) as unknown as typeof ApiClient;
+  const gemini = {
+    ...PROVIDER, id: 'prov-gemini-r15', name: 'google-gemini',
+    display_name: 'Gemini migrasi Antigravity', kind: 'google',
+    base_url: 'https://generativelanguage.googleapis.com',
+  } as unknown as Provider;
+  const renderTab = (api: typeof ApiClient, provider: Provider = gemini) =>
+    render(
+      <CredentialsTab
+        selectedProvider={provider}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={api}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  it('nama tampilan Antigravity tidak memaksa OAuth; tab OAuth mengirim oauthExchange', async () => {
+    const api = buatApi();
+    renderTab(api);
+    // Bawaan API key walau display_name menyebut Antigravity.
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Masuk OAuth/ }));
+    const input = screen.getByLabelText('Salin URL redirect atau kode otorisasi');
+    fireEvent.change(input, {
+      target: { value: 'http://localhost:4567/?code=4/0A-r15' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Verifikasi & Hubungkan Akun/ }));
+    await waitFor(() =>
+      expect(api.providers.oauthExchange).toHaveBeenCalledWith(
+        'prov-gemini-r15',
+        expect.objectContaining({ code: expect.stringContaining('4/0A-r15') }),
+      ),
+    );
+    expect(api.credentials.create).not.toHaveBeenCalled();
+  });
+
+  it('Gemini bernama normal: tablist + panduan OAuth + draf terpisah (ronde 16)', () => {
+    const api = buatApi();
+    const geminiNormal = {
+      ...gemini,
+      id: 'prov-gemini-r16',
+      display_name: 'Google Gemini',
+    } as Provider;
+    renderTab(api, geminiNormal);
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    const kunci = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(kunci, { target: { value: 'kunci-gemini-r16' } });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Masuk OAuth/ }));
+    expect(screen.getByRole('tab', { name: /Kunci API Manual/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Masuk OAuth/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Antigravity Tambahan/)).toBeNull();
+    const portal = screen.getByRole('link', { name: /Buka Portal/ });
+    expect(portal.getAttribute('href')).toContain('accounts.google.com/o/oauth2');
+    expect(portal.getAttribute('href')).not.toContain('aistudio.google.com');
+
+    fireEvent.change(
+      screen.getByLabelText('Salin URL redirect atau kode otorisasi'),
+      { target: { value: 'http://localhost:4567/?code=4/0A-r16' } },
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API Manual/ }));
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toHaveValue(
+      'kunci-gemini-r16',
+    );
+  });
+});
+
+// Blacksmith ronde 17 temuan 2.
+describe('CredentialsTab — portal OAuth hostname kapital (ronde 17)', () => {
+  it('tab OAuth tidak tampil dan kode tidak tersimpan sebagai API key', () => {
+    const api = {
+      credentials: {
+        setEgressPool: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({})),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+        oauthExchange: vi.fn(async () => ({ account_email: 'a@example.com' })),
+      },
+    } as unknown as typeof ApiClient;
+    const provider = {
+      ...PROVIDER, id: 'prov-agy-kapital', name: 'antigravity-deepmind',
+      display_name: 'Google Antigravity', kind: 'google',
+      base_url: 'https://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+    } as unknown as Provider;
+    render(
+      <CredentialsTab
+        selectedProvider={provider}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={api}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    expect(screen.queryByRole('tab', { name: /Masuk OAuth/ })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Google OAuth tidak tersedia/);
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toBeInTheDocument();
+    expect(api.credentials.create).not.toHaveBeenCalled();
+    expect(api.providers.oauthExchange).not.toHaveBeenCalled();
   });
 });

@@ -42,7 +42,7 @@ describe('CreateRuleDrawer — disclosure Pengaturan Lanjutan (B-858)', () => {
         onClose={vi.fn()}
         models={[]}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const pemicu = screen.getByRole('button', { name: /Pengaturan Lanjutan/ });
@@ -60,7 +60,7 @@ describe('CreateRuleDrawer — disclosure Pengaturan Lanjutan (B-858)', () => {
 describe('CreateRuleDrawer — galat inline terhubung field (B-926)', () => {
   it('kirim tanpa model: Select Target Model ber-aria-invalid + pesan terhubung', async () => {
     render(
-      <CreateRuleDrawer isOpen onClose={vi.fn()} models={[]} providers={[]} onSuccess={vi.fn()} />,
+      <CreateRuleDrawer isOpen onClose={vi.fn()} models={[]} providers={[]} onReconcile={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Buat Aturan|Simpan/ }));
     const pemicu = await screen.findByLabelText(/Target Model/);
@@ -108,7 +108,7 @@ describe('CreateRuleDrawer — submit tertahan saat kolom angka tak sah (FE-21)'
         onClose={vi.fn()}
         models={MODELS as never}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     await isiComboSah();
@@ -127,7 +127,7 @@ describe('CreateRuleDrawer — submit tertahan saat kolom angka tak sah (FE-21)'
         onClose={vi.fn()}
         models={MODELS as never}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     await isiComboSah();
@@ -144,7 +144,7 @@ describe('CreateRuleDrawer — submit tertahan saat kolom angka tak sah (FE-21)'
         onClose={vi.fn()}
         models={MODELS as never}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     // Pilih model target agar jalur model_only sah selain kolom ini.
@@ -177,7 +177,7 @@ describe('CreateRuleDrawer — galat pemetaan provider terhubung field (B-926)',
         onClose={vi.fn()}
         models={[modelTanpaProv as never]}
         providers={[prov as never]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     // Pilih model.
@@ -192,5 +192,111 @@ describe('CreateRuleDrawer — galat pemetaan provider terhubung field (B-926)',
     const terhubung = pemicu.getAttribute('aria-describedby');
     expect(terhubung).toBeTruthy();
     expect(document.getElementById(terhubung as string)?.textContent).toMatch(/tidak memetakan model/i);
+  });
+});
+
+// Ronde 6 temuan 2+4: penyelesaian Buat Aturan lama
+// tidak mengosongkan draf drawer berikutnya dan
+// indikator simpan sesi baru tidak terkunci warisan.
+describe('CreateRuleDrawer — draf baru vs penyelesaian lama (ronde 6)', () => {
+  it('selesai A sesudah B terisi: draf B utuh, B tidak tertutup, tombol B aktif', async () => {
+    let selesaikan!: (v: never) => void;
+    vi.mocked(api.routing.create).mockImplementationOnce(
+      () => new Promise((res) => { selesaikan = res as (v: never) => void; }),
+    );
+    const onClose = vi.fn();
+    const onReconcile = vi.fn();
+    const models = [{
+      id: 'm-1', model_id: 'gpt-5', display_name: 'GPT-5', capabilities: [],
+      enabled: true, routing_priority: 0, created_at: '', updated_at: '', providers: [],
+    }];
+    const props = { onClose, models: models as never, providers: [], onReconcile };
+    const { rerender } = render(<CreateRuleDrawer isOpen {...props} />);
+    fireEvent.change(screen.getByLabelText(/Nama Aturan/), { target: { value: 'aturan-a' } });
+    fireEvent.click(screen.getByLabelText(/Target Model/));
+    fireEvent.click(await screen.findByRole('option', { name: /GPT-5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    expect(api.routing.create).toHaveBeenCalledTimes(1);
+
+    rerender(<CreateRuleDrawer isOpen={false} {...props} />);
+    rerender(<CreateRuleDrawer isOpen {...props} />);
+    fireEvent.change(screen.getByLabelText(/Nama Aturan/), { target: { value: 'draf-b' } });
+    expect(screen.getByRole('button', { name: /Simpan Aturan/ })).not.toBeDisabled();
+
+    const { act } = await import('@testing-library/react');
+    await act(async () => { selesaikan({ id: 'r-a' } as never); });
+    expect(screen.getByLabelText(/Nama Aturan/)).toHaveValue('draf-b');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onReconcile).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 7+10 (sapuan).
+describe('CreateRuleDrawer — rekonsiliasi galat + dedup dijelaskan (ronde 8)', () => {
+  const modelsR8 = [{
+    id: 'm-1', model_id: 'gpt-5', display_name: 'GPT-5', capabilities: [],
+    enabled: true, routing_priority: 0, created_at: '', updated_at: '', providers: [],
+  }];
+  const isiSah = async (nama: string) => {
+    fireEvent.change(screen.getByLabelText(/Nama Aturan/), {
+      target: { value: nama },
+    });
+    fireEvent.click(screen.getByLabelText(/Target Model/));
+    fireEvent.click(await screen.findByRole('option', { name: /GPT-5/ }));
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.routing.create).mockClear();
+    vi.mocked(api.routing.create).mockResolvedValue({ id: 'rule-uji' } as never);
+  });
+
+  it('temuan 7: create menolak — onReconcile tepat sekali, drawer tidak ditutup sebagai sukses', async () => {
+    vi.mocked(api.routing.create).mockRejectedValueOnce(
+      new Error('respons hilang'),
+    );
+    const onClose = vi.fn();
+    const onReconcile = vi.fn();
+    render(
+      <CreateRuleDrawer
+        isOpen
+        onClose={onClose}
+        models={modelsR8 as never}
+        providers={[]}
+        onReconcile={onReconcile}
+      />,
+    );
+    await isiSah('aturan-r8-galat');
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    await waitFor(() => expect(onReconcile).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Nama Aturan/)).toHaveValue('aturan-r8-galat');
+  });
+
+  it('temuan 10: submit identik kedua selagi POST pertama berjalan — ditolak dengan penjelasan, tanpa POST/rekonsiliasi kedua', async () => {
+    let selesaikan!: (v: never) => void;
+    vi.mocked(api.routing.create).mockImplementationOnce(
+      () => new Promise((res) => { selesaikan = res as (v: never) => void; }),
+    );
+    const onReconcile = vi.fn();
+    const props = {
+      onClose: vi.fn(),
+      models: modelsR8 as never,
+      providers: [],
+      onReconcile,
+    };
+    const { rerender } = render(<CreateRuleDrawer isOpen {...props} />);
+    await isiSah('aturan-r8-dedup');
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    expect(api.routing.create).toHaveBeenCalledTimes(1);
+    // Batal + buka lagi, isi payload identik, submit lagi.
+    rerender(<CreateRuleDrawer isOpen={false} {...props} />);
+    rerender(<CreateRuleDrawer isOpen {...props} />);
+    await isiSah('aturan-r8-dedup');
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    expect(api.routing.create).toHaveBeenCalledTimes(1);
+    expect(onReconcile).not.toHaveBeenCalled();
+    const { act } = await import('@testing-library/react');
+    await act(async () => { selesaikan({ id: 'r-r8' } as never); });
+    expect(onReconcile).toHaveBeenCalledTimes(1);
   });
 });

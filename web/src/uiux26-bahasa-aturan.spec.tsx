@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
 import { EditRuleDrawer } from './components/routing/EditRuleDrawer';
-import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
+import { CircuitBreakersPanel } from './components/health/CircuitBreakersPanel';
 import type { Model, Provider, RoutingRule } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
 import { bacaSumber as baca } from './test/mock-bersama';
@@ -135,7 +135,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
         onClose={vi.fn()}
         models={[]}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const pemicu = screen.getByRole('button', { name: /Pengaturan Lanjutan/ });
@@ -156,7 +156,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
         rule={RULE_UJI}
         models={[MODEL_UJI]}
         providers={[PROVIDER_UJI]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const pemicu = screen.getByRole('button', { name: /Pengaturan Lanjutan/ });
@@ -182,7 +182,7 @@ const propsPanelDasar = {
 
 describe('B-1228: status panel sirkuit memakai "Status sirkuit"', () => {
   it('sumber: "Status breaker" hilang; kedua kalimat "Status sirkuit" tampil utuh', () => {
-    const src = baca('components/routing/CircuitBreakersPanel.tsx');
+    const src = baca('components/health/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('Status breaker');
     expect(src).toContain('perutean.statusSirkuitDimuat'); expect(kamusId['perutean.statusSirkuitDimuat']).toContain('Status sirkuit sedang dimuat; belum ada keadaan yang bisa dinyatakan.');
     expect(src).toContain('perutean.statusSirkuitGagal'); expect(kamusId['perutean.statusSirkuitGagal']).toContain('Status sirkuit gagal dimuat; keadaan sirkuit belum bisa dinyatakan normal maupun terganggu.');

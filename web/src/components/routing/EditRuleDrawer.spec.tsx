@@ -14,6 +14,15 @@ const payloadStore = {
   update: null as Record<string, unknown> | null,
 };
 
+// Ronde 8 temuan 7: update dapat dikendalikan per uji
+// (galat transport) tanpa mengubah perilaku bawaan.
+const mockUpdate = vi.fn(
+  async (_id: string, data: Record<string, unknown>) => {
+    payloadStore.update = data;
+    return { id: _id };
+  },
+);
+
 vi.mock('../../api/client', async () => {
   const { ApiErrorMock } = await import('../../test/mock-bersama');
   return {
@@ -24,10 +33,8 @@ vi.mock('../../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       routing: {
-        update: vi.fn(async (_id: string, data: Record<string, unknown>) => {
-          payloadStore.update = data;
-          return { id: _id };
-        }),
+        update: (id: string, data: Record<string, unknown>) =>
+          mockUpdate(id, data),
       },
     },
   };
@@ -110,7 +117,7 @@ describe('EditRuleDrawer — ikatan provider & max_attempts (V-FF-01/V-FF-10)', 
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -144,7 +151,7 @@ describe('EditRuleDrawer — penjaga simpan saat sumber gagal (B-490)', () => {
         rule={RULE}
         models={[]}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
         sumberGagal="model (jaringan putus)"
       />
     );
@@ -165,7 +172,7 @@ describe('EditRuleDrawer — penjaga simpan saat sumber gagal (B-490)', () => {
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
         sumberGagal={null}
       />
     );
@@ -183,7 +190,7 @@ describe('EditRuleDrawer — disclosure Pengaturan Lanjutan (B-858)', () => {
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
     const pemicu = screen.getByRole('button', { name: /Pengaturan Lanjutan/ });
@@ -230,7 +237,7 @@ describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', 
         rule={RULE_COMBO}
         models={[MODEL, MODEL2]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
     const attempts = await screen.findByLabelText('Anggaran Percobaan');
@@ -250,7 +257,7 @@ describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', 
         rule={RULE_COMBO}
         models={[MODEL, MODEL2]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
     await screen.findByLabelText('Anggaran Percobaan');
@@ -268,7 +275,7 @@ describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', 
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
     fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
@@ -294,7 +301,7 @@ describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', 
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
     fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
@@ -321,7 +328,7 @@ describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', 
         rule={RULE_COMBO}
         models={[MODEL, MODEL2]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
     const attempts = await screen.findByLabelText('Anggaran Percobaan');
@@ -346,7 +353,7 @@ describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', 
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
     fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
@@ -369,7 +376,7 @@ describe('EditRuleDrawer — galat inline terhubung field (B-926)', () => {
         rule={{ ...RULE, match_model_id: '' }}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     fireEvent.click(await screen.findByRole('button', { name: /simpan perubahan/i }));
@@ -413,7 +420,7 @@ describe('EditRuleDrawer — deskripsi otomatis mengikuti target baru (PR-I4)', 
         rule={rule}
         models={[model]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     await screen.findByDisplayValue('aturan-multi');
@@ -459,7 +466,7 @@ describe('EditRuleDrawer — deskripsi otomatis ronde 3 (PR-I4)', () => {
           rule={rule}
           models={[MODEL]}
           providers={PROVIDERS}
-          onSuccess={vi.fn()}
+          onReconcile={vi.fn()}
         />,
       );
       const nama = await screen.findByDisplayValue('aturan-multi');
@@ -494,7 +501,7 @@ describe('EditRuleDrawer — deskripsi otomatis ronde 3 (PR-I4)', () => {
         rule={rule}
         models={[MODEL, modelLain]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     await screen.findByDisplayValue('aturan-multi');
@@ -512,5 +519,131 @@ describe('EditRuleDrawer — deskripsi otomatis ronde 3 (PR-I4)', () => {
     expect(payloadStore.update).toMatchObject({ provider_ids: [] });
     expect(String(payloadStore.update?.description)).not.toContain('provider-a');
     expect(String(payloadStore.update?.description)).toContain('Combo');
+  });
+});
+
+// Ronde 6 temuan 3: array models baru (reload sesudah
+// hapus penyedia) tidak menginisialisasi ulang draf.
+describe('EditRuleDrawer — draf vs reload models (ronde 6)', () => {
+  it('models array baru isi identik: draf nama bertahan', async () => {
+    const props = {
+      isOpen: true, onClose: vi.fn(), rule: RULE, providers: PROVIDERS,
+      onReconcile: vi.fn(),
+    };
+    const { rerender } = render(<EditRuleDrawer {...props} models={[MODEL]} />);
+    const nama = await screen.findByDisplayValue('aturan-multi');
+    fireEvent.change(nama, { target: { value: 'draf-operator' } });
+    rerender(<EditRuleDrawer {...props} models={[{ ...MODEL }]} />);
+    expect(screen.getByDisplayValue('draf-operator')).toBeInTheDocument();
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 7.
+describe('EditRuleDrawer — rekonsiliasi galat transport (ronde 8)', () => {
+  it('temuan 7: update menolak (respons hilang) — onReconcile tepat sekali, drawer tidak ditutup, draf utuh', async () => {
+    mockUpdate.mockClear();
+    mockUpdate.mockRejectedValueOnce(new Error('respons hilang'));
+    const onClose = vi.fn();
+    const onReconcile = vi.fn();
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={onClose}
+        rule={RULE}
+        models={[MODEL]}
+        providers={PROVIDERS}
+        onReconcile={onReconcile}
+      />,
+    );
+    const nama = await screen.findByDisplayValue('aturan-multi');
+    fireEvent.change(nama, { target: { value: 'aturan-r8' } });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => expect(onReconcile).toHaveBeenCalledTimes(1));
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('aturan-r8')).toBeInTheDocument();
+  });
+});
+
+
+// Blacksmith Homebody-z ronde 13 temuan 8.
+describe('EditRuleDrawer — deskripsi otomatis penyedia terhapus (ronde 13)', () => {
+  beforeEach(() => { payloadStore.update = null; });
+
+  it('penyedia rujukan deskripsi dihapus selagi drawer terbuka: deskripsi dibangun ulang, ikatan+bobot lain utuh', async () => {
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-a',
+    };
+    render(
+      <EditRuleDrawer isOpen onClose={vi.fn()} rule={rule}
+        models={[MODEL]} providers={PROVIDERS} onReconcile={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { act } = await import('@testing-library/react');
+    act(() => {
+      umumkanEntitasTerhapus('penyedia', 'prov-a', identitasSesiKini());
+    });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => expect(payloadStore.update).not.toBeNull());
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji',
+      provider_ids: ['prov-b'],
+      weights: { 'prov-b': 7 },
+    });
+  });
+
+  it('deskripsi kustom menyebut penyedia terhapus tidak ditimpa', async () => {
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] catatan operator soal provider-a',
+    };
+    render(
+      <EditRuleDrawer isOpen onClose={vi.fn()} rule={rule}
+        models={[MODEL]} providers={PROVIDERS} onReconcile={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { act } = await import('@testing-library/react');
+    act(() => {
+      umumkanEntitasTerhapus('penyedia', 'prov-a', identitasSesiKini());
+    });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => expect(payloadStore.update).not.toBeNull());
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] catatan operator soal provider-a',
+      provider_ids: ['prov-b'],
+    });
+  });
+});
+
+// Blacksmith Homebody-z ronde 14 temuan 9.
+describe('EditRuleDrawer — deskripsi otomatis penyedia terhapus sebelum drawer dibuka (ronde 14)', () => {
+  beforeEach(() => { payloadStore.update = null; });
+
+  it('hapus sebelum drawer dibuka: deskripsi dibangun ulang, bobot B utuh', async () => {
+    const { catatPenyediaTerhapusDeskripsi } = await import('./types');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    catatPenyediaTerhapusDeskripsi(identitasSesiKini(), 'prov-a', 'provider-a');
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-a',
+      providers: [{ provider_id: 'prov-b', position: 0, weight: 7 }],
+    };
+    render(
+      <EditRuleDrawer isOpen onClose={vi.fn()} rule={rule}
+        models={[MODEL]} providers={[PROVIDERS[1]]} onReconcile={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => expect(payloadStore.update).not.toBeNull());
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji',
+      provider_ids: ['prov-b'],
+      weights: { 'prov-b': 7 },
+    });
   });
 });

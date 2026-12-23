@@ -1,5 +1,6 @@
 import React from 'react';
-import type { Credential, EgressPool, OAuthSession, KuotaSesi } from '../../types';
+import type { Credential, EgressPool, OAuthSession } from '../../types';
+import type { KeadaanKuotaSesi } from './types';
 import { KuotaSesiPanel } from './KuotaSesiPanel';
 import { Badge } from '../common/Badge';
 import { Select } from '../common/Select';
@@ -13,6 +14,7 @@ import {
   Gauge,
 } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { useIdsPoolSedangDihapus } from '../../lib/pendingOperasiModul';
 
 // B-1904 R7 CredentialsTab tahap 2: pool sesi OAuth (termasuk panel
 // kuota per sesi) diekstrak dari CredentialsTab.tsx — isi JSX pindah
@@ -25,18 +27,28 @@ export interface KartuSesiOAuthProps {
   currentStrategy: 'round_robin' | 'priority';
   peringkatCadangan: Map<string, number>;
   formatExpiry: (expiresAtStr?: string) => { text: string; color: string } | null;
-  isRefreshingOAuth: string | null;
-  kuotaPerSesi: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
-  togglingSessionId: string | null;
-  deletingSessionId: string | null;
+  refreshingOAuthIds: ReadonlySet<string>;
+  kuotaPerSesi: Record<string, KeadaanKuotaSesi>;
+  togglingSessionIds: ReadonlySet<string>;
+  deletingSessionIds: ReadonlySet<string>;
   poolsTerkunci: boolean;
-  egressPendingId: string | null;
+  egressPendingIds: ReadonlySet<string>;
   egressPools: EgressPool[];
   handleToggleOAuthSession: (session: OAuthSession) => Promise<void>;
   handleRefreshOAuthSession: (sessionId: string) => Promise<void>;
   handleMuatKuota: (sessionId: string, refresh: boolean) => Promise<void>;
   handleDeleteOAuthSession: (session: OAuthSession) => Promise<void>;
-  handleUpdateAccountEgress: (credId: string, poolId: string | null) => Promise<void>;
+  // Review 6464864035: argumen ketiga adalah assignment yang
+  // selector ini sendiri tampilkan (session.egress_pool_id)
+  // — pembanding konflik antrean wajib dari sumber yang
+  // operator lihat, bukan daftar kredensial yang dimuat
+  // terpisah dan bisa lebih lama assignment-nya.
+  handleUpdateAccountEgress: (
+    credId: string,
+    poolId: string | null,
+    terlihat: string | null | undefined,
+    sesiPemilikId: string | null,
+  ) => Promise<void>;
 }
 
 export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
@@ -45,12 +57,12 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
   currentStrategy,
   peringkatCadangan,
   formatExpiry,
-  isRefreshingOAuth,
+  refreshingOAuthIds,
   kuotaPerSesi,
-  togglingSessionId,
-  deletingSessionId,
+  togglingSessionIds,
+  deletingSessionIds,
   poolsTerkunci,
-  egressPendingId,
+  egressPendingIds,
   egressPools,
   handleToggleOAuthSession,
   handleRefreshOAuthSession,
@@ -59,6 +71,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
   handleUpdateAccountEgress,
 }) => {
   const { t } = useBahasa();
+  const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
   return (
     <>
       {/* POOL 1: OAuth Sessions (Google Antigravity & Multi-Account OAuth) */}
@@ -77,7 +90,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
           <div className="space-y-2">
             {oauthSessions.map((session, index: number) => {
               const expiry = formatExpiry(session.expires_at);
-              const isRefreshing = isRefreshingOAuth === session.id;
+              const isRefreshing = refreshingOAuthIds.has(session.id);
               const kuota = kuotaPerSesi[session.id];
 
               return (
@@ -100,7 +113,12 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       : 'border-border/60 bg-bg-surface-2/20'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2.5">
+                  {/* Review 6459848875: kepala kartu tersusun vertikal
+                      sebelum breakpoint sm — kelompok aksi lima tombol
+                      berlantai 44px butuh ≥252px, melebihi isi kartu
+                      ±228px pada viewport 320px, sehingga baris
+                      mendatar membuatnya melampaui kartu. */}
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       {/* B-1437: backend tidak pernah menerbitkan avatar_url —
                           avatar selalu inisial huruf dari email akun. */}
@@ -164,15 +182,26 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       </div>
                     </div>
 
-                    {/* Actions: Siaga Toggle, Refresh Now, Delete */}
-                    <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                    {/* Actions: Siaga Toggle, Refresh Now, Delete.
+                        Review 6458630649: seluruh tombol aksi baris
+                        ini berlantai sentuh 44px (min-h/min-w) di
+                        layar kecil dan pointer kasar; penyusutan
+                        desktop hanya pointer halus
+                        (sm:pointer-fine:min-h-0/min-w-0, pola audit
+                        tahap 3 tombol mata CredentialsTab).
+                        Review 6459848875: kelompok ini boleh
+                        membungkus (flex-wrap, tanpa shrink-0) bila
+                        ruang masih kurang sesudah susunan vertikal
+                        pra-sm di atas — lantai 44px kelima tombol
+                        dipertahankan, yang mengalah susunannya. */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <button
                         type="button"
                         onClick={() => handleToggleOAuthSession(session)}
-                        disabled={togglingSessionId === session.id}
+                        disabled={togglingSessionIds.has(session.id) || deletingSessionIds.has(session.id)}
                         title={session.enabled ? t('penyedia.alihkanSiagaTitle') : t('penyedia.aktifkanAkun')}
                         aria-label={session.enabled ? t('penyedia.nonaktifkanOauthSiagaAria') : t('penyedia.aktifkanOauthAria')}
-                        className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                        className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 disabled:opacity-50 disabled:cursor-not-allowed ${
                           session.enabled
                             ? 'bg-bg-surface border-border text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/30'
                             : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
@@ -187,24 +216,29 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRefreshOAuthSession(session.id)}
-                        disabled={isRefreshing}
+                        disabled={isRefreshing || deletingSessionIds.has(session.id)}
                         title={t('penyedia.segarkanTokenTitle')}
                         aria-label={t('penyedia.segarkanTokenTitle')}
-                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
                       </button>
 
-                      {/* Kuota: klik pertama memuat (cache backend), sesudah
-                          data tampil tombol yang sama menjadi Segarkan
-                          (refresh=true) — satu tombol, bukan dua. */}
+                      {/* Kuota (review 6457592944): dua aksi TERPISAH.
+                          Tombol Kuota selalu lookup cache-eligible
+                          (refresh=false) — termasuk sesudah hasil awet
+                          tampil, hasil lama tidak menghilangkan jalur
+                          cache itu. Sesudah data tampil, tombol
+                          Segarkan terpisah menawarkan refresh upstream
+                          eksplisit (refresh=true). Label/title/aria
+                          kedua aksi menyebut jalurnya masing-masing. */}
                       <button
                         type="button"
-                        onClick={() => void handleMuatKuota(session.id, Boolean(kuota?.data))}
-                        disabled={kuota?.memuat}
-                        title={kuota?.data ? t('penyedia.segarkanKuotaUpstream') : t('penyedia.lihatKuotaAkun')}
-                        aria-label={kuota?.data ? t('penyedia.segarkanKuotaAkunAria', { email: session.account_email }) : t('penyedia.lihatKuotaAkunAria', { email: session.account_email })}
-                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                        onClick={() => void handleMuatKuota(session.id, false)}
+                        disabled={kuota?.memuat || deletingSessionIds.has(session.id)}
+                        title={t('penyedia.muatKuotaCache')}
+                        aria-label={t('penyedia.muatKuotaCacheAria', { email: session.account_email })}
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
                       >
                         {kuota?.memuat ? (
                           <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" aria-hidden="true" />
@@ -212,17 +246,33 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                           <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                         <span className="text-label font-medium hidden sm:inline">
-                          {kuota?.data ? t('penyedia.segarkan') : t('penyedia.kuota')}
+                          {t('penyedia.kuota')}
                         </span>
                       </button>
+
+                      {kuota?.data && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMuatKuota(session.id, true)}
+                          disabled={kuota?.memuat || deletingSessionIds.has(session.id)}
+                          title={t('penyedia.segarkanKuotaUpstream')}
+                          aria-label={t('penyedia.segarkanKuotaAkunAria', { email: session.account_email })}
+                          className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${kuota?.memuat ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
+                          <span className="text-label font-medium hidden sm:inline">
+                            {t('penyedia.segarkan')}
+                          </span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
                         onClick={() => handleDeleteOAuthSession(session)}
-                        disabled={deletingSessionId === session.id}
+                        disabled={deletingSessionIds.has(session.id)}
                         title={t('penyedia.hapusAkunPoolTitle')}
                         aria-label={t('penyedia.hapusOauthPoolAria')}
-                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/30 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/30 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -235,19 +285,20 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
                       {t('penyedia.jalurKeluarProksiLabel')}
                     </span>
-                    <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === session.credential_id}>
+                    <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingIds.has(session.credential_id)}>
                       <Select
-                        disabled={poolsTerkunci}
+                        disabled={poolsTerkunci || deletingSessionIds.has(session.id)}
                         variant="compact"
                         className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                         aria-label={t('penyedia.jalurKeluarUntukAkunAria', { email: session.account_email || t('penyedia.akunGoogle') })}
                         value={session.egress_pool_id || ''}
-                        onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
+                        onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null, session.egress_pool_id ?? null, session.id)}
                         placeholder={t('penyedia.ikutiPenyediaLangsung')}
                         options={[
                           { value: '', label: t('penyedia.ikutiPenyediaLangsung') },
                           ...egressPools.map((ep) => ({
                             value: ep.id,
+                        disabled: idsPoolSedangDihapus.has(ep.id),
                             label: `${ep.name} (${ep.kind.toUpperCase()})`,
                             description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
                           })),
@@ -261,11 +312,40 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       tombol Kuota diklik untuk sesi ini. */}
                   {kuota && (
                     <div className="mt-2.5 pt-2.5 border-t border-border/40">
-                      {kuota.galat ? (
-                        <div className="p-2 rounded-lg border text-label leading-relaxed bg-red-500/10 text-red-400 border-red-500/30" role="alert">
+                      {/* Review 6457592944: hasil tampil dipertahankan
+                          selama lookup berikutnya berjalan dan bila
+                          lookup itu gagal — galat tampil sebagai
+                          pemberitahuan di atas panel lama (berlabel
+                          waktu ambilnya), bukan menggantikannya. */}
+                      {kuota.galat && (
+                        <div className={`p-2 rounded-lg border text-label leading-relaxed bg-red-500/10 text-red-400 border-red-500/30 ${kuota.data ? 'mb-2.5' : ''}`} role="alert">
                           {t('penyedia.gagalMuatKuotaCoba')}
                         </div>
-                      ) : kuota.data ? (
+                      )}
+                      {/* Review 6458630649: percobaan terakhir gagal
+                          di dalam DTO (HTTP 200 berstatus galat
+                          upstream) — snapshot usable terakhir tetap
+                          tampil di bawah berstempel diambil_pada-nya,
+                          kegagalannya berlabel jujur di sini, bukan
+                          menggantikan snapshot itu. Gaya kotak
+                          mengikuti PesanStatusKuota: gangguan jalur
+                          egress amber, galat akun/upstream merah. */}
+                      {kuota.percobaanGagal && kuota.data && (
+                        <div
+                          className={`p-2 rounded-lg border text-label leading-relaxed mb-2.5 ${
+                            kuota.percobaanGagal.status === 'egress_tidak_tersedia'
+                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                              : 'bg-red-500/10 text-red-400 border-red-500/30'
+                          }`}
+                          role="alert"
+                        >
+                          {t('penyedia.kuotaPercobaanTerakhirGagal')}
+                          {kuota.percobaanGagal.pesan
+                            ? ` ${kuota.percobaanGagal.pesan}`
+                            : ''}
+                        </div>
+                      )}
+                      {kuota.data ? (
                         // B-1007: hasil kuota sukses tiba asinkron
                         // sesudah klik — bungkus panel dalam live
                         // region sopan (role="status" +
@@ -275,9 +355,9 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         <div role="status" aria-live="polite">
                           <KuotaSesiPanel data={kuota.data} />
                         </div>
-                      ) : (
+                      ) : !kuota.galat ? (
                         <p role="status" aria-live="polite" className="text-label text-text-muted">{t('penyedia.memuatKuota')}</p>
-                      )}
+                      ) : null}
                     </div>
                   )}
                 </div>

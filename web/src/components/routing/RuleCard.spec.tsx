@@ -263,3 +263,24 @@ describe('RuleCard rantai cadangan berlabel peran (D09)', () => {
     expect(screen.queryByText(/^T\d+:/)).not.toBeInTheDocument();
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 11.
+describe('RuleCard — Hapus nonaktif selagi simpan berjalan (ronde 8)', () => {
+  it('temuan 11: isSaving → Hapus disabled sama seperti Ubah/Penyedia', () => {
+    render(
+      <RuleCard
+        rule={buatRule('priority')}
+        models={[]}
+        providers={[]}
+        onEdit={vi.fn()}
+        onConfigureProviders={vi.fn()}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+        isSaving
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: /Hapus aturan/ }),
+    ).toBeDisabled();
+  });
+});

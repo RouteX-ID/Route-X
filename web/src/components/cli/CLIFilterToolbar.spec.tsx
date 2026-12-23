@@ -1,3 +1,4 @@
+// Audit tahap 3: lantai desktop 34px hanya pointer-fine (selaras pengunci B-1834).
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { CLIFilterToolbar } from './CLIFilterToolbar';
@@ -104,7 +105,7 @@ describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
     renderToolbar('installed');
     const cari = screen.getByRole('textbox', { name: 'Cari alat CLI' });
     expect(cari.className.split(/\s+/)).toContain('min-h-[44px]');
-    expect(cari.className.split(/\s+/)).toContain('sm:min-h-[34px]');
+    expect(cari.className.split(/\s+/)).toContain('sm:pointer-fine:min-h-[34px]');
   });
 
   // B-1834 (triase VL PR #70-72): pemicu filter 44px di ponsel,
@@ -119,7 +120,7 @@ describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
     });
     const kelas = pemicu.className.split(/\s+/);
     expect(kelas).toContain('min-h-[44px]');
-    expect(kelas).toContain('sm:min-h-[34px]');
+    expect(kelas).toContain('sm:pointer-fine:min-h-[34px]');
     expect(kelas).not.toContain('min-h-[34px]');
     expect(kelas).not.toContain('min-h-[32px]');
   });

@@ -360,3 +360,239 @@ describe('PricingDrawer — normalisasi koma desimal (FE-19, PR-F6)', () => {
     }
   });
 });
+
+// Ronde 6 temuan 6: harga pemetaan yang DELETE
+// penyedia/pemetaannya berjalan tidak dipasang lewat
+// pintu katalog; DELETE batal membuka kembali.
+describe('PricingDrawer — penjaga DELETE (ronde 6)', () => {
+  it('hapusPemetaan berjalan: tombol nonaktif, nol POST; lepas membuka', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'hapusPemetaan', identitasSesiKini(), MAPPING.provider_id, MAPPING.id,
+    );
+    act(() => { result.current.mulai(kunci); });
+    try {
+      renderDrawer();
+      await screen.findByText(/platform\.claude\.com/);
+      fireEvent.change(screen.getByLabelText(/Input \(USD/), { target: { value: '2' } });
+      fireEvent.change(screen.getByLabelText(/Output \(USD/), { target: { value: '10' } });
+      const tombol = screen.getByRole('button', { name: /Pasang harga/ });
+      expect(tombol).toBeDisabled();
+      fireEvent.click(tombol);
+      expect(mockSetPrice).not.toHaveBeenCalled();
+      act(() => { result.current.selesai(kunci); });
+      expect(tombol).not.toBeDisabled();
+    } finally {
+      act(() => { result.current.selesai(kunci); });
+    }
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 1+7+8.
+describe('PricingDrawer — kunci penerus, draf beku, harga efektif dibuka ulang (ronde 7)', () => {
+  const isiHarga = (input: string, output: string) => {
+    fireEvent.change(screen.getByLabelText(/Input \(USD/), {
+      target: { value: input },
+    });
+    fireEvent.change(screen.getByLabelText(/Output \(USD/), {
+      target: { value: output },
+    });
+  };
+  const klikPasang = () =>
+    fireEvent.click(screen.getByRole('button', { name: /Pasang harga/ }));
+
+  it('temuan 7: draf beku selama POST sesi drawer ini, aktif lagi sesudah galat', async () => {
+    let tolak!: (e: Error) => void;
+    mockSetPrice.mockImplementation(
+      () =>
+        new Promise((_res, rej) => {
+          tolak = rej;
+        }),
+    );
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('5', '25');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(/Input \(USD/)).toBeDisabled();
+    expect(screen.getByLabelText(/Output \(USD/)).toBeDisabled();
+    // Tombol Pakai acuan tidak dapat dipakai selama
+    // penyegaran (panel acuan menampilkan status memuat).
+    const tombolPakai = screen.queryByRole('button', {
+      name: /Pakai harga acuan/,
+    });
+    expect(tombolPakai === null || tombolPakai.hasAttribute('disabled')).toBe(
+      true,
+    );
+    await act(async () => {
+      tolak(new Error('gagal'));
+    });
+    expect(screen.getByLabelText(/Input \(USD/)).not.toBeDisabled();
+    expect(screen.getByLabelText(/Input \(USD/)).toHaveValue('5');
+  });
+
+  it('temuan 8: drawer dibuka ulang selagi POST berjalan — harga efektif terbarui, draf baru bertahan', async () => {
+    let selesaikanPost!: () => void;
+    mockSetPrice.mockImplementation(
+      () =>
+        new Promise<Price>((res) => {
+          selesaikanPost = () => res(HARGA_BERLAKU);
+        }),
+    );
+    const hargaBaru: Price = {
+      ...HARGA_BERLAKU,
+      id: 'price-3',
+      input_per_1m_usd: '7',
+      output_per_1m_usd: '35',
+      effective_from: '2026-09-03T00:00:00Z',
+    };
+    let riwayatBaru = false;
+    mockHistory.mockImplementation(async () => ({
+      items: riwayatBaru
+        ? [hargaBaru, HARGA_BERLAKU]
+        : [HARGA_BERLAKU, HARGA_LAMA],
+    }));
+    const pertama = renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('7', '35');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(1);
+    // Tutup + buka lagi (instance baru) selagi POST tertahan;
+    // GET riwayat sesi baru selesai dengan harga lama.
+    pertama.unmount();
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('9', '45');
+    riwayatBaru = true;
+    await act(async () => {
+      selesaikanPost();
+    });
+    // Harga efektif sesi aktif terbarui dari POST pendahulu…
+    expect(await screen.findByText('$7 / 1M token')).toBeTruthy();
+    // …tanpa menghapus draf baru sesi ini.
+    expect(screen.getByLabelText(/Input \(USD/)).toHaveValue('9');
+    expect(screen.getByLabelText(/Output \(USD/)).toHaveValue('45');
+  });
+
+  it('temuan 1: muat konfirmasi simpan A selesai sesudah simpan B mulai — simpan C ditolak sampai B selesai', async () => {
+    const penyelesaiPost: Array<() => void> = [];
+    mockSetPrice.mockImplementation(
+      () =>
+        new Promise<Price>((res) => {
+          penyelesaiPost.push(() => res(HARGA_BERLAKU));
+        }),
+    );
+    let selesaikanMuatA!: () => void;
+    let jumlahMuat = 0;
+    mockHistory.mockImplementation(() => {
+      jumlahMuat += 1;
+      if (jumlahMuat === 2) {
+        return new Promise((res) => {
+          selesaikanMuatA = () =>
+            res({ items: [HARGA_BERLAKU, HARGA_LAMA] });
+        });
+      }
+      return Promise.resolve({ items: [HARGA_BERLAKU, HARGA_LAMA] });
+    });
+    const sesiA = renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('5', '25');
+    klikPasang();
+    await act(async () => {
+      penyelesaiPost[0]();
+    });
+    // Muat konfirmasi A tertahan; sesi drawer baru
+    // memulai simpan B.
+    sesiA.unmount();
+    const sesiB = renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('6', '30');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      selesaikanMuatA();
+    });
+    // Konfirmasi A selesai tidak melepas kunci B:
+    // sesi ketiga tetap ditolak.
+    sesiB.unmount();
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    isiHarga('8', '40');
+    klikPasang();
+    expect(mockSetPrice).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      penyelesaiPost[1]();
+    });
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 4.
+describe('PricingDrawer — harga lama tak dinyatakan efektif selama penyegaran (ronde 8)', () => {
+  it('temuan 4: POST berhasil, GET riwayat+acuan tertahan — tak ada klaim harga lama/tanpa biaya; harga baru tampil, draf penerus utuh', async () => {
+    const hargaBaru: Price = {
+      ...HARGA_BERLAKU,
+      id: 'price-9',
+      input_per_1m_usd: '7',
+      output_per_1m_usd: '35',
+      effective_from: '2026-09-03T00:00:00Z',
+    };
+    let jumlahRiwayat = 0;
+    let selesaikanRiwayat!: (v: { items: Price[] }) => void;
+    let selesaikanAcuan!: (v: ReferencePrice) => void;
+    mockHistory.mockImplementation(() => {
+      jumlahRiwayat += 1;
+      if (jumlahRiwayat === 1) {
+        return Promise.resolve({ items: [HARGA_BERLAKU, HARGA_LAMA] });
+      }
+      return new Promise<{ items: Price[] }>((res) => {
+        selesaikanRiwayat = res;
+      });
+    });
+    let jumlahAcuan = 0;
+    mockReference.mockImplementation(() => {
+      jumlahAcuan += 1;
+      if (jumlahAcuan === 1) return Promise.resolve(ACUAN_TERSEDIA);
+      return new Promise<ReferencePrice>((res) => {
+        selesaikanAcuan = res;
+      });
+    });
+    mockSetPrice.mockResolvedValue(hargaBaru);
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    expect(screen.getAllByText('$2 / 1M token').length).toBeGreaterThanOrEqual(1);
+    fireEvent.change(screen.getByLabelText(/Input \(USD/), {
+      target: { value: '7' },
+    });
+    fireEvent.change(screen.getByLabelText(/Output \(USD/), {
+      target: { value: '35' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Pasang harga/ }));
+    // POST selesai, penyegaran tertahan: panel tidak
+    // mengklaim harga lama $2 sebagai efektif.
+    await waitFor(() => expect(jumlahRiwayat).toBe(2));
+    expect(screen.queryByText('$2 / 1M token')).toBeNull();
+    expect(screen.queryByText(/tanpa biaya/i)).toBeNull();
+    // Tombol Pakai acuan tidak dapat dipakai selama
+    // penyegaran (panel acuan menampilkan status memuat).
+    const tombolPakai = screen.queryByRole('button', {
+      name: /Pakai harga acuan/,
+    });
+    expect(tombolPakai === null || tombolPakai.hasAttribute('disabled')).toBe(
+      true,
+    );
+    // Draf penerus tetap bisa disunting selama penyegaran.
+    fireEvent.change(screen.getByLabelText(/Input \(USD/), {
+      target: { value: '9' },
+    });
+    await act(async () => {
+      selesaikanRiwayat({ items: [hargaBaru, HARGA_BERLAKU] });
+      selesaikanAcuan(ACUAN_TERSEDIA);
+    });
+    expect(await screen.findByText('$7 / 1M token')).toBeTruthy();
+    expect(screen.getByLabelText(/Input \(USD/)).toHaveValue('9');
+  });
+});

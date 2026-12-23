@@ -152,12 +152,13 @@ describe('ronde 3 — sisa CredentialsTab: RefreshCw + lantai tombol form inline
       '<RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />',
     );
     expect(sumber).toContain(
-      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-bg-surface-2',
+      // Audit tahap 3: lantai desktop hanya pointer-fine.
+      'px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[30px] text-xs rounded-lg bg-bg-surface-2',
     );
     // B-1853: "Simpan Kredensial" naik ke lantai tombol primer
     // formulir desktop 38px (dulu 30px); "Batal" tetap 30px.
     expect(sumber).toContain(
-      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs rounded-lg bg-accent',
+      'px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs rounded-lg bg-accent',
     );
   });
 });

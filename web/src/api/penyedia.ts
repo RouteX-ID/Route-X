@@ -114,21 +114,36 @@ export const grupProviders = {
       `/api/admin/upstreams/providers/${encodeURIComponent(id)}/oauth/sessions/${encodeURIComponent(sessionId)}`,
       { method: 'DELETE' }
     ),
-  // Kuota per sesi OAuth: refresh=false memakai cache backend bila ada;
-  // refresh=true memaksa pengambilan segar dari upstream. Nilai boolean
+  // Kuota per sesi OAuth: refresh=false memakai cache backend bila ada
+  // (cache kosong / hasil gagal tak tersimpan tetap memanggil upstream,
+  // review 6454452066); refresh=true memaksa pengambilan segar. Nilai boolean
   // ditulis literal sesudah "?" mengikuti pola observability/summary —
   // ekspresi kondisional yang memuat "?" di dalam ${} memutus literal
   // URL sebelum kurungnya tertutup dan gerbang yatim (B-314) tidak lagi
   // mengenali panggilan ini sebagai pemanggil endpoint-nya.
-  oauthSessionQuota: (id: string, sessionId: string, refresh = false) =>
+  // Review 6452445830: signal identitas per muat dari pemanggil
+  // — GET ber-signal melewati dedup request.ts, sehingga muat
+  // kuota epoch baru tidak meminjam promise GET identik epoch
+  // lama (galat pra-reload tidak muncul lagi lewat dedup).
+  // Signal itu tidak pernah diabort pemanggil; penyelesaian
+  // tetap dinilai cek generasi+epoch di CredentialsTab.
+  oauthSessionQuota: (id: string, sessionId: string, refresh = false, signal?: AbortSignal) =>
     request<KuotaSesi>(
-      `/api/admin/upstreams/providers/${encodeURIComponent(id)}/oauth/sessions/${encodeURIComponent(sessionId)}/quota?refresh=${refresh}`
+      `/api/admin/upstreams/providers/${encodeURIComponent(id)}/oauth/sessions/${encodeURIComponent(sessionId)}/quota?refresh=${refresh}`,
+      { signal }
     ),
 };
 
 export const grupCredentials = {
-  list: (providerId: string) =>
-    request<{ items: Credential[] }>(`/api/admin/upstreams/providers/${encodeURIComponent(providerId)}/credentials`),
+  // Sapuan review 6467147286: signal opsional untuk bacaan
+  // assignment yang menjadi prasyarat kesegaran cek konflik
+  // pilihan egress tertunda — GET ber-signal melewati dedup
+  // request.ts, jadi bacaan itu tidak meminjam promise daftar
+  // yang mulai berjalan sebelum konsol lain mengubah
+  // assignment. Signal tidak pernah diabort pemanggil; tanpa
+  // signal perilaku dedup lama tetap untuk bacaan tampilan.
+  list: (providerId: string, signal?: AbortSignal) =>
+    request<{ items: Credential[] }>(`/api/admin/upstreams/providers/${encodeURIComponent(providerId)}/credentials`, { signal }),
   create: (providerId: string, data: { label: string; api_key: string; expires_at?: string; egress_pool_id?: string | null }) =>
     request<Credential>(`/api/admin/upstreams/providers/${encodeURIComponent(providerId)}/credentials`, {
       method: 'POST',

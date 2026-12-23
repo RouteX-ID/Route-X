@@ -14,6 +14,7 @@ import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { useSubmitProviderBaru } from '../../lib/useSubmitProviderBaru';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import {
   NavLangkahTambahProvider,
   SeksiLangkahTambahProvider,
@@ -36,6 +37,13 @@ export interface CreateProviderModalProps {
   // provider/pool berjalan atas data yang tidak ada.
   isProvidersError?: boolean;
   isPoolsError?: boolean;
+  // Ronde 10 temuan 8/10.
+  daftarBelumTermuat?: boolean;
+  daftarPoolBelumTermuat?: boolean;
+  // Ronde 12 temuan 1: metadata daftar penyedia untuk
+  // penjaga target berversi di hook submit.
+  providersTerpotong?: boolean;
+  providersVersiPermintaan?: number;
   loadData: () => Promise<void>;
   handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
   toast: {
@@ -49,21 +57,36 @@ export interface CreateProviderModalProps {
   };
   api: typeof apiClient;
   targetProviderOverride?: Provider | null;
+  // Review 6445528173: diteruskan ke useSubmitProviderBaru —
+  // tambah kredensial ke provider lama menginvalidasi hasil
+  // uji model halaman untuk provider itu.
+  onMutasiKonfigurasiProvider?: (providerId: string) => void;
 }
+
+// Ronde 12 temuan 7: default daftar stabil — array baru
+// tiap render pada pemakaian mandiri tanpa prop memicu
+// efek validasi berulang.
+const DAFTAR_PROVIDER_KOSONG: Provider[] = [];
+const DAFTAR_POOL_KOSONG: EgressPool[] = [];
 
 export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   isOpen,
   onClose,
   selectedPreset: initialPreset,
-  providers = [],
-  egressPools = [],
+  providers = DAFTAR_PROVIDER_KOSONG,
+  egressPools = DAFTAR_POOL_KOSONG,
   isProvidersError = false,
   isPoolsError = false,
+  daftarBelumTermuat = false,
+  daftarPoolBelumTermuat = false,
+  providersTerpotong = false,
+  providersVersiPermintaan = 0,
   loadData,
   toast,
   handleOpenDrawer,
   api,
   targetProviderOverride,
+  onMutasiKonfigurasiProvider,
 }) => {
   const { t, tJamak } = useBahasa();
   const { confirmModal } = useToast();
@@ -83,6 +106,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     setAccountLabelEdit,
     authTab,
     setAuthTab,
+    bolehOAuthGoogle,
     quickApiKey,
     setQuickApiKey,
     showApiKey,
@@ -91,6 +115,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     authExtractedToken,
     authExtractionHint,
     socketPingStatus,
+    socketTesting,
+    socketTestingTarget,
     selectedEgressPoolId,
     setSelectedEgressPoolId,
     syncAfterSave,
@@ -109,8 +135,19 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     handleTestSocket,
     switchToCreateNew,
     switchAddToPool,
+    hapusTargetJikaCocok,
+    batalkanGenerasiWisaya,
     effectiveApiKey,
+    dapatSinkron,
+    akanSinkron,
+    poolYatim,
+    targetHilang,
+    percobaanGagal,
+    urlSocket,
+    suksesSebagian,
     sumberGagalModal,
+    targetAtauPoolSedangDihapus,
+    submitTertahan,
     handleSubmit,
   } = useSubmitProviderBaru({
     isOpen,
@@ -119,17 +156,42 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     providers,
     isProvidersError,
     isPoolsError,
+    daftarBelumTermuat,
+    daftarPoolBelumTermuat,
+    providersTerpotong,
+    providersVersiPermintaan,
+    egressPools,
     loadData,
     handleOpenDrawer,
     toast,
     api,
     targetProviderOverride,
+    onMutasiKonfigurasiProvider,
     t,
     tJamak,
     confirmModal,
   });
 
   const isAddToPoolMode = modalMode === 'add_to_pool' && !!targetExistingProvider;
+
+  // Sapuan review Blacksmith PR h-black01#1 ronde 4
+  // temuan 2 + ronde 5 temuan 3/4: wisaya hanya tertutup
+  // bila target AKTIFNYA penyedia yang DELETE-nya
+  // terkonfirmasi — override awal yang sudah ditinggalkan
+  // (berpindah preset/entitas baru) tidak menutup wisaya
+  // dan tidak membuang drafnya. Target terhapus selalu
+  // dibersihkan agar tombol kembali ke pool itu tidak
+  // hidup lagi; generasi dibatalkan sinkron sebelum
+  // tutup agar penyelesaian simpan lama tidak membuka
+  // drawer penyedia terhapus.
+  useEntitasTerhapus('penyedia', (id) => {
+    hapusTargetJikaCocok(id);
+    if (!isOpen) return;
+    if (isAddToPoolMode && targetExistingProvider?.id === id) {
+      batalkanGenerasiWisaya();
+      onClose();
+    }
+  });
 
   // B-1235 (Putaran Bersih UI/UX #27): penjaga tutup keluarga
   // B-1053 — efek baruBuka di useSubmitProviderBaru membersihkan kunci + menimpa
@@ -178,11 +240,20 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   React.useEffect(() => {
     if (isOpen) setLangkahAktif(0);
   }, [isOpen]);
-  // Galat validasi tampil dekat isian di langkah Sambungkan;
-  // penanda aktif ikut kembali ke sana agar galat tidak terlewat.
+  // Ronde 12 temuan 7: penanda aktif hanya kembali ke
+  // Sambungkan pada percobaan submit yang gagal validasi
+  // — penyegaran pesan galat sesudahnya tidak merebut
+  // langkah yang dipilih operator.
   React.useEffect(() => {
-    if (galatProvider || galatToken) setLangkahAktif(1);
-  }, [galatProvider, galatToken]);
+    if (percobaanGagal > 0) setLangkahAktif(1);
+  }, [percobaanGagal]);
+  // Ronde 9 temuan 6: sukses sebagian (penyedia tercipta,
+  // autentikasi gagal) kembali ke langkah Sambungkan —
+  // draf kredensial tetap tampil untuk disimpan ulang ke
+  // target baru, bukan dibuang penutupan modal.
+  React.useEffect(() => {
+    if (suksesSebagian > 0) setLangkahAktif(1);
+  }, [suksesSebagian]);
   const keLangkah = (indeks: IndeksLangkah) => {
     setLangkahAktif(indeks);
     const judul = document.getElementById(idJudulLangkah(indeks));
@@ -204,6 +275,25 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       maxWidth="xl"
       footer={
         <>
+          {targetHilang && (
+            <p role="alert" className="text-label text-status-error mr-auto">
+              {t('penyedia.targetTidakTersedia', {
+                nama:
+                  targetExistingProvider?.display_name ||
+                  targetExistingProvider?.name ||
+                  '',
+              })}
+            </p>
+          )}
+          {submitTertahan && (
+            <p role="status" className="text-label text-text-muted mr-auto">
+              {t(
+                isAddToPoolMode
+                  ? 'penyedia.kredensialSedangDisimpan'
+                  : 'penyedia.operasiSedangBerjalan',
+              )}
+            </p>
+          )}
           <Button variant="ghost" onClick={handleClose} disabled={isSaving} className="min-h-[44px] sm:min-h-[38px]">
             {t('penyedia.batal')}
           </Button>
@@ -212,7 +302,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             variant="primary"
             form="create-provider-form"
             isLoading={isSaving}
-            disabled={sumberGagalModal != null}
+            disabled={sumberGagalModal != null || daftarBelumTermuat || poolYatim || targetHilang || targetAtauPoolSedangDihapus || submitTertahan}
             icon={isAddToPoolMode ? <Plus className="w-4 h-4" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
             title={isAddToPoolMode ? t('penyedia.tambahAkunPoolTitle') : t('penyedia.simpanPenyediaTitle')}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"
@@ -240,9 +330,18 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             </button>
           </div>
         )}
+        {daftarBelumTermuat && !sumberGagalModal && (
+          <div role="status" className="text-xs text-text-secondary border border-border/60 bg-bg-surface-1/40 rounded-lg p-3">
+            {t('penyedia.memuatDaftar')}
+          </div>
+        )}
         <NavLangkahTambahProvider langkahAktif={langkahAktif} keLangkah={keLangkah} />
 
         <SeksiLangkahTambahProvider indeks={0} langkahAktif={langkahAktif}>
+        {/* Ronde 6 temuan 1: kontrol preset/mode nonaktif
+            selama simpan (kontrak B-1918) — handler di
+            hook juga menolak alih mode/preset. */}
+        <fieldset disabled={isSaving || daftarBelumTermuat} className="min-w-0 border-0 p-0 m-0">
         <PemilihPresetProvider
           currentPreset={currentPreset}
           showPresetPicker={showPresetPicker}
@@ -253,10 +352,20 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           switchToCreateNew={switchToCreateNew}
           switchAddToPool={switchAddToPool}
         />
+        </fieldset>
         </SeksiLangkahTambahProvider>
 
         <SeksiLangkahTambahProvider indeks={1} langkahAktif={langkahAktif}>
+        {/* Ronde 7 temuan 7: seluruh kontrol pembentuk
+            payload seksi Sambungkan beku selama submit
+            sesi wisaya ini; Select portal menerima
+            disabled eksplisit lewat prop. */}
+        <fieldset
+          disabled={isSaving}
+          className="min-w-0 border-0 p-0 m-0 space-y-4"
+        >
         <FieldRegistrasiProvider
+          disabled={isSaving}
           bagian="registrasi"
           isAddToPoolMode={isAddToPoolMode}
           currentPreset={currentPreset}
@@ -268,8 +377,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         <TabAutentikasiProvider
           authTab={authTab}
           setAuthTab={setAuthTab}
+          bolehOAuthGoogle={bolehOAuthGoogle}
           currentPreset={currentPreset}
-          baseUrl={newProv.base_url}
+          baseUrl={urlSocket}
           accountLabel={accountLabel}
           setAccountLabelEdit={setAccountLabelEdit}
           quickApiKey={quickApiKey}
@@ -277,14 +387,18 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           showApiKey={showApiKey}
           setShowApiKey={setShowApiKey}
           galatToken={galatToken}
+          kunciWajib={isAddToPoolMode}
+          kunciWajibTambahAkun={isAddToPoolMode}
           handleTestSocket={handleTestSocket}
           socketPingStatus={socketPingStatus}
+          socketTesting={socketTesting}
           authFallbackInput={authFallbackInput}
           handleFallbackInputChange={handleFallbackInputChange}
           authExtractedToken={authExtractedToken}
           authExtractionHint={authExtractionHint}
         >
           <FieldRegistrasiProvider
+            disabled={isSaving}
             bagian="egress"
             egressPools={egressPools}
             selectedEgressPoolId={selectedEgressPoolId}
@@ -293,6 +407,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         </TabAutentikasiProvider>
 
         <FieldRegistrasiProvider
+          disabled={isSaving}
           bagian="lanjutan"
           isAddToPoolMode={isAddToPoolMode}
           currentPreset={currentPreset}
@@ -302,12 +417,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           showAdvanced={showAdvanced}
           setShowAdvanced={setShowAdvanced}
         />
+        </fieldset>
         </SeksiLangkahTambahProvider>
 
         <SeksiLangkahTambahProvider indeks={2} langkahAktif={langkahAktif}>
-          {(effectiveApiKey || currentPreset?.authLoginType === 'local_socket') ? (
+          {dapatSinkron ? (
             <Checkbox
               id="syncModelsToggle"
+              disabled={isSaving}
               checked={syncAfterSave}
               onChange={(e) => setSyncAfterSave(e.target.checked)}
               label={t('penyedia.tarikModelOtomatis')}
@@ -320,6 +437,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         <SeksiLangkahTambahProvider indeks={3} langkahAktif={langkahAktif}>
           <VerifikasiTambahProvider
             socketPingStatus={socketPingStatus}
+            socketTesting={socketTestingTarget}
             adaGalat={galatProvider != null || galatToken}
             keLangkah={keLangkah}
           />
@@ -335,8 +453,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             kredensialTerisi={effectiveApiKey !== ''}
             egressPools={egressPools}
             selectedEgressPoolId={selectedEgressPoolId}
-            syncAfterSave={syncAfterSave}
+            syncAfterSave={akanSinkron}
             socketPingStatus={socketPingStatus}
+            socketTesting={socketTestingTarget}
           />
         </SeksiLangkahTambahProvider>
 

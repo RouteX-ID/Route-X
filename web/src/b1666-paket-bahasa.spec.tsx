@@ -51,9 +51,11 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
       "t('pengaturan.sistemSiapDicadangkan')",
     );
     expect(kamusId['pengaturan.sistemSiapDicadangkan']).toBe('Sistem siap dicadangkan');
-    // Tahap 2 Pantau: Perutean (Gateway) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.deskripsi'); expect(kamusId['perutean.deskripsi']).toContain('pantau pemutus sirkuit yang memutus rute');
+    // Refaktor UI/UX Des 2026: pemutus sirkuit pindah ke Kesehatan
+    // Sistem — deskripsi Perutean tidak lagi menjanjikan pemantauan
+    // sirkuit; padanan "rantai cadangan" (bukan "fallback") dikunci.
+    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.deskripsi'); expect(kamusId['perutean.deskripsi']).toContain('rantai cadangan saat penyedia gagal');
+    expect(kamusId['perutean.deskripsi']).not.toContain('pemutus sirkuit');
     // PR-I5: label kini kunci kamus; nilai id identik literal lama.
     expect(baca('pages/AuditLogs.tsx')).toContain(">{t('audit.agenPengguna')}</dt>");
     expect(kamusId['audit.agenPengguna']).toBe('Agen Pengguna');

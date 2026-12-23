@@ -9,7 +9,7 @@ import { CredentialsTab } from './components/providers/CredentialsTab';
 import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
 import { RateLimitCard } from './components/budgets/RateLimitCard';
 import { CreateRateLimitDrawer } from './components/budgets/CreateRateLimitDrawer';
-import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
+import { CircuitBreakersPanel } from './components/health/CircuitBreakersPanel';
 import { PricingDrawer } from './components/providers/PricingDrawer';
 import type { api as ApiClient } from './api/client';
 import type {
@@ -211,7 +211,7 @@ const PROVIDER_ANTIGRAVITY = {
   name: 'antigravity',
   display_name: 'Antigravity',
   kind: 'google',
-  base_url: 'https://api.example.com/v1',
+  base_url: 'https://daily-cloudcode-pa.googleapis.com',
   enabled: true,
   credential_strategy: 'round_robin',
   created_at: '2026-01-01T00:00:00Z',
@@ -454,7 +454,7 @@ const MODEL_CB: Model = {
 
 describe('B-1220: judul, aria-label, dan keadaan sehat pemutus sirkuit', () => {
   it('sumber: parenthetical Inggris dan "(Closed)" hilang; yang baru tampil', () => {
-    const src = baca('components/routing/CircuitBreakersPanel.tsx');
+    const src = baca('components/health/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('(Circuit Breakers)');
     expect(src).not.toContain('aria-label="Segarkan status circuit breakers"');
     expect(src).not.toContain('Seluruh Sirkuit Provider Normal (Closed)');

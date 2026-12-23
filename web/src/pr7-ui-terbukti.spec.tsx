@@ -140,7 +140,7 @@ describe('PR-7 Requests — refresh senyap vs muat-lebih (Blacksmith PR #140)', 
 describe('PR-7 CreateRuleDrawer — max_attempts sembunyi di combo (B-1893)', () => {
   it('mode combo: field Maksimal Percobaan tidak tampil, Anggaran Percobaan tampil', async () => {
     render(
-      <CreateRuleDrawer isOpen onClose={vi.fn()} models={[]} providers={[]} onSuccess={vi.fn()} />,
+      <CreateRuleDrawer isOpen onClose={vi.fn()} models={[]} providers={[]} onReconcile={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
     expect(screen.getByLabelText('Maksimal Percobaan')).toBeInTheDocument();

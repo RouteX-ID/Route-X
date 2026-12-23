@@ -1,6 +1,8 @@
 // Spec pengunci B-1090 (Putaran Bersih UI/UX #21) — keluarga
 // reset/toggle confirm-gated tanpa pending: Budgets.handleResetBudget,
 // RoutingRules.handleResetBreaker, Users.handleStatus.
+// (Refaktor UI/UX Des 2026: reset breaker pindah ke Kesehatan Sistem;
+// B1090-C/D kini mengunci ketiadaannya di Perutean.)
 //
 // Pola kanonis B-1050/B-1072: (lapis 1) REF sinkron per target SEBELUM
 // confirmModal; (lapis 2) state pending yang menonaktifkan tombol target
@@ -181,34 +183,28 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     d.resolve({});
   });
 
-  it('B1090-C RoutingRules.resetBreaker: dua klik DALAM SATU act -> reset 1x', async () => {
-    const d = tangguh<unknown>();
-    mockBreakerReset.mockImplementation(() => d.promise);
+  // B1090-C/D dulu mengunci penjaga reset breaker di halaman Perutean.
+  // Refaktor UI/UX Des 2026: panel pemutus sirkuit + handleResetBreaker
+  // pindah ke Kesehatan Sistem (WP1 mengunci B-1090 di sana). Di sini
+  // dikunci bahwa Perutean tidak lagi punya jalur reset sama sekali —
+  // breaker open di server tidak memunculkan tombol maupun konfirmasi.
+  it('B1090-C RoutingRules: breaker open di server -> tidak ada tombol Pulihkan, reset tak pernah terpanggil', async () => {
     bungkus(<RoutingRules />);
-    const tombol = await screen.findByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i });
-    act(() => {
-      fireEvent.click(tombol);
-      fireEvent.click(tombol);
-    });
-    await klikKonfirmasi(/Ya, Setel Ulang Pemutus Sirkuit/);
-    await waitFor(() => expect(mockBreakerReset).toHaveBeenCalledTimes(1));
-    d.resolve(undefined);
+    await screen.findByText('Belum Ada Aturan Perutean Aktif');
+    expect(screen.queryByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i })).not.toBeInTheDocument();
+    expect(mockBreakerReset).not.toHaveBeenCalled();
   });
 
-  it('B1090-D RoutingRules.resetBreaker SEQUENSIAL: klik -> konfirmasi -> klik lagi selagi reset menggantung -> tetap 1x, tombol nonaktif', async () => {
-    const d = tangguh<unknown>();
-    mockBreakerReset.mockImplementation(() => d.promise);
+  it('B1090-D RoutingRules: tanpa konfirmasi "Setel Ulang Pemutus Sirkuit" — jalur reset pindah ke Kesehatan Sistem', async () => {
     bungkus(<RoutingRules />);
-    const tombol = await screen.findByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i });
-    fireEvent.click(tombol);
-    await klikKonfirmasi(/Ya, Setel Ulang Pemutus Sirkuit/);
-    await waitFor(() => expect(mockBreakerReset).toHaveBeenCalledTimes(1));
-    expect(tombol.hasAttribute('disabled')).toBe(true);
-    fireEvent.click(tombol);
+    await screen.findByText('Belum Ada Aturan Perutean Aktif');
     await satuTick();
     expect(screen.queryByRole('button', { name: /Ya, Setel Ulang Pemutus Sirkuit/ })).not.toBeInTheDocument();
-    expect(mockBreakerReset).toHaveBeenCalledTimes(1);
-    d.resolve(undefined);
+    expect(screen.getByRole('link', { name: /Pemutus sirkuit ada di Kesehatan Sistem/ })).toHaveAttribute(
+      'href',
+      '#/system/health',
+    );
+    expect(mockBreakerReset).toHaveBeenCalledTimes(0);
   });
 
   it('B1090-E Users.status: dua klik DALAM SATU act -> update 1x', async () => {

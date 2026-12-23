@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { RoutingRule, Model, Provider } from '../../types';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
@@ -29,10 +29,19 @@ import {
   validasiAlias,
   type ComboPipeline,
 } from '../../lib/rulePipeline';
-import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly, adalahDeskripsiAutoModelOnly } from './types';
+import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly, adalahDeskripsiAutoModelOnly, daftarPenyediaTerhapusDeskripsi } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../../utils/error';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  turunkanIdsPendingOperasi,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 
 export interface EditRuleDrawerProps {
   isOpen: boolean;
@@ -40,7 +49,7 @@ export interface EditRuleDrawerProps {
   rule: RoutingRule | null;
   models: Model[];
   providers: Provider[];
-  onSuccess: () => void;
+  onReconcile: (sesiAsal?: string | null) => void;
   // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
   // induk — daftar kosong di drawer berarti belum terukur.
   sumberGagal?: string | null;
@@ -69,7 +78,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   rule,
   models,
   providers,
-  onSuccess,
+  onReconcile,
   sumberGagal,
   sumberBasi,
   sumberKosong,
@@ -100,6 +109,14 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   // dibangun ulang dari target baru saat simpan — bukan
   // mempertahankan target lama sebagai catatan kustom.
   const [deskripsiOtomatis, setDeskripsiOtomatis] = useState(false);
+  // Ronde 13 temuan 8: penyedia yang dirujuk deskripsi
+  // otomatis saat inisialisasi (id + nama; nama ditangkap
+  // karena daftar penyedia sesudah reload tidak lagi
+  // memuat yang terhapus).
+  const [rujukanDeskripsiAuto, setRujukanDeskripsiAuto] = useState<{
+    id: string;
+    nama: string;
+  } | null>(null);
   const [editVirtualAlias, setEditVirtualAlias] = useState('');
   const [editPipeline, setEditPipeline] = useState<ComboPipeline>(pipelineKosong());
   const [showEditAdvanced, setShowEditAdvanced] = useState(false);
@@ -149,9 +166,137 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   // CredentialsTab B-1236).
   const [initBaru, setInitBaru] = useState(false);
   const [potretAwal, setPotretAwal] = useState<string | null>(null);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 1: penyedia yang DELETE-nya terkonfirmasi
+  // selagi drawer terbuka dibersihkan dari target +
+  // ikatan tersimpan payload + daftar lokal — draf lain
+  // bertahan, ID terhapus tidak terkirim. Potret awal
+  // ikut disesuaikan agar pembersihan ini sendiri tidak
+  // terbaca sebagai edit operator.
+  const [penyediaTerhapus, setPenyediaTerhapus] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  useEntitasTerhapus('penyedia', (id) => {
+    setPenyediaTerhapus((prev) =>
+      prev.has(id) ? prev : new Set(prev).add(id),
+    );
+    setEditTargetProviderId((prev) => (prev === id ? '' : prev));
+    // Ronde 13 temuan 8: deskripsi otomatis yang masih
+    // menyebut penyedia terhapus ini dibangun ulang tanpa
+    // via-nya — providerDiubah TIDAK disentuh (flag itu
+    // juga mengatur penimpaan ikatan/bobot tersimpan).
+    // Deskripsi yang sudah disunting operator (tidak lagi
+    // bentuk otomatis persis) adalah kustom, tidak ditimpa.
+    let deskripsiBaru: string | null = null;
+    if (
+      deskripsiOtomatis &&
+      rujukanDeskripsiAuto?.id === id &&
+      editMode === 'model_only'
+    ) {
+      const namaModel = models.find(
+        (m) => m.id === editTargetModelId,
+      )?.model_id;
+      if (
+        namaModel &&
+        adalahDeskripsiAutoModelOnly(
+          editRuleForm.description.trim(),
+          namaModel,
+          rujukanDeskripsiAuto.nama,
+        )
+      ) {
+        const penyediaTersisa =
+          editTargetProviderId && editTargetProviderId !== id
+            ? providers.find((prov) => prov.id === editTargetProviderId)
+                ?.name
+            : undefined;
+        deskripsiBaru = bangunDeskripsiAutoModelOnly(
+          namaModel,
+          penyediaTersisa,
+        );
+        setEditRuleForm((prev) => ({
+          ...prev,
+          description: deskripsiBaru as string,
+        }));
+      }
+    }
+    setPotretAwal((prev) => {
+      if (prev === null) return prev;
+      try {
+        const potret = JSON.parse(prev) as {
+          tp?: string;
+          f?: { description?: string };
+        };
+        if (potret.tp !== id && deskripsiBaru === null) return prev;
+        return JSON.stringify({
+          ...potret,
+          tp: potret.tp === id ? '' : potret.tp,
+          ...(deskripsiBaru !== null && potret.f
+            ? { f: { ...potret.f, description: deskripsiBaru } }
+            : {}),
+        });
+      } catch {
+        return prev;
+      }
+    });
+  });
+  const providersTampil = providers.filter(
+    (prov) => !penyediaTerhapus.has(prov.id),
+  );
+  const modelsTampil = models.map((m) =>
+    m.providers?.some((mp) => penyediaTerhapus.has(mp.provider_id))
+      ? {
+          ...m,
+          providers: m.providers.filter(
+            (mp) => !penyediaTerhapus.has(mp.provider_id),
+          ),
+        }
+      : m,
+  );
+  // Sapuan ronde 5 temuan 4/6: generasi sesi drawer +
+  // simpan atas aturan yang DELETE-nya berjalan
+  // (registry modul) tidak diterbitkan.
+  const generasiLapisan = useGenerasiLapisan(isOpen, rule?.id ?? null, () =>
+    setIsSubmitting(false),
+  );
+  const pendingHapus = usePendingOperasiModul();
+  // Ronde 6 temuan 2: dedup simpan aturan yang sama
+  // terpisah dari indikator sesi UI.
+  const kunciSimpanAturan = rule
+    ? kunciPendingOperasi('simpanAturan', identitasSesiKini(), rule.id)
+    : null;
+  const simpanAturanBerjalan =
+    kunciSimpanAturan !== null &&
+    pendingHapus.kunci.has(kunciSimpanAturan);
+  const aturanSedangDihapus =
+    rule != null &&
+    turunkanIdsPendingOperasi(
+      pendingHapus.kunci,
+      'hapusAturan',
+      identitasSesiKini(),
+    ).has(rule.id);
 
+  // Ronde 6 temuan 3: inisialisasi sesi edit terpisah
+  // dari pembaruan daftar referensi — reload Perutean
+  // sesudah hapus penyedia (array models baru, isi
+  // identik pun) tidak menginisialisasi ulang draf.
+  // Daftar models terbaru tetap dipakai opsi/validasi;
+  // penyaringan penyedia terhapus terpisah di atas.
+  const idDiinisialisasiRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!rule || !isOpen) return;
+    if (!rule || !isOpen) {
+      idDiinisialisasiRef.current = null;
+      return;
+    }
+    if (idDiinisialisasiRef.current === rule.id) return;
+    idDiinisialisasiRef.current = rule.id;
+
+    // Sapuan review 6451829319: galat validasi upaya simpan
+    // sebelumnya tidak ikut ke form yang baru diinisialisasi
+    // ini — buka ulang (aturan sama atau lain) mulai bersih,
+    // bukan menampilkan galat lama tanpa penanda umur.
+    setGalatModel(null);
+    setGalatProvider(null);
+    setGalatRegistry(null);
 
     const detected = getRuleMode(rule, models);
     const mMode = detected.mode;
@@ -185,15 +330,50 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         : namaPenyediaTersimpan.find((nama) =>
             adalahDeskripsiAutoModelOnly(cleanDesc, modelTersimpan?.model_id, nama),
           );
-      const otomatis = tanpaPenyedia || penyediaCocok !== undefined;
+      // Ronde 14 temuan 9: deskripsi otomatis persis
+      // menyebut penyedia yang sudah terhapus sebelum
+      // drawer dibuka — bangun ulang tanpa via, bobot
+      // penyedia tersisa utuh, kustom persis tidak
+      // tersentuh (hanya template persis yang cocok).
+      const terhapusCocok =
+        !tanpaPenyedia && penyediaCocok === undefined
+          ? daftarPenyediaTerhapusDeskripsi(identitasSesiKini()).find(
+              (entri) =>
+                adalahDeskripsiAutoModelOnly(
+                  cleanDesc,
+                  modelTersimpan?.model_id,
+                  entri.nama,
+                ),
+            )
+          : undefined;
+      if (terhapusCocok && modelTersimpan) {
+        cleanDesc = bangunDeskripsiAutoModelOnly(modelTersimpan.model_id);
+      }
+      const otomatis =
+        tanpaPenyedia || penyediaCocok !== undefined || !!terhapusCocok;
       setDeskripsiOtomatis(otomatis);
-      cleanDesc = normalisasiDeskripsiAutoModelOnly(
-        cleanDesc,
-        modelTersimpan?.model_id,
-        penyediaCocok,
+      const rpCocok = penyediaCocok
+        ? (rule.providers ?? []).find(
+            (rp) =>
+              providers.find((prov) => prov.id === rp.provider_id)
+                ?.name === penyediaCocok,
+          )
+        : undefined;
+      setRujukanDeskripsiAuto(
+        rpCocok && penyediaCocok
+          ? { id: rpCocok.provider_id, nama: penyediaCocok }
+          : null,
       );
+      if (!terhapusCocok) {
+        cleanDesc = normalisasiDeskripsiAutoModelOnly(
+          cleanDesc,
+          modelTersimpan?.model_id,
+          penyediaCocok,
+        );
+      }
     } else {
       setDeskripsiOtomatis(false);
+      setRujukanDeskripsiAuto(null);
     }
 
     const aliasMatch = (rule.description || '').match(/\[combo:alias=([^\]]+)\]/);
@@ -213,7 +393,11 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       half_open_probes: rule.half_open_probes ?? 2,
     });
 
-    const pIds = rule.providers ? rule.providers.map((p) => p.provider_id) : [];
+    const pIds = rule.providers
+      ? rule.providers
+          .map((p) => p.provider_id)
+          .filter((pid) => !penyediaTerhapus.has(pid))
+      : [];
 
     setEditTargetModelId(rule.match_model_id || '');
     setEditTargetProviderId(pIds.length === 1 ? pIds[0] : '');
@@ -290,8 +474,36 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isSubmitting) return;
+    if (isSubmitting || simpanAturanBerjalan) return;
     if (!rule) return;
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusAturan', identitasSesiKini(), rule.id),
+      )
+    ) {
+      return;
+    }
+    // Sapuan ronde 6 temuan 6: payload membawa ikatan
+    // penyedia tersimpan/terpilih — simpan yang
+    // menerbitkan ID penyedia yang DELETE-nya berjalan
+    // ditolak (mode combo melepas ikatan, dikecualikan).
+    const idIkatanPayload =
+      editMode !== 'model_only'
+        ? []
+        : providerDiubah
+          ? editTargetProviderId
+            ? [editTargetProviderId]
+            : []
+          : (rule.providers ?? []).map((rp) => rp.provider_id);
+    if (
+      idIkatanPayload.some((pid) =>
+        pendingOperasiBerjalan(
+          kunciPendingOperasi('hapusPenyedia', identitasSesiKini(), pid),
+        ),
+      )
+    ) {
+      return;
+    }
     // B-490: penjaga simpan setara B-445 — selama sumber gagal
     // dimuat, formulir terinisialisasi dari daftar kosong-palsu
     // (model/pipeline yang dipilih operator bukan cerminan data
@@ -321,16 +533,21 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       return;
     }
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
 
     try {
       // Mulai dari keadaan tersimpan agar field yang TIDAK diedit formulir ini tetap
       // utuh — ini perbaikan inti bug K2: handler lama menimpa seluruh payload per
       // mode, sehingga operator yang hanya mengganti nama aturan combo kehilangan
       // provider_ids/weights. Setiap mode hanya menimpa field yang dikelolanya.
-      const existingProviders = (rule.providers || []).map((p) => p.provider_id);
+      const existingProviders = (rule.providers || [])
+        .map((p) => p.provider_id)
+        .filter((pid) => !penyediaTerhapus.has(pid));
       const existingWeights: Record<string, number> = {};
       (rule.providers || []).forEach((p) => {
-        if (p.weight) existingWeights[p.provider_id] = p.weight;
+        if (p.weight && !penyediaTerhapus.has(p.provider_id)) {
+          existingWeights[p.provider_id] = p.weight;
+        }
       });
 
       let payload: Partial<RoutingRule> = bangunPayloadUpdate(
@@ -359,8 +576,22 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         },
       );
 
+      // Ronde 13 temuan 8 (lapis simpan): rujukan
+      // deskripsi otomatis terhapus selagi drawer terbuka
+      // dan teksnya masih bentuk otomatis persis ->
+      // bangun ulang dari target tersisa; kustom utuh.
+      const rujukanTerhapus =
+        deskripsiOtomatis &&
+        rujukanDeskripsiAuto !== null &&
+        penyediaTerhapus.has(rujukanDeskripsiAuto.id) &&
+        adalahDeskripsiAutoModelOnly(
+          editRuleForm.description?.trim() ?? '',
+          modelsTampil.find((m) => m.id === editTargetModelId)?.model_id,
+          rujukanDeskripsiAuto.nama,
+        );
       const customDesc =
-        deskripsiOtomatis && (providerDiubah || editMode === 'combo_routing')
+        deskripsiOtomatis &&
+        (providerDiubah || editMode === 'combo_routing' || rujukanTerhapus)
           ? ''
           : editRuleForm.description?.trim();
 
@@ -371,8 +602,8 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           setIsSubmitting(false);
           return;
         }
-        const selModel = models.find((m) => m.id === editTargetModelId);
-        const selProv = providers.find((p) => p.id === editTargetProviderId);
+        const selModel = modelsTampil.find((m) => m.id === editTargetModelId);
+        const selProv = providersTampil.find((p) => p.id === editTargetProviderId);
         const modelName = selModel?.model_id || editTargetModelId;
         // Ikatan provider (V-FF-01): hanya timpa provider_ids/weights bila
         // operator BENAR-BENAR mengubah pilihan provider atau model target
@@ -490,15 +721,38 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         };
       }
 
-      await api.routing.update(rule.id, payload);
-      const namaUpdate = (payload.name as string) || rule.name;
-      toast.success(t('perutean.aturanDiperbaruiPesan', { nama: namaUpdate }), t('perutean.aturanDiperbaruiJudul'));
-      onSuccess();
-      onClose();
+      const sesiAsalSimpan = identitasSesiKini();
+      const kunciSimpan = kunciPendingOperasi(
+        'simpanAturan',
+        sesiAsalSimpan,
+        rule.id,
+      );
+      if (!pendingHapus.mulai(kunciSimpan)) {
+        setIsSubmitting(false);
+        return;
+      }
+      try {
+        await api.routing.update(rule.id, payload);
+        const namaUpdate = (payload.name as string) || rule.name;
+        if (identitasSesiKini() === sesiAsalSimpan) {
+          toast.success(t('perutean.aturanDiperbaruiPesan', { nama: namaUpdate }), t('perutean.aturanDiperbaruiJudul'));
+          if (generasiLapisan.masihAktif(generasi)) onClose();
+        }
+      } catch (err: unknown) {
+        if (identitasSesiKini() === sesiAsalSimpan) {
+          toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: getErrorMessage(err) }));
+        }
+      } finally {
+        pendingHapus.selesai(kunciSimpan);
+        // Ronde 8 temuan 7: rekonsiliasi tepat sekali
+        // sesudah permintaan diterbitkan, sukses maupun
+        // galat transport ambigu.
+        onReconcile(sesiAsalSimpan);
+        if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
+      }
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: getErrorMessage(err) }));
-    } finally {
-      setIsSubmitting(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 
@@ -519,8 +773,8 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             form="edit-routing-rule-form"
             variant="primary"
             size="md"
-            isLoading={isSubmitting}
-            disabled={!!sumberGagal}
+            isLoading={isSubmitting || simpanAturanBerjalan}
+            disabled={!!sumberGagal || aturanSedangDihapus}
             className="flex-1 sm:flex-initial"
           >
             {editMode === 'combo_routing' ? t('perutean.simpanPerubahanCombo') : t('perutean.simpanPerubahan')}
@@ -538,6 +792,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           <div className="grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={editMode === 'model_only'}
               onClick={() => setEditMode('model_only')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -555,6 +810,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={editMode === 'combo_routing'}
               onClick={() => setEditMode('combo_routing')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -573,7 +829,8 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           </div>
         </div>
 
-        <form id="edit-routing-rule-form" noValidate onSubmit={handleEditSave} className="space-y-4">
+        <form id="edit-routing-rule-form" noValidate onSubmit={handleEditSave}>
+          <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="edit-rule-nama" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
@@ -610,6 +867,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           {editMode === 'model_only' && (
             <div className="space-y-3 pt-1 border-t border-border/40">
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetModel')}
                 required
                 error={galatModel ? t(galatModel.kunci, galatModel.nilai) : undefined}
@@ -624,7 +882,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                   setGalatProvider(null);
                 }}
                 placeholder={t('perutean.pilihModelTargetPlaceholder')}
-                options={models.map((m) => {
+                options={modelsTampil.map((m) => {
                   const provNames = m.providers
                     ?.map((p) => p.display_name || p.provider_name)
                     .join(', ');
@@ -640,6 +898,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 })}
               />
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetPenyediaOpsional')}
                 error={galatProvider ? t(galatProvider.kunci, galatProvider.nilai) : undefined}
                 value={editTargetProviderId}
@@ -651,8 +910,8 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 placeholder={t('perutean.bawaanSemuaPenyedia')}
                 options={[
                   { value: '', label: t('perutean.bawaanSemuaPenyedia') },
-                  ...providers.map((p) => {
-                    const selModel = models.find((m) => m.id === editTargetModelId);
+                  ...providersTampil.map((p) => {
+                    const selModel = modelsTampil.find((m) => m.id === editTargetModelId);
                     const matched = selModel?.providers?.find((mp) => mp.provider_id === p.id);
                     return {
                       value: p.id,
@@ -782,6 +1041,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
               </div>
             )}
           </div>
+          </fieldset>
         </form>
       </div>
     </Drawer>

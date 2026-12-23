@@ -15,16 +15,23 @@ import { ProviderBrandIcon } from './ProviderIcons';
 import { ModelsTab } from './ModelsTab';
 import { CredentialsTab, type CredentialsTabProps } from './CredentialsTab';
 import { SettingsTab } from './SettingsTab';
-import type { ModelTestResult } from './types';
+import type { KeadaanKuotaSesi, ModelTestResult, MuatKuotaBerjalan } from './types';
 import type { KeadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { segarkanRingkasanPool } from '../../lib/useDataProviders';
+import {
+  statusKesehatanEfektif,
+  usePenandaKesehatanBelumTerverifikasi,
+  usePengukuranKesehatan,
+  latensiKesehatanEfektif,
+} from '../../lib/kesehatanPenyedia';
 
 export interface DrawerProviderProps {
   isDrawerOpen: boolean;
   selectedProvider: Provider | null;
   tutupDrawerBerpenjaga: () => void;
-  probingId: string | null;
+  probingIds: ReadonlySet<string>;
   handleProbe: (prov: Provider) => Promise<void>;
   isManualProvider: boolean;
   teksJumlahModel: string;
@@ -36,16 +43,38 @@ export interface DrawerProviderProps {
   drawerTab: 'models' | 'credentials' | 'settings';
   pindahTabBerpenjaga: (tab: 'models' | 'credentials' | 'settings') => void;
   models: ProviderModel[];
-  syncingId: string | null;
-  testingModelId: string | null;
+  syncingIds: ReadonlySet<string>;
+  testingModelIds: ReadonlySet<string>;
   modelTestResults: Record<string, ModelTestResult>;
+  // Sapuan review 6444390123: kuota sesi milik halaman (awet
+  // lintas tutup laci/pindah tab), diteruskan ke CredentialsTab.
+  kuotaPerSesi: Record<string, KeadaanKuotaSesi>;
+  setKuotaPerSesi: React.Dispatch<
+    React.SetStateAction<Record<string, KeadaanKuotaSesi>>
+  >;
+  // Review 6446646794: generasi kuota milik halaman, diteruskan
+  // ke CredentialsTab agar semua instance tab berbagi generasi.
+  generasiKuotaRef: React.RefObject<Map<string, number>>;
+  // Review 6451829319: epoch reload rincian per provider milik
+  // halaman — muat kuota yang dimulai sebelum reload rincian
+  // providernya dibuang penyelesaiannya di CredentialsTab.
+  epochReloadKuotaRef: React.RefObject<Map<string, number>>;
+  // Review 6453040817: registri muat kuota berjalan milik
+  // halaman — muat epoch baru menahan fetch sampai muat lama
+  // selesai agar tidak meminjam hasil pra-reload dedup backend.
+  kuotaBerjalanRef: React.RefObject<Map<string, MuatKuotaBerjalan>>;
   handleSyncModels: (prov: Provider) => Promise<void>;
   handleTestModel: (modelMapping: ProviderModel) => Promise<void>;
   handleDeleteModel: (modelMapping: ProviderModel) => Promise<void>;
-  deletingModelId: string | null;
+  deletingModelIds: ReadonlySet<string>;
   setIsAddModelModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   copyWithFeedback: (text: string, successMessage: string, onSuccess?: () => void) => Promise<void>;
   keadaanRincian: KeadaanMuat;
+  // Review 6450553323: rincian masih dimuat (termasuk fase sesi
+  // OAuth sesudah model tampil) — diteruskan ke ModelsTab untuk
+  // menahan tombol uji model. keadaanRincian tidak cukup: ia
+  // membaca 'ada' begitu rincian milik provider terpilih.
+  providerDetailsLoading: boolean;
   oauthSessionsError: string | null;
   credentials: Credential[];
   oauthSessions: OAuthSession[];
@@ -54,8 +83,8 @@ export interface DrawerProviderProps {
   handleDeleteKey: (cred: Credential) => Promise<void>;
   queryClient: QueryClient;
   setKredensialKotor: React.Dispatch<React.SetStateAction<boolean>>;
-  togglingKeyId: string | null;
-  deletingCredentialId: string | null;
+  togglingKeyIds: ReadonlySet<string>;
+  deletingCredentialIds: ReadonlySet<string>;
   toast: CredentialsTabProps['toast'];
   confirmModal: CredentialsTabProps['confirmModal'];
   api: typeof apiClient;
@@ -64,9 +93,18 @@ export interface DrawerProviderProps {
   selectingProxyPresetId: string | null;
   handleSelectProxyPreset: (poolId: string | null, poolName: string) => Promise<void>;
   handleDeleteProvider: (prov: Provider) => Promise<void>;
-  deletingProviderId: string | null;
-  handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
+  deletingProviderIds: ReadonlySet<string>;
   setSettingsKotor: React.Dispatch<React.SetStateAction<boolean>>;
+  // Review 6445528173: mutasi pool kredensial menginvalidasi
+  // hasil uji model provider pemrakarsa di halaman.
+  onKonfigurasiProviderBerubah: (providerId: string) => void;
+  // Ronde 8 temuan 1: mutasi sidik konfigurasi dari tab
+  // diterbitkan tab itu sendiri ke penerima halaman aktif
+  // lewat registry modul, bukan prop callback instance ini.
+  // Review Blacksmith ronde 2 temuan 1: segarkan daftar
+  // penyedia saja sesudah penolakan no_changes di
+  // SettingsTab (pola refetchProviders halaman).
+  refetchProviders: () => Promise<unknown>;
 }
 
 // B-1904 R7 Providers tahap 2: cangkang drawer konfigurasi + header +
@@ -80,7 +118,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   isDrawerOpen,
   selectedProvider,
   tutupDrawerBerpenjaga,
-  probingId,
+  probingIds,
   handleProbe,
   isManualProvider,
   teksJumlahModel,
@@ -92,16 +130,22 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   drawerTab,
   pindahTabBerpenjaga,
   models,
-  syncingId,
-  testingModelId,
+  syncingIds,
+  testingModelIds,
   modelTestResults,
+  kuotaPerSesi,
+  setKuotaPerSesi,
+  generasiKuotaRef,
+  epochReloadKuotaRef,
+  kuotaBerjalanRef,
   handleSyncModels,
   handleTestModel,
   handleDeleteModel,
-  deletingModelId,
+  deletingModelIds,
   setIsAddModelModalOpen,
   copyWithFeedback,
   keadaanRincian,
+  providerDetailsLoading,
   oauthSessionsError,
   credentials,
   oauthSessions,
@@ -110,8 +154,8 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   handleDeleteKey,
   queryClient,
   setKredensialKotor,
-  togglingKeyId,
-  deletingCredentialId,
+  togglingKeyIds,
+  deletingCredentialIds,
   toast,
   confirmModal,
   api,
@@ -120,11 +164,14 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   selectingProxyPresetId,
   handleSelectProxyPreset,
   handleDeleteProvider,
-  deletingProviderId,
-  handleOpenDrawer,
+  deletingProviderIds,
   setSettingsKotor,
+  onKonfigurasiProviderBerubah,
+  refetchProviders,
 }) => {
   const { t } = useBahasa();
+  const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const pengukuranKesehatan = usePengukuranKesehatan();
 
   return (
     <>
@@ -156,7 +203,11 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
               <button
                 type="button"
                 onClick={() => selectedProvider && handleProbe(selectedProvider)}
-                disabled={probingId === selectedProvider?.id}
+                disabled={
+                  !selectedProvider ||
+                  probingIds.has(selectedProvider.id) ||
+                  deletingProviderIds.has(selectedProvider.id)
+                }
                 aria-label={t('penyedia.periksaKesehatanAria')}
                 className={`w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   isManualProvider
@@ -215,17 +266,24 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                 // `!= null` — backend kini menulis nil bila probe
                 // tidak pernah berjalan, jadi 0 adalah latensi
                 // terukur dan tampil "(0 ms)".
-                const s = !selectedProvider.enabled
+                // Ronde 13 temuan 5: badge dari status
+                // efektif (penanda probe lama = unknown).
+                const statusEfektif = statusKesehatanEfektif(
+                  selectedProvider,
+                  penandaKesehatan,
+                  pengukuranKesehatan,
+                );
+                const s = statusEfektif === 'disabled'
                   ? { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('disabled').toUpperCase() }
-                  : selectedProvider.last_health_status === 'healthy'
+                  : statusEfektif === 'healthy'
                     ? {
                         kelas: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
                         titik: 'bg-emerald-400 animate-pulse',
-                        teks: `${labelKesehatan('healthy').toUpperCase()}${selectedProvider.last_latency_ms != null ? ` (${selectedProvider.last_latency_ms} ms)` : ''}`,
+                        teks: `${labelKesehatan('healthy').toUpperCase()}${latensiKesehatanEfektif(selectedProvider, pengukuranKesehatan) != null ? ` (${latensiKesehatanEfektif(selectedProvider, pengukuranKesehatan)} ms)` : ''}`,
                       }
-                    : selectedProvider.last_health_status === 'degraded'
+                    : statusEfektif === 'degraded'
                       ? { kelas: 'bg-amber-500/10 text-amber-400 border-amber-500/20', titik: 'bg-amber-400', teks: labelKesehatan('degraded').toUpperCase() }
-                      : selectedProvider.last_health_status === 'unhealthy'
+                      : statusEfektif === 'unhealthy'
                         ? { kelas: 'bg-red-500/10 text-red-400 border-red-500/20', titik: 'bg-red-400', teks: labelKesehatan('unhealthy').toUpperCase() }
                         : { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('unknown').toUpperCase() };
                 return (
@@ -355,16 +413,20 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                 <ModelsTab
                   models={models}
                   selectedProvider={selectedProvider}
-                  syncingId={syncingId}
-                  testingModelId={testingModelId}
+                  syncingIds={syncingIds}
+                  testingModelIds={testingModelIds}
                   modelTestResults={modelTestResults}
                   handleSyncModels={handleSyncModels}
                   handleTestModel={handleTestModel}
                   handleDeleteModel={handleDeleteModel}
-                  deletingModelId={deletingModelId}
+                  deletingModelIds={deletingModelIds}
+                  deletingProviderIds={deletingProviderIds}
                   onOpenAddModelModal={() => setIsAddModelModalOpen(true)}
                   copyWithFeedback={copyWithFeedback}
                   gagalMuat={keadaanRincian === 'gagal' || keadaanRincian === 'memuat'}
+                  memuat={keadaanRincian === 'memuat'}
+                  ujiDitahan={providerDetailsLoading}
+                  galatSesiOauth={oauthSessionsError != null}
                 />
               </div>
             )}
@@ -401,19 +463,40 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   }
                   handleToggleKey={handleToggleKey}
                   handleDeleteKey={handleDeleteKey}
-                  onMutasiKredensial={() =>
-                    queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] })
-                  }
+                  onMutasiKredensial={(providerId, idTerhapus) => {
+                    // ID pemrakarsa diteruskan tab: penyelesaian
+                    // mutasi A sesudah B dibuka menginvalidasi
+                    // hasil uji A, bukan B.
+                    onKonfigurasiProviderBerubah(providerId);
+                    // Ronde 2 temuan 5: ringkasan agregat
+                    // cancel+invalidate, bukan invalidasi biasa.
+                    return segarkanRingkasanPool(queryClient, idTerhapus);
+                  }}
                   onKotorChange={setKredensialKotor}
-                  togglingKeyId={togglingKeyId}
-                  deletingKeyId={deletingCredentialId}
+                  togglingKeyIds={togglingKeyIds}
+                  deletingKeyIds={deletingCredentialIds}
+                  deletingProviderIds={deletingProviderIds}
                   loadProviderDetails={loadProviderDetails}
                   toast={toast}
                   confirmModal={confirmModal}
                   api={api}
                   copyWithFeedback={copyWithFeedback}
-                  onUpdateProvider={(updated: Provider) => {
-                    setSelectedProvider(updated);
+                  kuotaPerSesi={kuotaPerSesi}
+                  setKuotaPerSesi={setKuotaPerSesi}
+                  generasiKuotaRef={generasiKuotaRef}
+                  epochReloadKuotaRef={epochReloadKuotaRef}
+                  kuotaBerjalanRef={kuotaBerjalanRef}
+                  onUpdateProvider={(providerId, field) => {
+                    // Sapuan review 6444390123 + 6447791558:
+                    // penyelesaian ubah strategi provider A yang
+                    // tiba sesudah operator membuka B tidak boleh
+                    // menimpa seleksi B, dan field termutasi
+                    // digabung ke objek terpilih terbaru — bukan
+                    // snapshot A yang menimpa field lain yang
+                    // berubah bersamaan.
+                    setSelectedProvider((prev) =>
+                      prev?.id === providerId ? { ...prev, ...field } : prev,
+                    );
                     loadData();
                   }}
                 />
@@ -431,12 +514,12 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   selectingProxyPresetId={selectingProxyPresetId}
                   handleSelectProxyPreset={handleSelectProxyPreset}
                   handleDeleteProvider={handleDeleteProvider}
-                  deletingProviderId={deletingProviderId}
+                  deletingProviderIds={deletingProviderIds}
                   loadData={loadData}
-                  handleOpenDrawer={handleOpenDrawer}
                   toast={toast}
                   api={api}
                   onKotorChange={setSettingsKotor}
+                  refetchProviders={refetchProviders}
                 />
               </div>
             )}

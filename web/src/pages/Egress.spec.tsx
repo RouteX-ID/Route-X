@@ -1,6 +1,7 @@
+// Audit tahap 3: judul banner probe kini menyebut nama pool — query teks memakai regex.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Egress } from './Egress';
 import type { EgressPool, EgressProbeResult } from '../types';
 
@@ -275,12 +276,9 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     fireEvent.click(simpanPerubahanBtn);
 
     await waitFor(() => {
+      // Ronde 17: payload parsial — hanya region berubah.
       expect(mockUpdateFn).toHaveBeenCalledWith('pool-sg-1', {
-        name: 'Singapore SOCKS5',
-        description: 'Pool residensial utama',
-        kind: 'socks5',
         region: 'ap-southeast-2',
-        enabled: true,
       });
     });
 
@@ -325,7 +323,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     // Banner feedback live probe muncul
     await waitFor(() => {
       expect(screen.getByRole('status')).toBeInTheDocument();
-      expect(screen.getByText('Uji Koneksi Berhasil')).toBeInTheDocument();
+      expect(screen.getByText(/Uji Koneksi Berhasil/)).toBeInTheDocument();
       expect(screen.getByText('32 ms')).toBeInTheDocument();
       expect(screen.getByText('103.21.244.2')).toBeInTheDocument();
       expect(screen.getByText('Singapore')).toBeInTheDocument();
@@ -358,14 +356,16 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
 
     await waitFor(() => {
       expect(mockToastError).toHaveBeenCalledWith(
-        'Uji koneksi egress gagal: Koneksi timeout ke exit node',
+        'Singapore SOCKS5 · Uji koneksi egress gagal: Koneksi timeout ke exit node',
         'Uji Egress Gagal',
-        expect.objectContaining({ dedupeKey: 'probe-pool-sg-1' })
+        expect.objectContaining({
+          dedupeKey: expect.stringMatching(/^probe-pool-sg-1-\d+$/),
+        })
       );
     });
 
     // Pastikan banner alert duplikat TIDAK ditampilkan
-    expect(screen.queryByText('Uji Koneksi Gagal')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Uji Koneksi Gagal/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -395,16 +395,18 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
 
     await waitFor(() => {
       expect(mockToastError).toHaveBeenCalledWith(
-        'Gagal terhubung melalui proxy Singapore SOCKS5: dial tcp: lookup proxy-sg.internal: no such host',
+        'Singapore SOCKS5 · Gagal terhubung melalui proxy Singapore SOCKS5: dial tcp: lookup proxy-sg.internal: no such host',
         'Uji Egress Gagal',
-        expect.objectContaining({ dedupeKey: 'probe-pool-sg-1' })
+        expect.objectContaining({
+          dedupeKey: expect.stringMatching(/^probe-pool-sg-1-\d+$/),
+        })
       );
     });
 
     // Pastikan toast sukses TIDAK PERNAH dipanggil
     expect(mockToastSuccess).not.toHaveBeenCalled();
     // Pastikan tidak ada banner error duplikat
-    expect(screen.queryByText('Uji Koneksi Gagal')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Uji Koneksi Gagal/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -467,7 +469,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/i })[0]);
     await waitFor(() => {
-      expect(screen.getByText('Uji Koneksi Berhasil')).toBeInTheDocument();
+      expect(screen.getByText(/Uji Koneksi Berhasil/)).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getAllByRole('button', { name: /Hapus/i })[0]);
@@ -480,7 +482,86 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['egressPools'] });
     });
     // Banner hasil ping pool yang baru dihapus tidak boleh tertinggal.
-    expect(screen.queryByText('Uji Koneksi Berhasil')).toBeNull();
+    expect(screen.queryByText(/Uji Koneksi Berhasil/)).toBeNull();
     invalidateSpy.mockRestore();
+  });
+});
+
+// Audit tahap 3 temuan 3+4: loadPools ber-seq dan probe ber-seq
+// per lari — hasil lama tidak menimpa/menghapus yang lebih baru,
+// finally tidak membuka indikator pool lain, banner menyebut pool.
+describe('Egress — audit tahap 3: seq muat + probe', () => {
+  const renderEgress = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListFn.mockResolvedValue({ items: MOCK_POOLS });
+    mockConfirmModal.mockResolvedValue(true);
+  });
+
+  it('muat lama yang selesai belakangan tidak menimpa daftar terbaru', async () => {
+    renderEgress();
+    await screen.findByText('Singapore SOCKS5');
+
+    // Refresh manual tertunda (muat lama)...
+    let selesaikanLama!: (v: { items: EgressPool[] }) => void;
+    mockListFn.mockImplementationOnce(
+      () => new Promise((res) => { selesaikanLama = res; }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Muat ulang daftar pool egress' }));
+
+    // ...lalu probe sukses memicu muat yang lebih baru dan selesai
+    // lebih dulu dengan daftar tanpa pool Singapore.
+    mockTestFn.mockResolvedValueOnce({ status: 'healthy', latency_ms: 12, message: 'ok' });
+    mockListFn.mockResolvedValueOnce({ items: [MOCK_POOLS[1]] });
+    fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/i })[0]);
+    await waitFor(() => expect(screen.queryByText('Singapore SOCKS5')).toBeNull());
+    expect(screen.getByText('US HTTP Gateway')).toBeInTheDocument();
+
+    // Muat lama selesai belakangan — daftar terbaru tidak tertimpa
+    // dan indikator muat tidak dibuka oleh panggilan lama.
+    await act(async () => { selesaikanLama({ items: MOCK_POOLS }); });
+    expect(screen.queryByText('Singapore SOCKS5')).toBeNull();
+    expect(screen.getByText('US HTTP Gateway')).toBeInTheDocument();
+  });
+
+  it('probe lama menulis panel per pool-nya sendiri / tidak membuka indikator probe pool lain', async () => {
+    renderEgress();
+    await screen.findByText('Singapore SOCKS5');
+
+    const penunda = new Map<string, (v: EgressProbeResult) => void>();
+    mockTestFn.mockImplementation(
+      (id: string) => new Promise((res) => { penunda.set(id, res); }),
+    );
+    const tombolUji = () => screen.getAllByRole('button', { name: /Uji Ping/i });
+    fireEvent.click(tombolUji()[0]); // pool Singapore
+    fireEvent.click(tombolUji()[1]); // pool US — lari lebih baru
+    expect(tombolUji()[1]).toHaveAttribute('aria-busy', 'true');
+
+    // Probe lama (Singapore) selesai belakangan: buktinya
+    // disimpan panel per pool-nya sendiri (review 6453683757)
+    // dan indikator pool US tetap berjalan.
+    await act(async () => {
+      penunda.get('pool-sg-1')!({ status: 'healthy', latency_ms: 9, message: 'ok' } as EgressProbeResult);
+    });
+    expect(
+      await screen.findByText(/Uji Koneksi Berhasil — Singapore SOCKS5/),
+    ).toBeInTheDocument();
+    expect(tombolUji()[1]).toHaveAttribute('aria-busy', 'true');
+
+    // Probe terbaru selesai: panelnya tampil di atas panel
+    // Singapore, keduanya menyebut nama pool-nya.
+    await act(async () => {
+      penunda.get('pool-us-2')!({ status: 'healthy', latency_ms: 20, message: 'ok' } as EgressProbeResult);
+    });
+    await screen.findByText(/Uji Koneksi Berhasil — US HTTP Gateway/);
+    expect(
+      screen.getByText(/Uji Koneksi Berhasil — Singapore SOCKS5/),
+    ).toBeInTheDocument();
   });
 });

@@ -147,6 +147,74 @@ describe('dedup GET (V-FF-32)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('review 6452445830: kuota sesi ber-signal identitas per muat tidak meminjam promise dedup GET identik', async () => {
+    // Muat kuota epoch lama masih terbang; muat epoch baru
+    // (signal identitas baru dari CredentialsTab) wajib fetch
+    // jaringan sendiri — galat pra-reload tidak boleh muncul
+    // lagi lewat promise dedup yang sama.
+    const penyelesai: Array<(r: Response) => void> = [];
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          penyelesai.push(resolve);
+        }),
+    );
+    const lama = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      false,
+      new AbortController().signal,
+    );
+    const baru = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      false,
+      new AbortController().signal,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    penyelesai[0](responsJson(200, { status: 'galat_lama' }));
+    penyelesai[1](responsJson(200, { status: 'ok' }));
+    await expect(lama).resolves.toMatchObject({ status: 'galat_lama' });
+    await expect(baru).resolves.toMatchObject({ status: 'ok' });
+  });
+
+  it('review 6467147286: /me preflight dan daftar kredensial cek konflik ber-signal tidak meminjam promise dedup lama', async () => {
+    // Promise /me lama (tanpa signal, mis. refresh AuthContext
+    // yang mulai sebelum sesi berganti di tab lain) masih
+    // terbang; preflight sesi kerja tertunda ber-signal wajib
+    // fetch sendiri agar identitas lama tidak meloloskan PUT
+    // antrean di bawah cookie sesi pengganti. Pola sama untuk
+    // bacaan assignment cek konflik (credentials.list
+    // ber-signal) terhadap daftar tampilan yang sedang terbang.
+    const penyelesai: Array<(r: Response) => void> = [];
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          penyelesai.push(resolve);
+        }),
+    );
+    const meLama = api.auth.me();
+    const mePreflight = api.auth.me(new AbortController().signal);
+    const daftarTampil = api.credentials.list('prov-a');
+    const daftarKonflik = api.credentials.list(
+      'prov-a',
+      new AbortController().signal,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    penyelesai[0](responsJson(200, { session_id: 'sesi-lama' }));
+    penyelesai[1](responsJson(200, { session_id: 'sesi-baru' }));
+    penyelesai[2](responsJson(200, { items: [{ id: 'cred-1', egress_pool_id: 'pool-a' }] }));
+    penyelesai[3](responsJson(200, { items: [{ id: 'cred-1', egress_pool_id: 'pool-d' }] }));
+    await expect(meLama).resolves.toMatchObject({ session_id: 'sesi-lama' });
+    await expect(mePreflight).resolves.toMatchObject({ session_id: 'sesi-baru' });
+    await expect(daftarTampil).resolves.toMatchObject({
+      items: [{ egress_pool_id: 'pool-a' }],
+    });
+    await expect(daftarKonflik).resolves.toMatchObject({
+      items: [{ egress_pool_id: 'pool-d' }],
+    });
+  });
+
   it('PR-8 ronde 5: GET pra-DELETE yang ditahan tidak dipakai ulang sesudah DELETE — refresh segar, respons lama dibaca ulang', async () => {
     let selesaikanGetLama: (r: Response) => void = () => {};
     let panggilanGet = 0;
@@ -173,6 +241,47 @@ describe('dedup GET (V-FF-32)', () => {
     // menerima bacaan segar, bukan respons pra-hapus.
     selesaikanGetLama(responsJson(200, { items: [{ id: 'wh-1' }] }));
     await expect(getLama).resolves.toEqual({ items: [] });
+    expect(panggilanGet).toBe(3);
+  });
+
+  it('review 6449798751: PUT terapan tetapi respons hilang — GET dedup pra-mutasi tidak dipakai ulang bacaan pasca-galat', async () => {
+    // GET daftar terbang sejak pra-mutasi. PUT egress terapan
+    // di server tetapi responsnya hilang (fetch menolak):
+    // generasiMutasi dulu tidak naik, jadi muat ulang daftar
+    // sesudah galat itu memakai ulang promise GET pra-mutasi
+    // dan daftarProvider menstempel data lama sebagai bacaan
+    // baru. Mutasi gagal kini ikut dicatat terdampak.
+    let selesaikanGetLama: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.reject(new TypeError('respons hilang'));
+      }
+      panggilanGet += 1;
+      if (panggilanGet === 1) {
+        return new Promise<Response>((resolve) => { selesaikanGetLama = resolve; });
+      }
+      return Promise.resolve(
+        responsJson(200, { items: [{ id: 'prov-a', egress_pool_id: 'pool-baru' }] }),
+      );
+    });
+
+    const getLama = api.providers.list();
+    await expect(
+      api.providers.update('prov-a', { egress_pool_id: 'pool-baru' }),
+    ).rejects.toMatchObject({ code: 'network_error' });
+    // Bacaan pasca-galat WAJIB fetch segar, bukan dedup lama.
+    const segar = await api.providers.list();
+    expect(segar.items[0].egress_pool_id).toBe('pool-baru');
+    expect(panggilanGet).toBe(2);
+
+    // GET lama akhirnya selesai membawa egress lama:
+    // pemanggilnya menerima bacaan segar, bukan pra-mutasi.
+    selesaikanGetLama(
+      responsJson(200, { items: [{ id: 'prov-a', egress_pool_id: '' }] }),
+    );
+    const hasilLama = await getLama;
+    expect(hasilLama.items[0].egress_pool_id).toBe('pool-baru');
     expect(panggilanGet).toBe(3);
   });
 
@@ -540,6 +649,191 @@ describe('dedup GET (V-FF-32)', () => {
     const urlRequests = [...panggilanGet.keys()].find((u) => u.startsWith('/api/admin/requests'));
     expect(panggilanGet.get(urlRequests as string)).toBe(2);
     expect(panggilanGet.get('/api/admin/upstreams/providers')).toBe(1);
+  });
+
+  it('review 6453683757: tulis provider lain ditolak tidak me-replay kuota refresh=true, daftar biasa tetap dibaca ulang', async () => {
+    // Kuota refresh=true berkerja ke upstream: replay otomatis
+    // oleh mekanisme mutasi gagal menghabiskan panggilan
+    // upstream kedua walau tulis provider lain ditolak tanpa
+    // mengubah state. Bacaan koleksi biasa pada jendela yang
+    // sama tetap dibaca ulang (perlindungan review 6449798751).
+    let selesaikanKuota: (r: Response) => void = () => {};
+    let selesaikanDaftar: (r: Response) => void = () => {};
+    let panggilanKuota = 0;
+    let panggilanDaftar = 0;
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.resolve(
+          responsJson(400, {
+            error: { code: 'validasi_gagal', message: 'ditolak' },
+          }),
+        );
+      }
+      if (url.includes('/quota')) {
+        panggilanKuota += 1;
+        return new Promise<Response>((resolve) => {
+          selesaikanKuota = resolve;
+        });
+      }
+      panggilanDaftar += 1;
+      if (panggilanDaftar === 1) {
+        return new Promise<Response>((resolve) => {
+          selesaikanDaftar = resolve;
+        });
+      }
+      return Promise.resolve(
+        responsJson(200, { items: [{ id: 'prov-a' }, { id: 'prov-b' }] }),
+      );
+    });
+
+    const kuota = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      true,
+      new AbortController().signal,
+    );
+    const daftar = api.providers.list();
+    await expect(
+      api.providers.update('prov-b', { name: 'ditolak' }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    selesaikanKuota(responsJson(200, { status: 'ok', groups: [] }));
+    selesaikanDaftar(responsJson(200, { items: [{ id: 'prov-a' }] }));
+    await expect(kuota).resolves.toMatchObject({ status: 'ok' });
+    // Daftar pra-mutasi dibaca ulang; kuota tidak di-replay.
+    await expect(daftar).resolves.toEqual({
+      items: [{ id: 'prov-a' }, { id: 'prov-b' }],
+    });
+    expect(panggilanKuota).toBe(1);
+    expect(panggilanDaftar).toBe(2);
+  });
+
+  it('review 6454452066: mutasi sukses me-replay kuota kedua varian; mutasi gagal tidak me-replay refresh=false', async () => {
+    // State terbukti berubah oleh mutasi sukses: kuota
+    // pra-mutasi dibaca ulang sekali pada kedua varian.
+    // Review 6454452066: refresh=false pun bisa memanggil
+    // upstream (cache kosong, hasil gagal tak tersimpan),
+    // jadi mutasi gagal tidak me-replay varian itu juga —
+    // sama seperti refresh=true (review 6453683757).
+    const penahanKuota: Array<(r: Response) => void> = [];
+    let putSukses = true;
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.resolve(
+          putSukses
+            ? responsJson(200, { id: 'prov-b' })
+            : responsJson(400, {
+                error: { code: 'validasi_gagal', message: 'ditolak' },
+              }),
+        );
+      }
+      return new Promise<Response>((resolve) => {
+        penahanKuota.push(resolve);
+      });
+    });
+
+    const kuotaRefresh = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      true,
+      new AbortController().signal,
+    );
+    await api.providers.update('prov-b', { name: 'baru' });
+    penahanKuota[0](responsJson(200, { status: 'lama', groups: [] }));
+    await vi.waitFor(() => expect(penahanKuota).toHaveLength(2));
+    penahanKuota[1](responsJson(200, { status: 'baru', groups: [] }));
+    await expect(kuotaRefresh).resolves.toMatchObject({ status: 'baru' });
+
+    putSukses = false;
+    const kuotaCache = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      false,
+      new AbortController().signal,
+    );
+    await expect(
+      api.providers.update('prov-b', { name: 'ditolak' }),
+    ).rejects.toMatchObject({ status: 400 });
+    penahanKuota[2](responsJson(200, { status: 'lama', groups: [] }));
+    // Tanpa replay otomatis: hasil asal diteruskan, tidak ada
+    // panggilan kuota kedua untuk mutasi yang ditolak itu.
+    await expect(kuotaCache).resolves.toMatchObject({ status: 'lama' });
+    expect(penahanKuota).toHaveLength(3);
+
+    // Mutasi sukses tetap me-replay refresh=false sekali.
+    putSukses = true;
+    const kuotaCacheSukses = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      false,
+      new AbortController().signal,
+    );
+    await api.providers.update('prov-b', { name: 'baru' });
+    penahanKuota[3](responsJson(200, { status: 'lama', groups: [] }));
+    await vi.waitFor(() => expect(penahanKuota).toHaveLength(5));
+    penahanKuota[4](responsJson(200, { status: 'baru', groups: [] }));
+    await expect(kuotaCacheSukses).resolves.toMatchObject({
+      status: 'baru',
+    });
+  });
+
+  it('review 6454452066: dedup kuota refresh=false pra-mutasi gagal tidak dipakai ulang, tanpa replay otomatis', async () => {
+    // Sapuan jalur dedup (tanpa signal) untuk varian
+    // refresh=false: pemanggil eksplisit baru sesudah mutasi
+    // gagal fetch sendiri, pemanggil lama tidak di-replay —
+    // total tepat dua fetch untuk dua pemanggil.
+    const penahanKuota: Array<(r: Response) => void> = [];
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.reject(new TypeError('respons hilang'));
+      }
+      return new Promise<Response>((resolve) => {
+        penahanKuota.push(resolve);
+      });
+    });
+
+    const lama = api.providers.oauthSessionQuota('prov-a', 'sesi-1', false);
+    await expect(
+      api.providers.update('prov-b', { name: 'baru' }),
+    ).rejects.toMatchObject({ code: 'network_error' });
+    const baru = api.providers.oauthSessionQuota('prov-a', 'sesi-1', false);
+    expect(penahanKuota).toHaveLength(2);
+
+    penahanKuota[0](responsJson(200, { status: 'lama', groups: [] }));
+    penahanKuota[1](responsJson(200, { status: 'baru', groups: [] }));
+    await expect(lama).resolves.toMatchObject({ status: 'lama' });
+    await expect(baru).resolves.toMatchObject({ status: 'baru' });
+    expect(penahanKuota).toHaveLength(2);
+  });
+
+  it('review 6453683757: dedup kuota pra-mutasi gagal tidak dipakai ulang pemanggil berikutnya, tanpa replay otomatis', async () => {
+    // Perlindungan dedup ronde sebelumnya dipertahankan:
+    // pemanggil eksplisit baru sesudah mutasi gagal fetch
+    // sendiri (tidak meminjam promise pra-mutasi), sedangkan
+    // pemanggil lama tidak di-replay otomatis — total tepat
+    // dua fetch untuk dua pemanggil.
+    const penahanKuota: Array<(r: Response) => void> = [];
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.reject(new TypeError('respons hilang'));
+      }
+      return new Promise<Response>((resolve) => {
+        penahanKuota.push(resolve);
+      });
+    });
+
+    const lama = api.providers.oauthSessionQuota('prov-a', 'sesi-1', true);
+    await expect(
+      api.providers.update('prov-b', { name: 'baru' }),
+    ).rejects.toMatchObject({ code: 'network_error' });
+    const baru = api.providers.oauthSessionQuota('prov-a', 'sesi-1', true);
+    expect(penahanKuota).toHaveLength(2);
+
+    penahanKuota[0](responsJson(200, { status: 'lama', groups: [] }));
+    penahanKuota[1](responsJson(200, { status: 'baru', groups: [] }));
+    await expect(lama).resolves.toMatchObject({ status: 'lama' });
+    await expect(baru).resolves.toMatchObject({ status: 'baru' });
+    expect(penahanKuota).toHaveLength(2);
   });
 });
 

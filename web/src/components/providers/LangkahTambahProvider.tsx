@@ -102,7 +102,8 @@ export const SeksiLangkahTambahProvider: React.FC<PropsSeksi> = ({
 };
 
 interface PropsVerifikasi {
-  socketPingStatus: { testing: boolean; latency?: number; ok?: boolean } | null;
+  socketPingStatus: { latency: number; ok: boolean } | null;
+  socketTesting: boolean;
   adaGalat: boolean;
   keLangkah: (indeks: IndeksLangkah) => void;
 }
@@ -112,20 +113,21 @@ interface PropsVerifikasi {
 // seksi ini hanya mencerminkan status teruji/belum teruji.
 export const VerifikasiTambahProvider: React.FC<PropsVerifikasi> = ({
   socketPingStatus,
+  socketTesting,
   adaGalat,
   keLangkah,
 }) => {
   const { t } = useBahasa();
   return (
     <div className="space-y-2">
-      {socketPingStatus?.testing ? (
+      {socketTesting ? (
         <p className="text-xs text-text-secondary">
           {t('penyedia.langkahVerifikasiSedangMenguji')}
         </p>
       ) : socketPingStatus && socketPingStatus.ok ? (
         <p className="text-xs text-emerald-400 flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          {t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency ?? 0 })}
+          {t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency })}
         </p>
       ) : socketPingStatus ? (
         <p className="text-xs text-red-400 flex items-center gap-1.5">
@@ -162,7 +164,8 @@ interface PropsRingkasan {
   egressPools: EgressPool[];
   selectedEgressPoolId: string;
   syncAfterSave: boolean;
-  socketPingStatus: { testing: boolean; latency?: number; ok?: boolean } | null;
+  socketPingStatus: { latency: number; ok: boolean } | null;
+  socketTesting?: boolean;
 }
 
 export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
@@ -176,9 +179,13 @@ export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
   selectedEgressPoolId,
   syncAfterSave,
   socketPingStatus,
+  socketTesting = false,
 }) => {
   const { t } = useBahasa();
   const poolTerpilih = egressPools.find((ep) => ep.id === selectedEgressPoolId);
+  // Ronde 10 temuan 10: pilihan yatim ditampilkan apa
+  // adanya, bukan disamakan jalur bawaan.
+  const poolYatim = selectedEgressPoolId !== '' && !poolTerpilih;
   const namaTampilan = isAddToPoolMode
     ? targetExistingProvider?.display_name || targetExistingProvider?.name || ''
     : newProv.display_name;
@@ -205,7 +212,9 @@ export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
       label: t('penyedia.jalurKeluarOpsional'),
       nilai: poolTerpilih
         ? `${poolTerpilih.name} (${poolTerpilih.kind.toUpperCase()})`
-        : t('penyedia.ikutiPenyediaLangsung'),
+        : poolYatim
+          ? t('penyedia.poolTidakTersedia', { id: selectedEgressPoolId })
+          : t('penyedia.ikutiPenyediaLangsung'),
     },
     {
       label: t('penyedia.metodeAutentikasi'),
@@ -223,10 +232,15 @@ export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
     },
     {
       label: t('penyedia.ringkasanStatusUji'),
-      nilai:
-        socketPingStatus && !socketPingStatus.testing && socketPingStatus.ok
-          ? t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency ?? 0 })
-          : t('penyedia.ringkasanBelumTeruji'),
+      // Ronde 10 temuan 12: empat keadaan sama dengan
+      // seksi Verifikasi.
+      nilai: socketTesting
+        ? t('penyedia.langkahVerifikasiSedangMenguji')
+        : socketPingStatus === null
+          ? t('penyedia.ringkasanBelumTeruji')
+          : socketPingStatus.ok
+            ? t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency })
+            : t('penyedia.langkahVerifikasiGagalSocket'),
     },
   ];
 

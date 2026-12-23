@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { SettingsTab } from './SettingsTab';
 import type { SettingsTabProps } from './SettingsTab';
 import type { Provider, EgressPool } from '../../types';
@@ -60,7 +60,6 @@ const propsDasar = (): SettingsTabProps => ({
   handleSelectProxyPreset: mockSelect,
   handleDeleteProvider: vi.fn(async () => {}),
   loadData: vi.fn(async () => {}),
-  handleOpenDrawer: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   api: {
     providers: { update: vi.fn(async () => ({})) },
@@ -217,7 +216,7 @@ describe('SettingsTab — ganti provider mereset validitas (Neon R1 #63)', () =>
     expect(bobotB).toHaveValue('100');
     fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
     await waitFor(() =>
-      expect(update).toHaveBeenCalledWith('prov-2', expect.objectContaining({ weight: 100 }))
+      expect(update).toHaveBeenCalledWith('prov-2', {})
     );
   });
 });
@@ -262,5 +261,339 @@ describe('SettingsTab — padding kartu Direct + kotak bahaya p-3 (B-1836)', () 
       expect(kelas).not.toContain('py-2');
       expect(kelas).toContain('min-h-[44px]');
     }
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 7 temuan 1+2.
+describe('SettingsTab — kunci penerus + merge field tak-disentuh (ronde 7)', () => {
+  it('temuan 1: konfirmasi simpan A selesai sesudah simpan B mulai — simpan C tetap ditolak sampai B selesai', async () => {
+    const penyelesaiPut: Array<() => void> = [];
+    const update = vi.fn(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          penyelesaiPut.push(() => res({}));
+        }),
+    );
+    let selesaikanMuatA!: () => void;
+    let muatPertama = true;
+    const loadData = vi.fn(() => {
+      if (muatPertama) {
+        muatPertama = false;
+        return new Promise<void>((res) => {
+          selesaikanMuatA = res;
+        });
+      }
+      return Promise.resolve();
+    });
+    const elemen = () => (
+      <SettingsTab
+        {...propsDasar()}
+        isManualProvider
+        loadData={loadData}
+        api={{ providers: { update } } as unknown as SettingsTabProps['api']}
+      />
+    );
+    const simpan = () =>
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    const sesiA = render(elemen());
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama A' },
+    });
+    simpan();
+    expect(update).toHaveBeenCalledTimes(1);
+    // PUT A selesai, GET konfirmasi A tertahan.
+    await act(async () => {
+      penyelesaiPut[0]();
+    });
+    expect(loadData).toHaveBeenCalledTimes(1);
+    // Sesi Pengaturan baru memulai simpan B selagi
+    // konfirmasi A tertahan.
+    sesiA.unmount();
+    const sesiB = render(elemen());
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama B' },
+    });
+    simpan();
+    expect(update).toHaveBeenCalledTimes(2);
+    // Konfirmasi A selesai: tidak boleh melepas kunci B.
+    await act(async () => {
+      selesaikanMuatA();
+    });
+    sesiB.unmount();
+    render(elemen());
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama C' },
+    });
+    simpan();
+    expect(update).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      penyelesaiPut[1]();
+    });
+  });
+
+  it('temuan 2: URL terbaru dari server mengisi field tak-disentuh, edit nama operator bertahan', async () => {
+    const update = vi.fn(async () => ({}));
+    const props = {
+      ...propsDasar(),
+      isManualProvider: true,
+      api: { providers: { update } } as unknown as SettingsTabProps['api'],
+    };
+    const { rerender } = render(<SettingsTab {...props} />);
+    // Sesi dibuka ulang sebelum PUT pertama selesai:
+    // form membawa URL lama, operator mengedit nama saja.
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama Baru Operator' },
+    });
+    // PUT pertama selesai; daftar segar membawa URL baru.
+    rerender(
+      <SettingsTab
+        {...props}
+        selectedProvider={{
+          ...PROVIDER,
+          base_url: 'https://api-baru.example.com',
+        }}
+      />,
+    );
+    expect(screen.getByLabelText(/URL Dasar/)).toHaveValue(
+      'https://api-baru.example.com',
+    );
+    expect(screen.getByLabelText(/Nama Tampilan/)).toHaveValue(
+      'Nama Baru Operator',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        'prov-1',
+        // Ronde 18: payload parsial, URL server terbaru
+        // tidak ditulis ulang.
+        { display_name: 'Nama Baru Operator' },
+      ),
+    );
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 3+11.
+describe('SettingsTab — merge tak menghapus draf angka tak sah + ubin preset registry (ronde 8)', () => {
+  it.each([
+    ['Bobot Penyeimbang Beban', 'weight', 200],
+    ['Prioritas Perutean', 'priority', 7],
+  ] as const)(
+    'temuan 3: %s dikosongkan, nilai terkonfirmasi tiba — teks kosong + aria-invalid + penahanan simpan bertahan',
+    async (label, kunci, nilaiBaru) => {
+      const update = vi.fn(async () => ({}));
+      const props = {
+        ...propsDasar(),
+        isManualProvider: true,
+        api: { providers: { update } } as unknown as SettingsTabProps['api'],
+      };
+      const { rerender } = render(<SettingsTab {...props} />);
+      const kolom = screen.getByLabelText(label);
+      fireEvent.change(kolom, { target: { value: '' } });
+      expect(kolom).toHaveAttribute('aria-invalid', 'true');
+      // PUT pendahulu selesai: prop membawa nilai baru.
+      rerender(
+        <SettingsTab
+          {...props}
+          selectedProvider={{ ...PROVIDER, [kunci]: nilaiBaru }}
+        />,
+      );
+      const kolomSesudah = screen.getByLabelText(label);
+      expect(kolomSesudah).toHaveValue('');
+      expect(kolomSesudah).toHaveAttribute('aria-invalid', 'true');
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+      expect(update).not.toHaveBeenCalled();
+      // Operator memperbaiki: simpan jalan dengan nilai perbaikannya.
+      fireEvent.change(kolomSesudah, { target: { value: '42' } });
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(
+          'prov-1',
+          expect.objectContaining({ [kunci]: 42 }),
+        ),
+      );
+    },
+  );
+
+  it('temuan 11: PUT preset egress berjalan di registry — ubin aria-disabled walau prop per-instance kosong', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'simpanPresetEgress',
+      identitasSesiKini(),
+      PROVIDER.id,
+    );
+    act(() => {
+      result.current.mulai(kunci);
+    });
+    try {
+      render(<SettingsTab {...propsDasar()} />);
+      const ubin = screen.getByRole('button', { name: /Pool Singapura/ });
+      expect(ubin).toHaveAttribute('aria-disabled', 'true');
+      expect(ubin).toHaveAttribute('tabIndex', '-1');
+      fireEvent.click(ubin);
+      expect(mockSelect).not.toHaveBeenCalled();
+    } finally {
+      act(() => {
+        result.current.selesai(kunci);
+      });
+    }
+    // Kunci lepas: ubin aktif kembali.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Pool Singapura/ }),
+      ).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 9 temuan 7.
+describe('SettingsTab — koreksi angka ke nilai awal tidak ditimpa (ronde 9)', () => {
+  it.each([
+    ['Bobot Penyeimbang Beban', 'weight', 200],
+    ['Prioritas Perutean', 'priority', 7],
+  ] as const)(
+    'temuan 7: %s dikosongkan, nilai server tiba, dikoreksi ke 100 — pembaruan berikutnya tidak menimpanya',
+    async (label, kunci, nilaiBaru) => {
+      const update = vi.fn(async () => ({}));
+      const props = {
+        ...propsDasar(),
+        isManualProvider: true,
+        api: { providers: { update } } as unknown as SettingsTabProps['api'],
+      };
+      const { rerender } = render(<SettingsTab {...props} />);
+      const kolom = screen.getByLabelText(label);
+      fireEvent.change(kolom, { target: { value: '' } });
+      rerender(
+        <SettingsTab
+          {...props}
+          selectedProvider={{ ...PROVIDER, [kunci]: nilaiBaru }}
+        />,
+      );
+      // Koreksi sengaja kembali ke nilai awal sesi.
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: '100' },
+      });
+      // Pembaruan berikutnya: nilai server sama + field
+      // lain berubah (preset egress).
+      rerender(
+        <SettingsTab
+          {...props}
+          selectedProvider={{
+            ...PROVIDER,
+            [kunci]: nilaiBaru,
+            egress_pool_id: 'pool-2',
+          }}
+        />,
+      );
+      expect(screen.getByLabelText(label)).toHaveValue('100');
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(
+          'prov-1',
+          expect.objectContaining({ [kunci]: 100 }),
+        ),
+      );
+    },
+  );
+});
+
+// Blacksmith Homebody-z ronde 14 temuan 5.
+describe('SettingsTab — reklasifikasi manual ke preset selagi draf kotor (ronde 14)', () => {
+  it('draf nama kotor: formulir + Simpan tetap tampil sesudah isManualProvider false', () => {
+    const props = propsDasar();
+    const { rerender } = render(<SettingsTab {...props} isManualProvider />);
+    const nama = screen.getByLabelText(/Nama Tampilan/);
+    fireEvent.change(nama, { target: { value: 'Draf Belum Simpan' } });
+    rerender(<SettingsTab {...props} isManualProvider={false} />);
+    expect(screen.getByLabelText(/Nama Tampilan/)).toHaveValue('Draf Belum Simpan');
+    expect(screen.getByRole('button', { name: /Simpan Konfigurasi/ })).toBeInTheDocument();
+  });
+});
+
+// Blacksmith ronde 17 temuan 10.
+describe('SettingsTab — koreksi skema/host kapital (ronde 17)', () => {
+  it.each([
+    'HTTPS://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+    'Https://daily-cloudcode-pa.googleapis.com',
+    'https://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+  ])('form koreksi tampil untuk %s', (base_url) => {
+    render(
+      <SettingsTab
+        {...propsDasar()}
+        selectedProvider={{ ...PROVIDER, kind: 'google', name: 'antigravity-uji', base_url }}
+      />,
+    );
+    expect(screen.getByLabelText(/URL Dasar/)).toBeInTheDocument();
+  });
+  it('URL lowercase bersih tidak memaksa form koreksi', () => {
+    render(
+      <SettingsTab
+        {...propsDasar()}
+        selectedProvider={{ ...PROVIDER, kind: 'google', name: 'antigravity-uji', base_url: 'https://daily-cloudcode-pa.googleapis.com' }}
+      />,
+    );
+    expect(screen.queryByLabelText(/URL Dasar/)).toBeNull();
+  });
+});
+
+// Blacksmith ronde 20 temuan 2.
+describe('SettingsTab — URL kapital tak disentuh tidak ikut terkirim (ronde 20)', () => {
+  const propsKapital = (update: ReturnType<typeof vi.fn>) => ({
+    ...propsDasar(),
+    isManualProvider: true,
+    selectedProvider: {
+      ...PROVIDER,
+      kind: 'google',
+      name: 'antigravity-uji',
+      base_url: 'HTTPS://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+    },
+    api: { providers: { update } } as unknown as SettingsTabProps['api'],
+  });
+
+  it('edit nama saja menghasilkan tepat { display_name }', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsKapital(update)} />);
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama Baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-1', { display_name: 'Nama Baru' }),
+    );
+  });
+
+  it('koreksi kapital URL saja mengirim URL kanonis', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsKapital(update)} />);
+    fireEvent.change(screen.getByLabelText(/URL Dasar/), {
+      target: { value: 'https://daily-cloudcode-pa.googleapis.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-1', {
+        base_url: 'https://daily-cloudcode-pa.googleapis.com',
+      }),
+    );
+  });
+
+  it('koreksi URL bersama nama mengirim keduanya', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsKapital(update)} />);
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Nama Baru' },
+    });
+    fireEvent.change(screen.getByLabelText(/URL Dasar/), {
+      target: { value: 'https://daily-cloudcode-pa.googleapis.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-1', {
+        display_name: 'Nama Baru',
+        base_url: 'https://daily-cloudcode-pa.googleapis.com',
+      }),
+    );
   });
 });

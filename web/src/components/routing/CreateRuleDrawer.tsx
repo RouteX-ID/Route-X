@@ -30,13 +30,21 @@ import { bangunDeskripsiAutoModelOnly } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../../utils/error';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 
 export interface CreateRuleDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   models: Model[];
   providers: Provider[];
-  onSuccess: () => void;
+  onReconcile: (sesiAsal?: string | null) => void;
   // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
   // induk — daftar kosong di drawer berarti belum terukur.
   sumberGagal?: string | null;
@@ -76,7 +84,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
   onClose,
   models,
   providers,
-  onSuccess,
+  onReconcile,
   sumberGagal,
   sumberBasi,
   sumberKosong,
@@ -116,6 +124,39 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     });
   };
 
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 1: penyedia target yang DELETE-nya
+  // terkonfirmasi selagi drawer terbuka dibersihkan dari
+  // pilihan + daftar lokal — payload tidak mengirim ID
+  // terhapus, draf lain bertahan.
+  const [penyediaTerhapus, setPenyediaTerhapus] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  useEntitasTerhapus('penyedia', (id) => {
+    setPenyediaTerhapus((prev) =>
+      prev.has(id) ? prev : new Set(prev).add(id),
+    );
+    setTargetProviderId((prev) => (prev === id ? '' : prev));
+  });
+  const providersTampil = providers.filter(
+    (prov) => !penyediaTerhapus.has(prov.id),
+  );
+  const modelsTampil = models.map((m) =>
+    m.providers?.some((mp) => penyediaTerhapus.has(mp.provider_id))
+      ? {
+          ...m,
+          providers: m.providers.filter(
+            (mp) => !penyediaTerhapus.has(mp.provider_id),
+          ),
+        }
+      : m,
+  );
+  // Sapuan ronde 5 temuan 4: generasi sesi drawer.
+  const generasiLapisan = useGenerasiLapisan(isOpen, null, () =>
+    setIsSubmitting(false),
+  );
+  const pendingBuat = usePendingOperasiModul();
+
   // Catatan PR #140: tidak ada filter per-mode atas kolomTakSah —
   // InputBilangan melaporkan sah saat dilepas (cleanup FE-21),
   // jadi entri maxAttempts/attemptsCombo terhapus sendiri begitu
@@ -129,6 +170,13 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     setVirtualAlias('');
     setCreatePipeline(pipelineKosong());
     setShowAdvanced(false);
+    // Sapuan review 6451829319: galat validasi upaya kirim
+    // sebelumnya ikut direset — form yang dibuka lagi bersih
+    // tidak boleh menampilkan galat lama tanpa penanda umur
+    // di atas isian yang sudah dikosongkan.
+    setGalatModel(null);
+    setGalatProvider(null);
+    setGalatRegistry(null);
   };
 
   // B-1053 (Putaran #19 K-12): penjaga perubahan belum tersimpan —
@@ -186,7 +234,24 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       );
       return;
     }
+    // Sapuan ronde 6 temuan 6: ikatan ke penyedia yang
+    // DELETE-nya berjalan tidak diterbitkan lewat
+    // select target drawer buat.
+    if (
+      mode === 'model_only' &&
+      targetProviderId &&
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusPenyedia',
+          identitasSesiKini(),
+          targetProviderId,
+        ),
+      )
+    ) {
+      return;
+    }
     setIsSubmitting(true);
+    const generasi = generasiLapisan.tangkap();
     try {
       let payload: Partial<RoutingRule> = {
         priority: newRule.priority,
@@ -203,8 +268,8 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           setIsSubmitting(false);
           return;
         }
-        const selModel = models.find((m) => m.id === targetModelId);
-        const selProv = providers.find((p) => p.id === targetProviderId);
+        const selModel = modelsTampil.find((m) => m.id === targetModelId);
+        const selProv = providersTampil.find((p) => p.id === targetProviderId);
         const modelName = selModel?.model_id || targetModelId;
         // Cermin penolakan server (V-FF-11): provider yang diikat wajib
         // memetakan model target. Daftar pemetaan model diketahui dari
@@ -300,15 +365,55 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
         };
       }
 
-      await api.routing.create(payload);
-      resetForm();
-      toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
-      onSuccess();
-      onClose();
+      // Ronde 7 temuan 6: dedup POST buat identik di
+      // registry modul — Batal + buka lagi mereset
+      // indikator sesi baru, payload yang sama persis
+      // tidak diterbitkan kedua selagi POST pertama
+      // berjalan (payload aturan nonrahasia).
+      const sesiAsalBuat = identitasSesiKini();
+      const kunciBuat = kunciPendingOperasi(
+        'buatAturan',
+        sesiAsalBuat,
+        JSON.stringify(payload),
+      );
+      if (!pendingBuat.mulai(kunciBuat)) {
+        // Ronde 8 temuan 10 (sapuan): submit identik yang
+        // ditolak dedup dijelaskan, bukan senyap.
+        toast.warn(t('perutean.aturanSedangDibuat'));
+        setIsSubmitting(false);
+        return;
+      }
+      try {
+        await api.routing.create(payload);
+        if (identitasSesiKini() === sesiAsalBuat) {
+          toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
+        }
+        // Ronde 6 temuan 4: seluruh perubahan lokal form
+        // masuk penjaga generasi — penyelesaian buat lama
+        // tidak mengosongkan draf drawer berikutnya.
+        if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalBuat) {
+          resetForm();
+          onClose();
+        }
+      } catch (err: unknown) {
+        if (identitasSesiKini() === sesiAsalBuat) {
+          toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
+        }
+      } finally {
+        pendingBuat.selesai(kunciBuat);
+        // Ronde 8 temuan 7: permintaan tulis yang sudah
+        // diterbitkan merekonsiliasi tepat sekali, sukses
+        // maupun galat transport ambigu (aturan bisa sudah
+        // terapan di server) — daftar + simulasi halaman
+        // aktif disegarkan lewat penerima sesi asal.
+        onReconcile(sesiAsalBuat);
+        if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
+      }
     } catch (err: unknown) {
+      // Galat validasi lokal sebelum permintaan diterbitkan:
+      // tidak ada rekonsiliasi.
       toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
-    } finally {
-      setIsSubmitting(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
 
@@ -348,6 +453,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           <div className="grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={mode === 'model_only'}
               onClick={() => setMode('model_only')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -365,6 +471,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               aria-pressed={mode === 'combo_routing'}
               onClick={() => setMode('combo_routing')}
               className={`py-2 px-2 text-center rounded-lg text-xs font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
@@ -383,7 +490,9 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           </div>
         </div>
 
-        <form id="create-routing-rule-form" noValidate onSubmit={handleCreate} className="space-y-4">
+        <form id="create-routing-rule-form" noValidate onSubmit={handleCreate}>
+          {/* Ronde 7 temuan 7: kontrol pembentuk payload beku selama simpan sesi ini. */}
+          <fieldset disabled={isSubmitting} className="min-w-0 border-0 p-0 m-0 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="create-rule-nama" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
@@ -421,6 +530,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           {mode === 'model_only' && (
             <div className="space-y-3 pt-1 border-t border-border/40">
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetModel')}
                 required
                 error={galatModel ? t(galatModel.kunci, galatModel.nilai) : undefined}
@@ -432,7 +542,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                   setGalatProvider(null);
                 }}
                 placeholder={t('perutean.pilihModelTargetPlaceholder')}
-                options={models.map((m) => {
+                options={modelsTampil.map((m) => {
                   const provNames = m.providers
                     ?.map((p) => p.display_name || p.provider_name)
                     .join(', ');
@@ -448,6 +558,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 })}
               />
               <Select
+                disabled={isSubmitting}
                 label={t('perutean.targetPenyediaOpsional')}
                 error={galatProvider ? t(galatProvider.kunci, galatProvider.nilai) : undefined}
                 value={targetProviderId}
@@ -458,8 +569,8 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 placeholder={t('perutean.bawaanSemuaPenyedia')}
                 options={[
                   { value: '', label: t('perutean.bawaanSemuaPenyedia') },
-                  ...providers.map((p) => {
-                    const selModel = models.find((m) => m.id === targetModelId);
+                  ...providersTampil.map((p) => {
+                    const selModel = modelsTampil.find((m) => m.id === targetModelId);
                     const matched = selModel?.providers?.find((mp) => mp.provider_id === p.id);
                     return {
                       value: p.id,
@@ -584,6 +695,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
               </div>
             )}
           </div>
+          </fieldset>
         </form>
       </div>
     </Drawer>

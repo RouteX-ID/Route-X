@@ -98,7 +98,7 @@ describe('B-1241 — potret EditRuleDrawer sesudah inisialisasi', () => {
         rule={RULE}
         models={[MODEL]}
         providers={[] as Provider[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     // Tunggu inisialisasi selesai: field nama memuat nama aturan.
@@ -124,7 +124,7 @@ describe('B-1241 — potret EditRuleDrawer sesudah inisialisasi', () => {
         rule={RULE}
         models={[MODEL]}
         providers={[] as Provider[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     await waitFor(() =>
@@ -152,7 +152,7 @@ describe('B-1241 — potret EditRuleDrawer sesudah inisialisasi', () => {
         rule={RULE}
         models={[MODEL]}
         providers={[] as Provider[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     await waitFor(() =>
@@ -175,7 +175,7 @@ describe('B-1241 — potret EditRuleDrawer sesudah inisialisasi', () => {
         rule={RULE_LAIN}
         models={[MODEL]}
         providers={[] as Provider[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     rerender(
@@ -185,7 +185,7 @@ describe('B-1241 — potret EditRuleDrawer sesudah inisialisasi', () => {
         rule={RULE_LAIN}
         models={[MODEL]}
         providers={[] as Provider[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     await waitFor(() =>

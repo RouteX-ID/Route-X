@@ -72,6 +72,9 @@ const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 
 const apiStub = {
+  // Review 6466024730: preflight sesi PUT tertunda membaca
+  // /me; identitas registri uji ini null, server sama null.
+  auth: { me: vi.fn(async () => ({})) },
   credentials: { setEgressPool: (...a: unknown[]) => mockSetEgress(...a) },
   providers: {
     setCredentialStrategy: (...a: unknown[]) => mockSetStrategy(...a),
@@ -214,5 +217,123 @@ describe('CredentialsTab — lapis 1 strategi & refresh OAuth (B-1051)', () => {
     await waitFor(() => {
       expect(tombol).not.toBeDisabled();
     });
+  });
+});
+
+// Review Blacksmith PR h-black01#1 ronde 5 temuan 6:
+// penjaga DELETE sesi OAuth hidup di registry pending
+// modul — pindah tab (unmount/remount tab) tidak
+// menghidupkan refresh sesi yang DELETE-nya tertahan.
+describe('CredentialsTab — DELETE sesi OAuth registry modul (ronde 5)', () => {
+  const SESI_2 = {
+    ...SESI_OAUTH,
+    id: 'sesi-2',
+    credential_id: 'cred-oauth-2',
+    account_email: 'akun2@example.com',
+  } as unknown as OAuthSession;
+  const mockDeleteOAuth = vi.fn();
+  const apiHapus = {
+    ...apiStub,
+    providers: {
+      setCredentialStrategy: (...a: unknown[]) => mockSetStrategy(...a),
+      refreshOAuth: (...a: unknown[]) => mockRefreshOAuth(...a),
+      oauthSessionQuota: vi.fn(async () => ({})),
+      toggleOAuthSession: vi.fn(async () => ({})),
+      deleteOAuthSession: (...a: unknown[]) => mockDeleteOAuth(...a),
+    },
+  } as unknown as typeof ApiClient;
+  const renderTabHapus = (confirmModal = vi.fn(async () => true)) =>
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={KREDENSIAL}
+        oauthSessions={[SESI_OAUTH, SESI_2]}
+        egressPools={POOLS}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={mockLoadDetails}
+        toast={{
+          success: mockToastSuccess,
+          error: mockToastError,
+          info: vi.fn(),
+        }}
+        confirmModal={confirmModal}
+        api={apiHapus}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRefreshOAuth.mockResolvedValue({});
+    mockLoadDetails.mockResolvedValue(undefined);
+  });
+
+  it('DELETE sesi-1 tertahan, tab remount — refresh sesi-1 nol POST, sesi-2 bisa, DELETE gagal melepas kunci', async () => {
+    let gagalkanDelete!: (e: Error) => void;
+    mockDeleteOAuth.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((_res, rej) => {
+          gagalkanDelete = rej;
+        }),
+    );
+    const pertama = renderTabHapus();
+    const hapus = screen.getAllByRole('button', {
+      name: 'Hapus akun OAuth dari pool',
+    });
+    await act(async () => {
+      fireEvent.click(hapus[0]);
+    });
+    expect(mockDeleteOAuth).toHaveBeenCalledWith('prov-uji', 'sesi-1');
+    // Pindah tab Model lalu kembali Kredensial = remount.
+    pertama.unmount();
+    renderTabHapus();
+
+    const segarkan = screen.getAllByRole('button', {
+      name: 'Segarkan token akses OAuth sekarang',
+    });
+    expect(segarkan[0]).toBeDisabled();
+    fireEvent.click(segarkan[0]);
+    expect(mockRefreshOAuth).not.toHaveBeenCalledWith(
+      'prov-uji',
+      'sesi-1',
+    );
+    expect(segarkan[1]).not.toBeDisabled();
+    await act(async () => {
+      fireEvent.click(segarkan[1]);
+    });
+    expect(mockRefreshOAuth).toHaveBeenCalledWith('prov-uji', 'sesi-2');
+
+    // DELETE gagal melepas kunci registry.
+    await act(async () => {
+      gagalkanDelete(new Error('hapus gagal'));
+    });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', {
+          name: 'Segarkan token akses OAuth sekarang',
+        })[0],
+      ).not.toBeDisabled(),
+    );
+  });
+
+  it('konfirmasi DELETE dibatalkan — kunci registry lepas, refresh bisa lagi', async () => {
+    mockDeleteOAuth.mockResolvedValue({});
+    renderTabHapus(vi.fn(async () => false));
+    const hapus = screen.getAllByRole('button', {
+      name: 'Hapus akun OAuth dari pool',
+    });
+    await act(async () => {
+      fireEvent.click(hapus[0]);
+    });
+    expect(mockDeleteOAuth).not.toHaveBeenCalled();
+    const segarkan = screen.getAllByRole('button', {
+      name: 'Segarkan token akses OAuth sekarang',
+    });
+    expect(segarkan[0]).not.toBeDisabled();
+    await act(async () => {
+      fireEvent.click(segarkan[0]);
+    });
+    expect(mockRefreshOAuth).toHaveBeenCalledWith('prov-uji', 'sesi-1');
   });
 });

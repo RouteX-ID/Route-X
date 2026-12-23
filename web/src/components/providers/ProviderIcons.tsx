@@ -31,6 +31,45 @@ export interface KnownProviderPreset {
   accountLabelPlaceholderKey?: KunciBahasa;
 }
 
+
+// Ronde 13 temuan 1 (P1): Google OAuth hanya sah untuk
+// target yang backend TIDAK konversi — kind google dan
+// host googleapis.com (Antigravity/Gemini). Penyedia lain
+// yang menukar token Google diubah backend menjadi
+// Gemini (kind + base_url), jadi kelayakan diturunkan
+// dari kind + endpoint target aktual, bukan nama/preset.
+export const mendukungGoogleOAuth = (
+  kind: string | null | undefined,
+  baseUrl: string | null | undefined,
+): boolean => {
+  if (kind !== 'google' || !baseUrl) return false;
+  // Ronde 14 temuan 2: kontrak backend memeriksa
+  // substring 'googleapis.com' case-SENSITIVE pada URL
+  // tersimpan — hostname uppercase lolos parse frontend
+  // tetapi backend mengonversi endpointnya ke Gemini.
+  // URL mentah wajib memenuhi kontrak itu juga.
+  if (!baseUrl.includes('googleapis.com')) return false;
+  try {
+    const host = new URL(baseUrl.trim()).hostname.toLowerCase();
+    return host === 'googleapis.com' || host.endsWith('.googleapis.com');
+  } catch {
+    return false;
+  }
+};
+
+// Normalisasi hostname URL sebelum simpan (host DNS
+// case-insensitive; path/query dipertahankan persis).
+export const normalisasiHostUrl = (url: string): string => {
+  const mentah = url.trim();
+  try {
+    const u = new URL(mentah);
+    u.hostname = u.hostname.toLowerCase();
+    return u.toString().replace(/\/$/, mentah.endsWith('/') ? '/' : '');
+  } catch {
+    return mentah;
+  }
+};
+
 export const KNOWN_PROVIDERS: KnownProviderPreset[] = [
   // 1. OpenAI
   {
@@ -290,7 +329,7 @@ export const KNOWN_PROVIDERS: KnownProviderPreset[] = [
     authInstructionsKey: 'penyedia.presetGroqPetunjuk',
     authFallbackHintKey: 'penyedia.presetGroqPetunjukCadangan',
   },
-  // 11. Hugging Face (OAuth Fallback / User Access Token)
+  // 11. Hugging Face (User Access Token konsol)
   {
     id: 'huggingface',
     name: 'huggingface-hub',
@@ -307,7 +346,7 @@ export const KNOWN_PROVIDERS: KnownProviderPreset[] = [
     defaultPriority: 85,
     defaultWeight: 100,
     highlightModels: ['meta-llama/Llama-3.3-70B-Instruct', 'deepseek-ai/DeepSeek-R1'],
-    authLoginType: 'oauth_fallback',
+    authLoginType: 'console_token',
     authLoginUrl: 'https://huggingface.co/settings/tokens',
     authLoginLabelKey: 'penyedia.presetHuggingFaceLabelMasuk',
     authInstructionsKey: 'penyedia.presetHuggingFacePetunjuk',
@@ -330,7 +369,7 @@ export const KNOWN_PROVIDERS: KnownProviderPreset[] = [
     defaultPriority: 85,
     defaultWeight: 100,
     highlightModels: ['@cf/meta/llama-3.3-70b-instruct', '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b'],
-    authLoginType: 'oauth_fallback',
+    authLoginType: 'console_token',
     authLoginUrl: 'https://dash.cloudflare.com/profile/api-tokens',
     authLoginLabelKey: 'penyedia.presetCloudflareLabelMasuk',
     authInstructionsKey: 'penyedia.presetCloudflarePetunjuk',

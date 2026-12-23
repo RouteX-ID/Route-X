@@ -1,3 +1,4 @@
+// Audit tahap 3: aria-label switch kini memuat nama aturan — query nama memakai regex.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { RoutingRules } from './RoutingRules';
@@ -124,7 +125,7 @@ vi.mock('../api/client', async () => {
 async function refetchDengan(gagal: 'models' | 'providers') {
   if (gagal === 'models') mockModelsListAll.mockRejectedValue(new Error('daftar model 503 w33'));
   else mockProvidersListAll.mockRejectedValue(new Error('daftar penyedia 503 w33'));
-  fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+  fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan/ }));
   expect(
     await screen.findByText(/memakai data terakhir yang berhasil dimuat/),
   ).toBeInTheDocument();
@@ -210,12 +211,12 @@ describe('RoutingRules — banner drawer sadar-keadaan per sumber (B-679)', () =
     // BASI (daftar lamanya ada), provider KOSONG (daftarnya
     // memang kosong saat gagal).
     mockProvidersListAll.mockResolvedValue({ items: [] });
-    fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan/ }));
     await vi.waitFor(() => expect(mockProvidersListAll).toHaveBeenCalledTimes(2));
 
     mockModelsListAll.mockRejectedValue(new Error('daftar model 503 w33'));
     mockProvidersListAll.mockRejectedValue(new Error('daftar penyedia 503 w33'));
-    fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan/ }));
     expect(
       await screen.findByText(/daftar terkait belum terukur, bukan kosong/),
     ).toBeInTheDocument();

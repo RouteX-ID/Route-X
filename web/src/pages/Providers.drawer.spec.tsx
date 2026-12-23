@@ -160,15 +160,20 @@ describe('Providers — disclosure katalog & pola tab drawer (B-859/B-860)', () 
     mockModelsList.mockResolvedValue({ items: [] });
   });
 
-  it('pemicu katalog preset membawa aria-expanded yang mengikuti state (B-859)', async () => {
+  // Refaktor UI/UX Des 2026: akordeon katalog preset (pemicu B-859
+  // ber-aria-expanded) DIHAPUS bersama ShowcasePreset — ia menduplikasi
+  // langkah pilih-preset wisaya. Kini dikunci: tidak ada disclosure
+  // katalog di halaman, dan satu-satunya pintu (tombol primer "Tambah
+  // Penyedia") membuka wisaya yang memuat pemilih preset.
+  it('katalog preset tidak lagi di halaman; "Tambah Penyedia" membuka wisaya berpemilih preset (B-859 → Refaktor)', async () => {
     renderHalaman();
-    const pemicu = await screen.findByRole('button', { name: 'Lihat Semua' });
-    expect(pemicu).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(pemicu);
-    expect(screen.getByRole('button', { name: 'Tutup' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    await screen.findByRole('button', { name: 'Kelola model dan akun penyedia Provider Alpha' });
+    expect(screen.queryByRole('button', { name: 'Lihat Semua' })).toBeNull();
+    expect(screen.queryByText('Katalog Preset Penyedia')).toBeNull();
+    const tambah = screen.getByRole('button', { name: 'Tambah Penyedia' });
+    expect(tambah.className).toContain('bg-accent');
+    fireEvent.click(tambah);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('tab drawer menunjuk tabpanel yang benar-benar ada, berlabel timbal-balik (B-860)', async () => {

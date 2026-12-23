@@ -32,7 +32,17 @@ import { ApiError, fetchBertenggat, getCsrfToken } from './inti';
 import { request } from './request';
 
 export const grupAuth = {
-  me: () => request<Principal>('/api/auth/me'),
+  // Review 6467147286: signal opsional untuk bacaan identitas
+  // yang menjadi prasyarat keamanan kerja tertunda (preflight
+  // sesi PUT egress/fetch kuota antrean). GET ber-signal
+  // melewati dedup di request.ts (bisaDedup mensyaratkan tanpa
+  // signal), jadi preflight tidak meminjam promise /me yang
+  // mulai berjalan sebelum sesi berganti di tab lain dan
+  // meloloskan kerja antrean sesi lama di bawah cookie sesi
+  // pengganti. Signal itu tidak pernah diabort pemanggil;
+  // tanpa signal perilaku dedup lama tetap (AuthContext).
+  me: (signal?: AbortSignal) =>
+    request<Principal>('/api/auth/me', { signal }),
   login: (credentials: { email: string; password: string; keep_signed_in?: boolean }) =>
     request<Principal>('/api/auth/login', {
       method: 'POST',

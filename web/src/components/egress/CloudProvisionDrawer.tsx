@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -23,11 +23,17 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage, pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
+import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini, useIdentitasSesi } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 
 interface CloudProvisionDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (sesiAsal?: string | null) => void;
 }
 
 type TabType = 'cloudflare' | 'deno';
@@ -58,6 +64,15 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
 
   // Execution state
   const [isLoading, setIsLoading] = useState(false);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 5
+  // temuan 4: generasi sesi lapisan — penyelesaian simpan
+  // lama tidak menutup lapisan berikutnya dan finally-nya
+  // tidak mematikan indikator sesi baru; toast +
+  // rekonsiliasi mutasi terkirim tetap berjalan.
+  const generasiLapisan = useGenerasiLapisan(isOpen, null, () =>
+    setIsLoading(false),
+  );
+  const pendingSebar = usePendingOperasiModul();
   // PR-I4: progres + galat disimpan sebagai kunci kamus (galat
   // API mentah apa adanya) agar tampil mengikuti bahasa aktif,
   // bukan teks terterjemah sebelum await selesai.
@@ -117,9 +132,40 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   };
 
   const handleClose = () => {
+    generasiLapisan.batalkan();
     resetForm();
     onClose();
   };
+
+  // Ronde 11 temuan 7: identitas berganti selagi drawer
+  // terbuka/tertutup — generasi lama dibatalkan dan
+  // seluruh draf autentikasi + hasil + indikator sesi
+  // lama dibersihkan, bukan hanya guard finally (yang
+  // bisa meninggalkan isLoading=true). Refresh sesi
+  // sama tidak memicu.
+  const sesiKiniDrawer = useIdentitasSesi();
+  const sesiSebelumnyaRef = useRef(sesiKiniDrawer);
+  useEffect(() => {
+    if (sesiSebelumnyaRef.current === sesiKiniDrawer) return;
+    sesiSebelumnyaRef.current = sesiKiniDrawer;
+    generasiLapisan.batalkan();
+    resetForm();
+    setActiveTab('cloudflare');
+    setCfAccountId('');
+    setCfApiToken('');
+    setCfGatewayId('routex-ai-gateway');
+    setCfPoolName('');
+    setCfCollectLogs(true);
+    setCfEnableCache(true);
+    setShowCfToken(false);
+    setDenoToken('');
+    const proyekDenoBaru = `routex-relay-${Math.random().toString(36).substring(2, 7)}`;
+    denoProjectAwalRef.current = proyekDenoBaru;
+    setDenoProjectName(proyekDenoBaru);
+    setDenoPoolName('');
+    setShowDenoToken(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesiKiniDrawer]);
 
   // B-1082 (Putaran #20 K-01, pola B-1067): klaim "Tersalin"
   // WAJIB menunggu hasil clipboard — state tersalin + toast
@@ -128,16 +174,48 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   // dan tanpa unhandled rejection. Timer reset label 2 detik
   // tetap clear-before-set (pola B-921).
   const handleCopy = async (text: string) => {
+    const sesiAsalSalin = identitasSesiKini();
     try {
       await copyTextToClipboard(text);
+      if (identitasSesiKini() !== sesiAsalSalin) return;
       tandaiIsCopied(true);
       toast.success(t('egress.urlProksiDisalin'), t('egress.disalin'));
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsalSalin) return;
       toast.error(
         t('egress.gagalMenyalin', { pesan: getErrorMessage(err) }),
       );
     }
   };
+
+  // Ronde 8 temuan 10 (sapuan): penyebaran identik dari
+  // sesi drawer sebelumnya masih berjalan — tombol tab
+  // itu nonaktif + alasannya tampil; token tidak masuk
+  // identitas kunci/status.
+  const sebarCfBerjalan =
+    !isLoading &&
+    cfAccountId.trim() !== '' &&
+    pendingSebar.kunci.has(
+      kunciPendingOperasi(
+        'sebarkanPoolEgress',
+        identitasSesiKini(),
+        'cloudflare',
+        cfAccountId.trim(),
+        cfGatewayId.trim() || 'routex-ai-gateway',
+        cfPoolName.trim(),
+      ),
+    );
+  const sebarDenoBerjalan =
+    !isLoading &&
+    pendingSebar.kunci.has(
+      kunciPendingOperasi(
+        'sebarkanPoolEgress',
+        identitasSesiKini(),
+        'deno',
+        denoProjectName.trim(),
+        denoPoolName.trim(),
+      ),
+    );
 
   const handleProvisionCloudflare = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,38 +231,79 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       return;
     }
 
+    // Ronde 7 temuan 6 (sapuan): dedup sebar identik
+    // di registry modul per identitas nonrahasia —
+    // tutup + buka lagi mereset indikator, POST yang
+    // sama tidak diterbitkan kedua. Token tidak masuk
+    // kunci.
+    const sesiAsalSebar = identitasSesiKini();
+    const kunciSebar = kunciPendingOperasi(
+      'sebarkanPoolEgress',
+      sesiAsalSebar,
+      'cloudflare',
+      cfAccountId.trim(),
+      cfGatewayId.trim() || 'routex-ai-gateway',
+      cfPoolName.trim(),
+    );
+    if (!pendingSebar.mulai(kunciSebar)) {
+      toast.warn(t('egress.operasiSedangBerjalan'));
+      return;
+    }
     setIsLoading(true);
+    const generasi = generasiLapisan.tangkap();
     setGalat(null);
     setProgressMsg('egress.progresCfApi');
 
     try {
       setProgressMsg('egress.progresCfGateway');
-      const res = await api.egress.provisionCloudflare({
+      let res;
+      try {
+        res = await api.egress.provisionCloudflare({
         account_id: cfAccountId.trim(),
         api_token: cfApiToken.trim(),
         gateway_id: cfGatewayId.trim() || 'routex-ai-gateway',
         name: cfPoolName.trim() || undefined,
         collect_logs: cfCollectLogs,
-        enable_cache: cfEnableCache,
-      });
+          enable_cache: cfEnableCache,
+        });
+      } finally {
+        pendingSebar.selesai(kunciSebar);
+      }
 
-      setProgressMsg('egress.progresSimpanPool');
-      setSuccessResult({
-        provider: 'Cloudflare AI Gateway',
+      if (
+        generasiLapisan.masihAktif(generasi) &&
+        identitasSesiKini() === sesiAsalSebar
+      ) {
+        setProgressMsg('egress.progresSimpanPool');
+        setSuccessResult({
+          provider: 'Cloudflare AI Gateway',
         url: res.target_url,
-        name: res.pool.name,
-        alreadyExist: res.already_exist,
-      });
-      toast.success(
-        t(res.already_exist ? 'egress.cfGatewaySudahAda' : 'egress.cfGatewayBaru'),
-        t('egress.cloudflareTerhubung'),
-      );
-      onSuccess();
+          name: res.pool.name,
+          alreadyExist: res.already_exist,
+        });
+      }
+      if (identitasSesiKini() === sesiAsalSebar) {
+        toast.success(
+          t(res.already_exist ? 'egress.cfGatewaySudahAda' : 'egress.cfGatewayBaru'),
+          t('egress.cloudflareTerhubung'),
+        );
+      }
+      onSuccess(sesiAsalSebar);
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
+      if (identitasSesiKini() === sesiAsalSebar) {
+        if (generasiLapisan.masihAktif(generasi)) {
+          setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
+        } else {
+          toast.error(t('egress.gagalCfGateway'));
+        }
+      }
+      // Sapuan review 6463615657: penyebaran yang gagal bisa
+      // terapan sebagian di server — daftar disegarkan lewat
+      // callback induk; galat di atas tetap tampil.
+      onSuccess(sesiAsalSebar);
     } finally {
-      setIsLoading(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsLoading(false);
     }
   };
 
@@ -197,31 +316,65 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       return;
     }
 
+    const sesiAsalSebar = identitasSesiKini();
+    const kunciSebar = kunciPendingOperasi(
+      'sebarkanPoolEgress',
+      sesiAsalSebar,
+      'deno',
+      denoProjectName.trim(),
+      denoPoolName.trim(),
+    );
+    if (!pendingSebar.mulai(kunciSebar)) {
+      toast.warn(t('egress.operasiSedangBerjalan'));
+      return;
+    }
     setIsLoading(true);
+    const generasi = generasiLapisan.tangkap();
     setGalat(null);
     setProgressMsg('egress.progresDenoApi');
 
     try {
       setProgressMsg('egress.progresDenoUnggah');
-      const res = await api.egress.provisionDeno({
+      let res;
+      try {
+        res = await api.egress.provisionDeno({
         access_token: denoToken.trim(),
         project_name: denoProjectName.trim() || undefined,
-        name: denoPoolName.trim() || undefined,
-      });
+          name: denoPoolName.trim() || undefined,
+        });
+      } finally {
+        pendingSebar.selesai(kunciSebar);
+      }
 
-      setProgressMsg('egress.progresSimpanPool');
-      setSuccessResult({
-        provider: 'Deno Deploy Streaming Relay',
-        url: res.target_url,
-        name: res.pool.name,
-      });
-      toast.success(t('egress.denoDisebarkan'), t('egress.denoTerhubung'));
-      onSuccess();
+      if (
+        generasiLapisan.masihAktif(generasi) &&
+        identitasSesiKini() === sesiAsalSebar
+      ) {
+        setProgressMsg('egress.progresSimpanPool');
+        setSuccessResult({
+          provider: 'Deno Deploy Streaming Relay',
+          url: res.target_url,
+          name: res.pool.name,
+        });
+      }
+      if (identitasSesiKini() === sesiAsalSebar) {
+        toast.success(t('egress.denoDisebarkan'), t('egress.denoTerhubung'));
+      }
+      onSuccess(sesiAsalSebar);
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
+      if (identitasSesiKini() === sesiAsalSebar) {
+        if (generasiLapisan.masihAktif(generasi)) {
+          setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
+        } else {
+          toast.error(t('egress.gagalDeno'));
+        }
+      }
+      // Sapuan review 6463615657: sama seperti Cloudflare di
+      // atas — daftar disegarkan membaca keadaan sebenarnya.
+      onSuccess(sesiAsalSebar);
     } finally {
-      setIsLoading(false);
+      if (generasiLapisan.masihAktif(generasi)) setIsLoading(false);
     }
   };
 
@@ -325,6 +478,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             <button
               type="button"
               role="tab" id="cloud-tab-cloudflare" aria-controls="cloud-tabpanel-cloudflare" aria-selected={activeTab === 'cloudflare'}
+              disabled={isLoading}
               onClick={() => { setActiveTab('cloudflare'); setGalat(null); }}
               className={`py-2 px-2 sm:px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 shrink-0 whitespace-nowrap transition-colors ${
                 activeTab === 'cloudflare'
@@ -341,6 +495,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             <button
               type="button"
               role="tab" id="cloud-tab-deno" aria-controls="cloud-tabpanel-deno" aria-selected={activeTab === 'deno'}
+              disabled={isLoading}
               onClick={() => { setActiveTab('deno'); setGalat(null); }}
               className={`py-2 px-2 sm:px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 shrink-0 whitespace-nowrap transition-colors ${
                 activeTab === 'deno'
@@ -373,7 +528,8 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             // tanpa ini validasi native peramban menghentikan klik/Enter
             // pada field required sebelum handler berjalan — sejajar
             // CreateEgressDrawer dan formulir lain.
-            <form noValidate onSubmit={handleProvisionCloudflare} role="tabpanel" id="cloud-tabpanel-cloudflare" aria-labelledby="cloud-tab-cloudflare" className="space-y-4 text-xs">
+            <form noValidate onSubmit={handleProvisionCloudflare} role="tabpanel" id="cloud-tabpanel-cloudflare" aria-labelledby="cloud-tab-cloudflare">
+              <fieldset disabled={isLoading} className="min-w-0 border-0 p-0 m-0 space-y-4 text-xs">
               <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-amber-300">
                   <Cloud className="w-4 h-4" />
@@ -495,23 +651,31 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               </div>
 
               <div className="pt-2">
+                {sebarCfBerjalan && (
+                  <p role="status" className="text-label text-text-muted mb-2">
+                    {t('egress.operasiSedangBerjalan')}
+                  </p>
+                )}
                 <Button
                   type="submit"
                   variant="primary"
                   className="w-full justify-center"
                   isLoading={isLoading}
+                  disabled={sebarCfBerjalan}
                   icon={<Zap className="w-4 h-4" />}
                 >
                   {isLoading && progressMsg ? t(progressMsg) : t('egress.sebarkanCf')}
                 </Button>
               </div>
+              </fieldset>
             </form>
           )}
 
           {/* Tab Content: Deno */}
           {activeTab === 'deno' && (
             // noValidate (B-847): alasan yang sama seperti tab Cloudflare.
-            <form noValidate onSubmit={handleProvisionDeno} role="tabpanel" id="cloud-tabpanel-deno" aria-labelledby="cloud-tab-deno" className="space-y-4 text-xs">
+            <form noValidate onSubmit={handleProvisionDeno} role="tabpanel" id="cloud-tabpanel-deno" aria-labelledby="cloud-tab-deno">
+              <fieldset disabled={isLoading} className="min-w-0 border-0 p-0 m-0 space-y-4 text-xs">
               <div className="p-4 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-status-info">
                   <span>{t('egress.keunggulanDeno')}</span>
@@ -594,16 +758,23 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               </div>
 
               <div className="pt-2">
+                {sebarDenoBerjalan && (
+                  <p role="status" className="text-label text-text-muted mb-2">
+                    {t('egress.operasiSedangBerjalan')}
+                  </p>
+                )}
                 <Button
                   type="submit"
                   variant="primary"
                   className="w-full justify-center"
                   isLoading={isLoading}
+                  disabled={sebarDenoBerjalan}
                   icon={<Zap className="w-4 h-4" />}
                 >
                   {isLoading && progressMsg ? t(progressMsg) : t('egress.sebarkanDeno')}
                 </Button>
               </div>
+              </fieldset>
             </form>
           )}
         </div>

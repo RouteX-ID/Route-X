@@ -192,14 +192,14 @@ describe('matchPresetForProvider', () => {
     expect(matched?.id).toBe('antigravity');
   });
 
-  it('Pass 1: mendeteksi Antigravity berdasarkan display_name', () => {
+  it('display_name Antigravity saja bukan Antigravity efektif (ronde 17)', () => {
     const p = makePresetTestProvider({
       name: 'custom-deepmind',
       display_name: 'Google Antigravity Enterprise',
       kind: 'google',
     });
     const matched = matchPresetForProvider(p);
-    expect(matched?.id).toBe('antigravity');
+    expect(matched?.id).toBe('google');
   });
 
   it('Pass 2: exact match untuk Google Gemini', () => {
@@ -220,22 +220,22 @@ describe('matchPresetForProvider', () => {
     expect(matched?.id).toBe('google');
   });
 
-  it('Pass 4: baseUrl match untuk Antigravity', () => {
+  it('URL Antigravity kind non-Google bukan preset Google (ronde 19)', () => {
     const p = makePresetTestProvider({
       name: 'corp-agent',
       base_url: 'https://daily-cloudcode-pa.googleapis.com',
     });
     const matched = matchPresetForProvider(p);
-    expect(matched?.id).toBe('antigravity');
+    expect(matched).toBeNull();
   });
 
-  it('Pass 4: baseUrl match untuk Gemini dengan normalisasi trailing slash', () => {
+  it('URL Gemini kind non-Google bukan preset Google (ronde 19)', () => {
     const p = makePresetTestProvider({
       name: 'corp-gemini',
       base_url: 'https://generativelanguage.googleapis.com/',
     });
     const matched = matchPresetForProvider(p);
-    expect(matched?.id).toBe('google');
+    expect(matched).toBeNull();
   });
 
   it('Pass 5: kind fallback untuk Google non-Antigravity diarahkan ke Gemini', () => {

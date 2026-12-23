@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useContext, useMemo } from 'react';
 import { api, ApiError } from '../api/client';
 import type {
   ObservabilitySummary,
@@ -33,6 +33,33 @@ import { localeAktif } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { pesanGalatMentah } from '../utils/error';
+import {
+  statusKesehatanEfektif,
+  usePenandaKesehatanBelumTerverifikasi,
+  usePengukuranKesehatan,
+  catatSidikKesehatanAwal,
+  catatSnapshotKesehatanServerBatch,
+  denganBatchKesehatan,
+} from '../lib/kesehatanPenyedia';
+import { identitasSesiKini, useIdentitasSesi } from '../lib/identitasSesi';
+import { QueryClientContext } from '@tanstack/react-query';
+import { muatDaftarProvider } from '../lib/daftarProvider';
+import {
+  urutanHapusKini,
+  urutanHapusPenyediaTerakhir,
+} from '../lib/entitasTerhapus';
+import {
+  fieldPengukuranEfektif,
+  proyeksikanPenyediaEfektif,
+  useVersiOverlayKonfigurasi,
+} from '../lib/penerimaKonfigurasiPenyedia';
+
+interface DataDaftarProvider {
+  items: Provider[];
+  terpotong: boolean;
+  versiPermintaan: number;
+  versiBaris: Record<string, number>;
+}
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
 // bahasa mengubah banner yang sudah tampil; pesan backend mentah
@@ -102,9 +129,15 @@ export interface DashboardProps {
   onNavigate: (path: string) => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
+export const Dashboard: React.FC<DashboardProps> = (props) => {
+  const sesiHalaman = useIdentitasSesi();
+  return <IsiDashboard key={sesiHalaman ?? 'tanpa-sesi'} {...props} />;
+};
+
+const IsiDashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { toast } = useToast();
   const { t } = useBahasa();
+  const queryClientDasbor = useContext(QueryClientContext);
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
   // Audit mandiri tahap 2 butir 2: summary/series terikat jendela
   // (dan series juga metrik) tempat mereka dimuat — pola
@@ -115,12 +148,29 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [series, setSeries] = useState<TimeSeriesPoint[]>([]);
   const [seriesWindow, setSeriesWindow] = useState<string | null>(null);
   const [seriesMetric, setSeriesMetric] = useState<string | null>(null);
-  const [providers, setProviders] = useState<Provider[]>([]);
-  // B-346: penanda daftar provider PERNAH tiba — hero menggerbangi
-  // klaim "x/y upstream sehat" padanya, karena keadaan awal [] juga
-  // adalah keadaan sesudah sumber provider gagal pada muatan
-  // parsial (loadError tidak disetel untuk kegagalan parsial).
-  const [providersPernahDimuat, setProvidersPernahDimuat] = useState<boolean>(false);
+  // Ronde 21 temuan 4+10: SATU objek hasil penerimaan
+  // (items mentah + terpotong + versi) menggerakkan state
+  // lokal, cache bersama, dan metadata — tidak ada lagi
+  // metadata dari respons yang ditolak.
+  const [hasilPenyedia, setHasilPenyedia] =
+    useState<DataDaftarProvider | null>(null);
+  const sesiDasbor = useIdentitasSesi();
+  const versiOverlayDasbor = useVersiOverlayKonfigurasi();
+  const providers = useMemo(
+    () =>
+      hasilPenyedia
+        ? proyeksikanPenyediaEfektif(
+            sesiDasbor,
+            hasilPenyedia.items,
+            hasilPenyedia.versiBaris,
+            hasilPenyedia.versiPermintaan,
+          )
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasilPenyedia, sesiDasbor, versiOverlayDasbor],
+  );
+  const providersPernahDimuat = hasilPenyedia !== null;
+  const providersTerpotong = hasilPenyedia?.terpotong ?? false;
   const [overview, setOverview] = useState<SystemOverview | null>(null);
   const [recentRequests, setRecentRequests] = useState<RequestLog[]>([]);
   const [timeWindow, setTimeWindow] = useState<'1h' | '6h' | '24h' | '7d'>('24h');
@@ -172,10 +222,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     overview: number | null;
     log: number | null;
   }>({ summary: null, series: null, providers: null, overview: null, log: null });
-  // Penanda daftar provider terpotong (sisa V-FF-28): hasil listAll
-  // bertanda `terpotong` tidak boleh tampil seolah matriks kesehatan
-  // provider sudah lengkap.
-  const [providersTerpotong, setProvidersTerpotong] = useState(false);
   // Panduan Cepat: Dashboard pemilik tunggal keadaannya (R1 Fase 2).
   // Preferensi operator (dismiss/ciut manual) disimpan lewat quickstartPrefs;
   // selama operator belum mengatur manual, keadaan ciut mengikuti status
@@ -239,6 +285,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     async (showToast = false, latar = false) => {
       const seq = ++loadSeqRef.current;
       const seqBersama = ++seqBersamaRef.current;
+      const sesiAwalMuat = identitasSesiKini();
+      // Ronde 20 temuan 3: batas penghapusan ditangkap
+      // SEBELUM GET daftar dimulai — DELETE yang
+      // terkonfirmasi selagi sumber lain tertahan tidak
+      // boleh dihidupkan kembali hasil pra-DELETE ini.
+      const batasHapusAwal = urutanHapusKini();
       const jendelaDiminta = timeWindow;
       const metrikDiminta = metricType;
       // B-322: polling berkala adalah penyegaran LATAR — memakai
@@ -252,13 +304,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         const [sumRes, serRes, provRes, overRes, reqRes] = await Promise.allSettled([
           api.observability.summary(timeWindow),
           api.observability.series(metricType, timeWindow),
-          api.providers.listAll(),
+          muatDaftarProvider(),
           api.system.overview(),
           api.requests.list({ limit: 6 }),
         ]);
 
         // Abaikan hasil jika komponen sudah unmount atau ada permintaan data yang lebih baru
-        if (!mountedRef.current || seq !== loadSeqRef.current) {
+        if (
+          !mountedRef.current ||
+          seq !== loadSeqRef.current ||
+          identitasSesiKini() !== sesiAwalMuat
+        ) {
           return;
         }
         // Butir 3: field bersama hanya ditulis pemilik seq bersama
@@ -286,11 +342,108 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         // penulisan fieldnya. Keberhasilan sumber lain tidak membuat
         // angka basi tampak segar karena penanda basi memakai cap
         // tertua sumber yang tampil.
+        // Ronde 21 temuan 10: penerimaan dihitung sekali;
+        // cap kesegaran hanya maju untuk respons yang
+        // benar-benar diterima, bukan cache yang diadopsi.
+        const penerimaanPenyedia =
+          provOk && provRes.status === 'fulfilled'
+            ? (() => {
+                const tidakTerhapus = (x: Provider) =>
+                  urutanHapusPenyediaTerakhir(x.id, sesiAwalMuat) <=
+                  batasHapusAwal;
+                const pItems = (provRes.value.items || []).filter(
+                  tidakTerhapus,
+                );
+                const lama =
+                  queryClientDasbor?.getQueryData<Partial<DataDaftarProvider>>(
+                    ['providers'],
+                  );
+                const versiBarisLama: Record<string, number> =
+                  lama?.versiBaris ??
+                  Object.fromEntries(
+                    (lama?.items ?? []).map((x) => [
+                      x.id,
+                      lama?.versiPermintaan ?? 0,
+                    ]),
+                  );
+                if (
+                  lama?.items &&
+                  (lama.versiPermintaan ?? 0) >
+                    provRes.value.versiPermintaan
+                ) {
+                  return {
+                    dariCache: true,
+                    hasil: {
+                      items: lama.items.filter(tidakTerhapus),
+                      terpotong: !!lama.terpotong,
+                      versiPermintaan: lama.versiPermintaan ?? 0,
+                      versiBaris: versiBarisLama,
+                    } as DataDaftarProvider,
+                  };
+                }
+                const petaLama = new Map(
+                  (lama?.items ?? []).map((x) => [x.id, x]),
+                );
+                const pilihBaris = (baru: Provider): Provider => {
+                  const ada = petaLama.get(baru.id);
+                  return ada &&
+                    Date.parse(ada.updated_at || '') >
+                      Date.parse(baru.updated_at || '')
+                    ? ada
+                    : baru;
+                };
+                // Baris lama yang dipertahankan pilihBaris
+                // mempertahankan versi observasi lamanya.
+                const versiBarisPilih = (baru: Provider): number =>
+                  pilihBaris(baru) === baru
+                    ? provRes.value.versiPermintaan
+                    : (versiBarisLama[baru.id] ??
+                      lama?.versiPermintaan ??
+                      0);
+                if (!provRes.value.terpotong) {
+                  return {
+                    dariCache: false,
+                    hasil: {
+                      items: pItems.map(pilihBaris),
+                      terpotong: false,
+                      versiPermintaan: provRes.value.versiPermintaan,
+                      versiBaris: Object.fromEntries(
+                        pItems.map((x) => [x.id, versiBarisPilih(x)]),
+                      ),
+                    } as DataDaftarProvider,
+                  };
+                }
+                const peta = new Map(
+                  (lama?.items ?? [])
+                    .filter(tidakTerhapus)
+                    .map((x) => [x.id, x]),
+                );
+                const versiBaris: Record<string, number> = {
+                  ...versiBarisLama,
+                };
+                for (const baru of pItems) {
+                  peta.set(baru.id, pilihBaris(baru));
+                  versiBaris[baru.id] = versiBarisPilih(baru);
+                }
+                return {
+                  dariCache: false,
+                  hasil: {
+                    items: [...peta.values()],
+                    terpotong: true,
+                    versiPermintaan: provRes.value.versiPermintaan,
+                    versiBaris,
+                  } as DataDaftarProvider,
+                };
+              })()
+            : null;
         const sekarang = Date.now();
         setCapSumber((prev) => ({
           summary: sumOk ? sekarang : prev.summary,
           series: serOk ? sekarang : prev.series,
-          providers: provOk ? sekarang : prev.providers,
+          providers:
+            penerimaanPenyedia && !penerimaanPenyedia.dariCache
+              ? sekarang
+              : prev.providers,
           overview: bersamaTerkini && overOk ? sekarang : prev.overview,
           log: bersamaTerkini && reqOk ? sekarang : prev.log,
         }));
@@ -314,11 +467,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           setGrafikGagal(true);
         }
 
-        if (provOk && provRes.status === 'fulfilled') {
-          const pItems = Array.isArray(provRes.value) ? provRes.value : provRes.value.items;
-          setProviders(pItems || []);
-          setProvidersPernahDimuat(true);
-          setProvidersTerpotong(!Array.isArray(provRes.value) && !!provRes.value.terpotong);
+        if (penerimaanPenyedia) {
+          setHasilPenyedia(penerimaanPenyedia.hasil);
+          // Ronde 22 temuan 9: adopsi cache lebih baru
+          // tidak menulis ulang cache (dataUpdatedAt +
+          // isInvalidated tetap); state lokal sudah
+          // tersaring entitas terhapus.
+          if (!penerimaanPenyedia.dariCache) {
+            queryClientDasbor?.setQueryData(
+              ['providers'],
+              penerimaanPenyedia.hasil,
+            );
+          }
         } else {
           failedEndpoints.push('dasbor.sumberPenyedia');
         }
@@ -698,7 +858,31 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // FE-14 (issue #49): upstream sehat hanya dihitung dari
   // penyedia yang AKTIF — penyedia nonaktif berriwayat sehat tidak
   // menaikkan hitungan "x/y upstream sehat".
-  const healthyProvidersCount = providers.filter((p) => p.enabled && p.last_health_status === 'healthy').length;
+  const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const pengukuranKesehatan = usePengukuranKesehatan();
+  useEffect(() => {
+    const sesi = identitasSesiKini();
+    denganBatchKesehatan(() => {
+    catatSnapshotKesehatanServerBatch(sesi, hasilPenyedia?.items ?? []);
+    for (const p of providers) {
+      catatSidikKesehatanAwal(
+        sesi,
+        p.id,
+        fieldPengukuranEfektif(p),
+        p.updated_at,
+        {
+          versiBaris:
+            hasilPenyedia?.versiBaris[p.id] ??
+            hasilPenyedia?.versiPermintaan ??
+            0,
+        },
+      );
+    }
+    });
+  }, [providers, hasilPenyedia]);
+  const healthyProvidersCount = providers.filter(
+    (p) => statusKesehatanEfektif(p, penandaKesehatan, pengukuranKesehatan) === 'healthy',
+  ).length;
 
   // Butir 2: pembaca hanya memakai data jendela/metrik semasa.
   const summaryAktif = summary !== null && summaryWindow === timeWindow ? summary : null;

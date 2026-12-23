@@ -22,6 +22,14 @@ export interface EgressPoolCardProps {
   // (konfirmasi/DELETE berjalan) — tombol Hapus nonaktif selama
   // pending, mengikuti pola isTesting di baris yang sama.
   isDeleting?: boolean;
+  // Ronde 7 temuan 3: simpan edit pool ini berjalan —
+  // tombol Ubah nonaktif (snapshot pra-mutasi).
+  isSaving?: boolean;
+  // Review Blacksmith PR h-black01#1 ronde 5 temuan 8:
+  // DELETE pool ini sukses tetapi GET konfirmasi belum
+  // berhasil — kartu lama masih tampil, Uji Ping-nya
+  // terkunci sampai bacaan konfirmasi diterapkan.
+  probeTerkunci?: boolean;
 }
 
 // W3-04: dulu kartu grid — kini BARIS polos dalam daftar divide-y
@@ -36,10 +44,14 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
   onDelete,
   aksiTerkunci = false,
   isDeleting = false,
+  isSaving = false,
+  probeTerkunci = false,
 }) => {
   const { t } = useBahasa();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+    // Audit UI/UX Des 2026: satu panel samar per entitas (Calm Console)
+    // — dulu baris polos berpemisah garis; padding panel 12/20px.
+    <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl flex flex-wrap items-center gap-x-4 gap-y-2 p-3 sm:p-5">
       {/* Q-06 (sisa P-12): blok nama TIDAK lagi flex-1 — ruang
           kosong baris kini jatuh ke grup status+URL (flex-1) agar
           URL memakai ruang sisa sebelum terpotong. Blok nama tetap
@@ -57,15 +69,23 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
             {pool.name || t('egress.tanpaNama')}
           </h3>
           <span className="text-label text-text-muted font-mono uppercase">
-            {(pool.kind || t('egress.proksiJenis'))} • {pool.region || 'Global'}
+            {/* Audit tahap 3: region kosong belum terukur — bukan
+                karangan 'Global'. */}
+            {(pool.kind || t('egress.proksiJenis'))} • {pool.region || '—'}
           </span>
           {pool.description ? (
-            <p className="text-label text-text-secondary truncate" title={pool.description}>
+            // Audit UI/UX Des 2026: deskripsi boleh 2 baris — dulu
+            // terpotong ("Squid kantor (lokal, ...") padahal ruang ada.
+            <p className="text-label text-text-secondary line-clamp-2 break-words" title={pool.description}>
               {pool.description}
             </p>
           ) : null}
         </div>
-        <Badge variant={pool.enabled ? 'success' : 'neutral'}>
+        {/* Refaktor UI/UX Des 2026: sakelar konfigurasi (enabled) kini
+            lencana NETRAL — dulu hijau "Aktif" bersanding merah "Tidak
+            Terhubung" sehingga kartu terbaca bertentangan. Warna kini
+            hanya milik kesehatan koneksi (grup status di kanan). */}
+        <Badge variant="neutral">
           {labelStatusEgress(pool.enabled ? 'active' : 'disabled')}
         </Badge>
       </div>
@@ -103,8 +123,12 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
             <span>{t('egress.belumDiuji')}</span>
           </span>
         )}
-        <span className="text-accent-text truncate flex-1 min-w-0" title={pool.masked_hint || undefined}>
-          {pool.masked_hint || t('egress.terenkripsi')}
+        {/* Refaktor UI/UX Des 2026: URL proksi bertopeng adalah data,
+            bukan aksi — teks redup, bukan aksen tautan. */}
+        <span className="text-text-muted truncate flex-1 min-w-0" title={pool.masked_hint || undefined}>
+          {/* Audit tahap 3: masked_hint kosong belum terukur —
+              bukan klaim 'terenkripsi' karangan. */}
+          {pool.masked_hint || '—'}
         </span>
       </div>
 
@@ -113,8 +137,9 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => onTestProbe(pool.id)}
+          disabled={isDeleting || probeTerkunci}
           isLoading={isTesting}
-          icon={<Play className="w-3.5 h-3.5 text-emerald-400" />}
+          icon={<Play className="w-3.5 h-3.5" />}
           className="text-xs"
         >
           {t('egress.ujiPing')}
@@ -123,7 +148,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => onEdit(pool)}
-          disabled={aksiTerkunci}
+          disabled={aksiTerkunci || isDeleting || isSaving}
           icon={<Edit2 className="w-3.5 h-3.5" />}
           className="text-xs"
         >
@@ -133,7 +158,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="danger"
           size="sm"
           onClick={() => onDelete(pool.id, pool.name)}
-          disabled={aksiTerkunci || isDeleting}
+          disabled={aksiTerkunci || isDeleting || isSaving}
           isLoading={isDeleting}
           icon={<Trash2 className="w-3.5 h-3.5" />}
           className="text-xs"

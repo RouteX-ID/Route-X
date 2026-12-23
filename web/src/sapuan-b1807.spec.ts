@@ -70,7 +70,12 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1814: kotak ringkasan RuleCard memakai permukaan samar bg-bg-surface-1/40', () => {
-    expect(ruleCard).toContain('bg-bg-surface-1/40 border border-border/50');
+    // Refaktor UI/UX Des 2026: kotak ringkasan bersarang di dalam kartu
+    // dihapus (satu panel per entitas, tanpa panel di dalam panel) —
+    // permukaan samar kini HANYA panel kartu itu sendiri.
+    expect(ruleCard).toContain('bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5');
+    expect(ruleCard).not.toContain('bg-bg-surface-1/40 border border-border/50');
+    expect(ruleCard).not.toContain('rounded-lg bg-bg-surface-2/60 border border-border');
   });
 
   it('B-1815: label SettingsTab memakai "Prioritas Perutean"', () => {

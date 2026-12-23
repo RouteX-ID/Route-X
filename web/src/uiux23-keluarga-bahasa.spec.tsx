@@ -111,7 +111,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
           rule={aturanUji}
           models={[modelUji]}
           providers={[]}
-          onSuccess={() => {}}
+          onReconcile={() => {}}
         />
       </ToastProvider>,
     );
@@ -165,7 +165,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
           rule={aturanUji}
           models={[modelUji]}
           providers={[]}
-          onSuccess={() => {}}
+          onReconcile={() => {}}
         />
       </ToastProvider>,
     );

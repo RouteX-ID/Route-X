@@ -336,7 +336,7 @@ describe('S-06 — fokus awal drawer Aturan pada tombol tutup', () => {
           onClose={() => {}}
           models={[]}
           providers={[]}
-          onSuccess={() => {}}
+          onReconcile={() => {}}
         />
       </ToastProvider>,
     );
