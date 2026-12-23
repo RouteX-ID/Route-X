@@ -62,6 +62,7 @@ export interface FormTambahKredensialProps {
   // dihapus); pemilih pool tetap aktif untuk koreksi
   // selama sumbernya tidak terkunci.
   metodeBerubah?: boolean;
+  portalOAuthTidakDidukung?: boolean;
   poolInlineYatim?: boolean;
   poolInlineDihapus?: boolean;
 }
@@ -93,6 +94,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
   isSavingKey,
   submitTertahan = false,
   metodeBerubah = false,
+  portalOAuthTidakDidukung = false,
   poolInlineYatim = false,
   poolInlineDihapus = false,
 }) => {
@@ -109,7 +111,10 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
   // sampai dibuka ulang.
   const targetAntigravityOAuth = isAntigravity && modeOAuth;
   const tampilTablist =
-    !isCustomProvider && !isAntigravity && !metodeBerubah;
+    !isCustomProvider &&
+    !isAntigravity &&
+    !metodeBerubah &&
+    !portalOAuthTidakDidukung;
   const panduanAuth = modeOAuth
     ? (KNOWN_PROVIDERS.find((preset) => preset.id === 'antigravity') ??
       matchedPreset)
@@ -178,6 +183,12 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
             <ArrowUpRight className="w-3 h-3 shrink-0" /> {t('penyedia.masukOauthRedirect')}
           </button>
         </div>
+      )}
+
+      {portalOAuthTidakDidukung && (
+        <p role="alert" className="text-label text-status-error">
+          {t('penyedia.oauthGoogleDitolak')}
+        </p>
       )}
 
       {/* Banner Khusus Google Antigravity */}

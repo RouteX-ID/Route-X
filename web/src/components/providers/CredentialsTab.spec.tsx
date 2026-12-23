@@ -1053,3 +1053,48 @@ describe('CredentialsTab — tab OAuth Gemini + nama tampilan (ronde 15)', () =>
     );
   });
 });
+
+// Blacksmith ronde 17 temuan 2.
+describe('CredentialsTab — portal OAuth hostname kapital (ronde 17)', () => {
+  it('tab OAuth tidak tampil dan kode tidak tersimpan sebagai API key', () => {
+    const api = {
+      credentials: {
+        setEgressPool: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({})),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+        oauthExchange: vi.fn(async () => ({ account_email: 'a@example.com' })),
+      },
+    } as unknown as typeof ApiClient;
+    const provider = {
+      ...PROVIDER, id: 'prov-agy-kapital', name: 'antigravity-deepmind',
+      display_name: 'Google Antigravity', kind: 'google',
+      base_url: 'https://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+    } as unknown as Provider;
+    render(
+      <CredentialsTab
+        selectedProvider={provider}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={api}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    expect(screen.queryByRole('tab', { name: /Masuk OAuth/ })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Google OAuth tidak tersedia/);
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toBeInTheDocument();
+    expect(api.credentials.create).not.toHaveBeenCalled();
+    expect(api.providers.oauthExchange).not.toHaveBeenCalled();
+  });
+});

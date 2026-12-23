@@ -5,6 +5,9 @@ import {
   catatPengukuranKesehatan,
   catatPerubahanDefinisiPool,
   catatDependensiPoolPenyedia,
+  catatSnapshotKesehatanServer,
+  bersihkanRegistriKesehatanSesi,
+  usePengukuranKesehatan,
   generasiKesehatan,
   latensiKesehatanEfektif,
   statusKesehatanEfektif,
@@ -157,6 +160,64 @@ describe('kesehatanPenyedia — overlay + dependensi pool (ronde 16)', () => {
       catatDependensiPoolPenyedia(sesi, 'prov-r16-pool', ['pool-r16']);
     });
     expect(generasiKesehatan(sesi, 'prov-r16-pool')).toBe(g0 + 1);
+    catatIdentitasSesi(null);
+  });
+});
+
+// Blacksmith ronde 17 temuan 4-8.
+describe('kesehatanPenyedia — snapshot server + reset (ronde 17)', () => {
+  it('snapshot worker lebih baru menang atas overlay manual probe lama', () => {
+    const sesi = 'sesi-r17-snapshot';
+    catatIdentitasSesi(sesi);
+    act(() => {
+      catatSnapshotKesehatanServer(sesi, {
+        id: 'prov-r17', last_health_status: 'unhealthy',
+        last_health_at: '2026-12-23T10:00:03.000Z', last_latency_ms: 99,
+      });
+      catatPengukuranKesehatan(sesi, 'prov-r17', {
+        status: 'healthy', latencyMs: 10,
+        waktuServerAwal: '2026-12-23T10:00:00.000Z',
+        waktuCatat: Date.parse('2026-12-23T10:00:05.000Z'),
+      });
+    });
+    const { result } = renderHook(() => usePengukuranKesehatan());
+    expect(result.current.get('prov-r17')?.status).toBe('unhealthy');
+    expect(result.current.get('prov-r17')?.latencyMs).toBe(99);
+    catatIdentitasSesi(null);
+  });
+  it('sidik snapshot lebih tua tidak memundurkan URL', () => {
+    const sesi = 'sesi-r17-sidik';
+    catatSidikKesehatanAwal(sesi, 'prov-r17-sidik', { base_url: 'https://a.example.com' }, '2026-12-23T10:00:00.000Z');
+    catatSidikKesehatanAwal(sesi, 'prov-r17-sidik', { base_url: 'https://b.example.com' }, '2026-12-23T10:01:00.000Z');
+    const g = generasiKesehatan(sesi, 'prov-r17-sidik');
+    catatSidikKesehatanAwal(sesi, 'prov-r17-sidik', { base_url: 'https://a.example.com' }, '2026-12-23T10:00:00.000Z');
+    expect(generasiKesehatan(sesi, 'prov-r17-sidik')).toBe(g);
+  });
+  it('pool utama tidak invalidasi dua kali; assignment entitas berubah invalidasi', () => {
+    const sesi = 'sesi-r17-pool';
+    catatPerubahanDefinisiPool(sesi, 'pool-r17');
+    catatSidikKesehatanAwal(sesi, 'prov-r17-pool', { egress_pool_id: 'pool-r17' });
+    const g = generasiKesehatan(sesi, 'prov-r17-pool');
+    catatDependensiPoolPenyedia(sesi, 'prov-r17-pool', ['pool-r17'], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r17' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r17-pool')).toBe(g);
+    catatDependensiPoolPenyedia(sesi, 'prov-r17-pool', [], {
+      pemetaanEntitas: { 'cred:c1': null },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r17-pool')).toBe(g + 1);
+  });
+  it('reset membersihkan overlay + memajukan generasi', () => {
+    const sesi = 'sesi-r17-reset';
+    catatIdentitasSesi(sesi);
+    act(() => {
+      catatPengukuranKesehatan(sesi, 'prov-r17-reset', { status: 'healthy', latencyMs: 10 });
+    });
+    const g = generasiKesehatan(sesi, 'prov-r17-reset');
+    act(() => bersihkanRegistriKesehatanSesi(sesi));
+    const { result } = renderHook(() => usePengukuranKesehatan());
+    expect(result.current.has('prov-r17-reset')).toBe(false);
+    expect(generasiKesehatan(sesi, 'prov-r17-reset')).toBeGreaterThan(g);
     catatIdentitasSesi(null);
   });
 });

@@ -61,10 +61,10 @@ describe('EditEgressDrawer — fokus terlihat sakelar URL proxy (B-861)', () => 
 // NULL menjadi literal "auto" yang terkirim di payload PUT —
 // menyunting field lain diam-diam menulis "auto". Pool tanpa region
 // wajib berawal kosong (petunjuk "auto" lewat placeholder) dan
-// submit field lain wajib mengirim region "" (backend menyimpan ""
-// sebagai NULL).
+// submit field lain tidak mengirim region sama sekali
+// (payload parsial ronde 17).
 describe('EditEgressDrawer — region NULL tidak tertimpa "auto" (FE-33, PR-F6)', () => {
-  it('pool tanpa region → input kosong ber-placeholder auto; submit mengirim region ""', async () => {
+  it('pool tanpa region → input kosong ber-placeholder auto; payload parsial nama saja', async () => {
     const perbarui = vi.mocked(api.egress.update);
     render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
 
@@ -78,10 +78,9 @@ describe('EditEgressDrawer — region NULL tidak tertimpa "auto" (FE-33, PR-F6)'
     fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/ }));
 
     await waitFor(() => expect(perbarui).toHaveBeenCalledTimes(1));
-    expect(perbarui).toHaveBeenCalledWith(
-      'pool-1',
-      expect.objectContaining({ region: '' }),
-    );
+    expect(perbarui).toHaveBeenCalledWith('pool-1', {
+      name: 'Pool Uji Baru',
+    });
   });
 
   // Temuan UI Neon ronde 1 ([PERLU VERIFIKASI] live, terkonfirmasi
@@ -100,5 +99,29 @@ describe('EditEgressDrawer — region NULL tidak tertimpa "auto" (FE-33, PR-F6)'
       expect(input.classList.contains('min-h-[44px]')).toBe(true);
       expect(input.classList.contains('sm:min-h-[38px]')).toBe(true);
     }
+  });
+});
+
+// Blacksmith ronde 17 temuan 3: edit metadata saja tidak
+// mengirim kind/enabled potret lama.
+describe('EditEgressDrawer — payload parsial (ronde 17)', () => {
+  it('deskripsi saja → payload deskripsi saja, jalur tidak berubah', async () => {
+    const perbarui = vi.mocked(api.egress.update);
+    perbarui.mockClear();
+    const onSuccess = vi.fn();
+    render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={onSuccess} />);
+    fireEvent.change(screen.getByLabelText(/Deskripsi/), {
+      target: { value: 'Catatan baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/ }));
+    await waitFor(() => expect(perbarui).toHaveBeenCalledTimes(1));
+    expect(perbarui).toHaveBeenCalledWith('pool-1', {
+      description: 'Catatan baru',
+    });
+    expect(onSuccess).toHaveBeenCalledWith(
+      null,
+      'pool-1',
+      false,
+    );
   });
 });

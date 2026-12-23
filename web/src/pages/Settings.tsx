@@ -36,6 +36,8 @@ import {
 } from '../components/settings';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import { identitasSesiKini } from '../lib/identitasSesi';
+import { bersihkanRegistriKesehatanSesi } from '../lib/kesehatanPenyedia';
 
 // Refaktor UI/UX Des 2026: tab awal dapat dibawa alamat
 // (#/system/settings?tab=cache, diurai App lewat tabPengaturanDariKueri)
@@ -371,6 +373,7 @@ export const Settings: React.FC<SettingsProps> = ({ initialTab }) => {
       // basis data LAMA dan wajib dibuang, kalau tidak halaman lain
       // menyajikan data hantu dan mutasi atasnya gagal 404.
       queryClient.clear();
+      bersihkanRegistriKesehatanSesi(identitasSesiKini());
       void loadDomainConfig();
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -450,6 +453,7 @@ export const Settings: React.FC<SettingsProps> = ({ initialTab }) => {
       // FE-11 (issue #49): sama seperti restore — reset menukar isi
       // basis data, jadi seluruh cache query klien dibersihkan.
       queryClient.clear();
+      bersihkanRegistriKesehatanSesi(identitasSesiKini());
       void loadBackupStatus();
       void loadSettings();
     } catch (err: unknown) {

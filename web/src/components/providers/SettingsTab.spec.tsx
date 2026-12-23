@@ -513,3 +513,29 @@ describe('SettingsTab — reklasifikasi manual ke preset selagi draf kotor (rond
     expect(screen.getByRole('button', { name: /Simpan Konfigurasi/ })).toBeInTheDocument();
   });
 });
+
+// Blacksmith ronde 17 temuan 10.
+describe('SettingsTab — koreksi skema/host kapital (ronde 17)', () => {
+  it.each([
+    'HTTPS://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+    'Https://daily-cloudcode-pa.googleapis.com',
+    'https://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM',
+  ])('form koreksi tampil untuk %s', (base_url) => {
+    render(
+      <SettingsTab
+        {...propsDasar()}
+        selectedProvider={{ ...PROVIDER, kind: 'google', name: 'antigravity-uji', base_url }}
+      />,
+    );
+    expect(screen.getByLabelText(/URL Dasar/)).toBeInTheDocument();
+  });
+  it('URL lowercase bersih tidak memaksa form koreksi', () => {
+    render(
+      <SettingsTab
+        {...propsDasar()}
+        selectedProvider={{ ...PROVIDER, kind: 'google', name: 'antigravity-uji', base_url: 'https://daily-cloudcode-pa.googleapis.com' }}
+      />,
+    );
+    expect(screen.queryByLabelText(/URL Dasar/)).toBeNull();
+  });
+});

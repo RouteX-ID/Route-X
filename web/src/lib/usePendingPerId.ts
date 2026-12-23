@@ -12,6 +12,7 @@ const umumkan = () => {
   for (const fn of [...pendengar]) fn();
 };
 const snapshotCache = new Map<string, { versi: number; set: ReadonlySet<string> }>();
+const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 let penghitungInstance = 0;
 export function usePendingPerId(namespaceArg?: string) {
@@ -41,13 +42,18 @@ export function usePendingPerId(namespaceArg?: string) {
       return () => pendengar.delete(fn);
     },
     () => {
+      const aktif = registri.get(namespace);
+      // Ronde 17 temuan 12: namespace tanpa operasi
+      // mengembalikan EMPTY_IDS stabil dan tidak
+      // menyimpan snapshot kosong per sesi.
+      if (!aktif || aktif.size === 0) return EMPTY_IDS;
       const cache = snapshotCache.get(namespace);
       if (cache && cache.versi === versi) return cache.set;
-      const set = new Set(registri.get(namespace) ?? []);
+      const set = new Set(aktif);
       snapshotCache.set(namespace, { versi, set });
       return set;
     },
-    () => new Set<string>(),
+    () => EMPTY_IDS,
   );
   const mulai = (id: string): boolean => {
     const ns = namespaceArg

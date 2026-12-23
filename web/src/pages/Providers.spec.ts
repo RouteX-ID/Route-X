@@ -192,14 +192,14 @@ describe('matchPresetForProvider', () => {
     expect(matched?.id).toBe('antigravity');
   });
 
-  it('Pass 1: mendeteksi Antigravity berdasarkan display_name', () => {
+  it('display_name Antigravity saja bukan Antigravity efektif (ronde 17)', () => {
     const p = makePresetTestProvider({
       name: 'custom-deepmind',
       display_name: 'Google Antigravity Enterprise',
       kind: 'google',
     });
     const matched = matchPresetForProvider(p);
-    expect(matched?.id).toBe('antigravity');
+    expect(matched?.id).toBe('google');
   });
 
   it('Pass 2: exact match untuk Google Gemini', () => {

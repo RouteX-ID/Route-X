@@ -276,12 +276,9 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     fireEvent.click(simpanPerubahanBtn);
 
     await waitFor(() => {
+      // Ronde 17: payload parsial — hanya region berubah.
       expect(mockUpdateFn).toHaveBeenCalledWith('pool-sg-1', {
-        name: 'Singapore SOCKS5',
-        description: 'Pool residensial utama',
-        kind: 'socks5',
         region: 'ap-southeast-2',
-        enabled: true,
       });
     });
 

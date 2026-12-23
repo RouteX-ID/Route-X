@@ -16,7 +16,10 @@ import {
   mendukungGoogleOAuth,
   type KnownProviderPreset,
 } from './ProviderIcons';
-import { matchPresetForProvider } from './providerMatching';
+import {
+  matchPresetForProvider,
+  presetGoogleEfektif,
+} from './providerMatching';
 import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../../utils/authExtractor';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -395,6 +398,15 @@ const rantaiEgressPerKredensial = new Map<string, RantaiEgressKredensial>();
 // tidak boleh mengumumkan hasil di sesi penerus.
 const rantaiEgressHidup = new Set<RantaiEgressKredensial>();
 
+// Ronde 17 temuan 13: kepemilikan pending egress tingkat
+// modul per sesi+kredensial — instance hasil remount
+// membaca namespace bernama yang sama dan cleanup rantai
+// lama tidak mematikan indikator rantai penerus.
+const pemilikPendingEgressModul = new Map<
+  string,
+  Set<RantaiEgressKredensial>
+>();
+
 // Review 6460980223: pilihan yang diterima operator tidak
 // boleh hanya hidup di registry modul tanpa jejak — muat
 // ulang/tutup tab sebelum rekonsiliasi melepas antrean
@@ -629,17 +641,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // mati selagi PUT penerus masih berjalan, untuk selector
   // OAuth maupun kredensial standar (keduanya membaca
   // egressPendingIds yang sama).
-  const pemilikPendingEgressRef = useRef<
-    Map<string, Set<RantaiEgressKredensial>>
-  >(new Map());
   const mulaiPendingEgress = (
     credId: string,
     rantai: RantaiEgressKredensial,
   ) => {
-    let pemilik = pemilikPendingEgressRef.current.get(credId);
+    const kunci = JSON.stringify([rantai.sesiPemrakarsa, credId]);
+    let pemilik = pemilikPendingEgressModul.get(kunci);
     if (!pemilik) {
       pemilik = new Set();
-      pemilikPendingEgressRef.current.set(credId, pemilik);
+      pemilikPendingEgressModul.set(kunci, pemilik);
     }
     pemilik.add(rantai);
     egressPending.mulai(credId);
@@ -648,11 +658,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     credId: string,
     rantai: RantaiEgressKredensial,
   ) => {
-    const pemilik = pemilikPendingEgressRef.current.get(credId);
+    const kunci = JSON.stringify([rantai.sesiPemrakarsa, credId]);
+    const pemilik = pemilikPendingEgressModul.get(kunci);
     if (pemilik) {
       pemilik.delete(rantai);
       if (pemilik.size > 0) return;
-      pemilikPendingEgressRef.current.delete(credId);
+      pemilikPendingEgressModul.delete(kunci);
     }
     egressPending.selesai(credId);
   };
@@ -888,16 +899,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // endpoint aktual, bukan nama tampilan/preset merek.
   const isAntigravity =
     bolehOAuthGoogle &&
-    (() => {
-      try {
-        return (
-          new URL(selectedProvider?.base_url ?? '').hostname.toLowerCase() ===
-          'daily-cloudcode-pa.googleapis.com'
-        );
-      } catch {
-        return false;
-      }
-    })();
+    presetGoogleEfektif(selectedProvider)?.id === 'antigravity';
+  // Ronde 17 temuan 2: preset portal oauth_fallback pada
+  // target yang tidak memenuhi kontrak OAuth backend
+  // (mis. hostname kapital) tidak boleh membuka tab
+  // OAuth — kode redirect akan tersimpan sebagai API key.
+  const portalOAuthTidakDidukung =
+    matchedPreset?.authLoginType === 'oauth_fallback' && !bolehOAuthGoogle;
   const isCustomProvider = !matchedPreset;
   const metodeBerubah =
     isAddingKeyInline &&
@@ -2820,7 +2828,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     if (metodeBerubah || poolInlineYatim || poolInlineDihapus) return;
     // Ronde 13 temuan 1: draf OAuth tidak pernah
     // terkirim ke target non-Google aktual.
-    if (modeDrafOAuth && !bolehOAuthGoogle) {
+    if (
+      (modeDrafOAuth && !bolehOAuthGoogle) ||
+      (inlineAuthTab === 'authlogin' && portalOAuthTidakDidukung)
+    ) {
       toast.error(t('penyedia.oauthGoogleDitolak'));
       return;
     }
@@ -3025,6 +3036,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           isAntigravity={isAntigravity}
           modeOAuth={modeDrafOAuth}
           metodeBerubah={metodeBerubah}
+          portalOAuthTidakDidukung={portalOAuthTidakDidukung}
           poolInlineYatim={poolInlineYatim}
           poolInlineDihapus={poolInlineDihapus}
           isCustomProvider={isCustomProvider}

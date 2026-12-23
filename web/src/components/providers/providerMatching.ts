@@ -10,31 +10,35 @@ import {
  * Mencocokkan entitas Provider ke KnownProviderPreset dengan klasifikasi multi-pass
  * dan pemisahan tegas antara Google Gemini vs Google Antigravity.
  */
-const presetGoogleDariEndpoint = (
+// Ronde 17 temuan 1+9: klasifikasi Google mengikuti
+// endpoint EFEKTIF adapter backend. Nama teknis yang
+// memuat antigravity membuat adapter memakai jalur
+// Antigravity (termasuk saat URL tersimpan adalah URL
+// Gemini bawaan); kedua hostname Cloud Code juga
+// Antigravity. Nama tampilan tidak pernah menentukan.
+export const presetGoogleEfektif = (
   provider: Provider | null | undefined,
 ): KnownProviderPreset | null => {
   if (!provider || provider.kind !== 'google') return null;
+  const antigravity =
+    KNOWN_PROVIDERS.find((p) => p.id === 'antigravity') ?? null;
+  const gemini = KNOWN_PROVIDERS.find((p) => p.id === 'google') ?? null;
+  if ((provider.name || '').toLowerCase().includes('antigravity')) {
+    return antigravity;
+  }
+  const mentah = (provider.base_url || '').trim();
+  if (!mentah) return gemini;
   try {
-    const host = new URL(provider.base_url || '').hostname.toLowerCase();
-    if (host === 'daily-cloudcode-pa.googleapis.com') {
-      return KNOWN_PROVIDERS.find((p) => p.id === 'antigravity') ?? null;
+    const host = new URL(mentah).hostname.toLowerCase();
+    if (
+      host === 'daily-cloudcode-pa.googleapis.com' ||
+      host === 'cloudcode-pa.googleapis.com'
+    ) {
+      return antigravity;
     }
-    if (host === 'generativelanguage.googleapis.com') {
-      return KNOWN_PROVIDERS.find((p) => p.id === 'google') ?? null;
-    }
+    return gemini;
   } catch {
     return null;
-  }
-  return null;
-};
-
-const endpointTerurai = (provider: Provider): boolean => {
-  const mentah = (provider.base_url || '').trim();
-  if (!mentah) return false;
-  try {
-    return new URL(mentah).hostname !== '';
-  } catch {
-    return false;
   }
 };
 
@@ -48,24 +52,12 @@ export const matchPresetForProvider = (
   const provBaseUrl = (provider.base_url || '').trim().replace(/\/+$/, '');
   const provKind = provider.kind;
 
-  // Ronde 16 temuan 7: Google diklasifikasi endpoint
-  // aktual, bukan nama tampilan.
-  const presetGoogle = presetGoogleDariEndpoint(provider);
+  const presetGoogle = presetGoogleEfektif(provider);
   if (presetGoogle) return presetGoogle;
-  if (provName.includes('antigravity')) {
-    const agPreset = KNOWN_PROVIDERS.find((p) => p.id === 'antigravity');
-    if (agPreset) return agPreset;
-  }
-  // Nama tampilan hanya sinyal terakhir untuk data lama
-  // tanpa endpoint terurai; endpoint aktual yang ada
-  // selalu menang atas label merek.
-  if (!endpointTerurai(provider) && provDisplay.includes('antigravity')) {
-    const agPreset = KNOWN_PROVIDERS.find((p) => p.id === 'antigravity');
-    if (agPreset) return agPreset;
-  }
 
   // Pass 2: Kecocokan Persis (Exact Match)
   const byExact = KNOWN_PROVIDERS.find((p) => {
+    if (p.id === 'google' || p.id === 'antigravity') return false;
     const pName = p.name.toLowerCase();
     const pId = p.id.toLowerCase();
     const pDisplay = p.displayName.toLowerCase();
@@ -83,10 +75,7 @@ export const matchPresetForProvider = (
   // Pass 3: Kecocokan Prefix Nama Provider
   const byPrefix = KNOWN_PROVIDERS.find((p) => {
     if (!provName) return false;
-    // Proteksi: Google Gemini tidak boleh mengklaim Antigravity
-    if (p.id === 'google' && (provName.includes('antigravity') || provDisplay.includes('antigravity'))) {
-      return false;
-    }
+    if (p.id === 'google' || p.id === 'antigravity') return false;
     const pName = p.name.toLowerCase();
     const pId = p.id.toLowerCase();
     return (
@@ -102,10 +91,6 @@ export const matchPresetForProvider = (
     const byBaseUrl = KNOWN_PROVIDERS.find((p) => {
       const pBase = (p.baseUrl || '').trim().replace(/\/+$/, '');
       if (!pBase || pBase !== provBaseUrl) return false;
-      // Proteksi segregasi BaseURL
-      if (p.id === 'google' && (provName.includes('antigravity') || provDisplay.includes('antigravity'))) {
-        return false;
-      }
       return true;
     });
     if (byBaseUrl) return byBaseUrl;
@@ -162,6 +147,20 @@ const segmenCloudflareKonkret = (segmen: string): boolean => {
   );
 };
 
+// Ronde 17 temuan 11: satu pengenal rute Cloudflare.
+// Hostname dinormalisasi parser, pathname tidak:
+// segmen accounts nonkanonis bukan preset resmi, tetapi
+// segmen akunnya tetap diperiksa validator.
+const ruteAkunCloudflare = (
+  u: URL,
+): { kanonis: boolean; akun: string } | null => {
+  if (u.hostname.toLowerCase() !== 'api.cloudflare.com') return null;
+  const segmen = u.pathname.split('/');
+  const idx = segmen.findIndex((x) => x.toLowerCase() === 'accounts');
+  if (idx < 0) return null;
+  return { kanonis: segmen[idx] === 'accounts', akun: segmen[idx + 1] ?? '' };
+};
+
 const endpointCocokPreset = (baseUrl: string, presetUrl: string): boolean => {
   const aktual = normalisasiEndpoint(baseUrl);
   // Ronde 14 temuan 6: URL parser meng-encode {account_id}
@@ -179,15 +178,12 @@ const endpointCocokPreset = (baseUrl: string, presetUrl: string): boolean => {
     // Segmen pengganti wajib ID konkret: tidak kosong,
     // bukan placeholder mentah/encoded yang belum diisi.
     .join('(?![^/]*(?:\\{|%7B|%20|%2F))[^/]+');
-  if (!new RegExp(`^${pola}$`, 'i').test(aktual)) return false;
+  if (!new RegExp(`^${pola}$`).test(aktual)) return false;
   try {
     const u = new URL(aktual);
-    if (u.hostname === 'api.cloudflare.com') {
-      const segmen = u.pathname.split('/');
-      const idx = segmen.indexOf('accounts');
-      if (idx >= 0 && !segmenCloudflareKonkret(segmen[idx + 1] ?? '')) {
-        return false;
-      }
+    const rute = ruteAkunCloudflare(u);
+    if (rute && (!rute.kanonis || !segmenCloudflareKonkret(rute.akun))) {
+      return false;
     }
   } catch {
     return false;
@@ -225,72 +221,48 @@ export const matchExistingProvider = (
 ): Provider | null => {
   if (!preset || !providersList || !Array.isArray(providersList) || providersList.length === 0) return null;
 
-  const isPresetAntigravity = preset.id === 'antigravity';
-  const isPresetGemini = preset.id === 'google';
+  const daftar = providersList.filter((p): p is Provider => Boolean(p));
+  const normPresetBase = normalisasiEndpoint(preset.baseUrl || '');
+  const cocokEndpoint = (p: Provider): boolean =>
+    normPresetBase !== '' &&
+    normalisasiEndpoint(p.base_url || '') === normPresetBase;
+  const cocokNamaPersis = (p: Provider): boolean =>
+    p.name === preset.name || (Boolean(preset.id) && p.name === preset.id);
+  const cocokPrefix = (p: Provider): boolean =>
+    typeof p.name === 'string' &&
+    Boolean(
+      (preset.name && p.name.startsWith(preset.name)) ||
+        (preset.id && p.name.startsWith(preset.id)),
+    );
 
-  const isProvAntigravity = (p: Provider): boolean => {
-    if (!p) return false;
-    const dariEndpoint = presetGoogleDariEndpoint(p);
-    if (dariEndpoint) return dariEndpoint.id === 'antigravity';
-    if ((p.name || '').toLowerCase().includes('antigravity')) return true;
+  // Ronde 17 temuan 1: preset Google hanya boleh memakai
+  // penyedia kind google dengan klasifikasi efektif yang
+  // sama. Nama persis penyedia protokol lain tidak boleh
+  // mengalahkan endpoint resmi yang benar; endpoint
+  // didahulukan daripada kemiripan nama.
+  if (preset.id === 'google' || preset.id === 'antigravity') {
+    const kandidat = daftar.filter(
+      (p) => presetGoogleEfektif(p)?.id === preset.id,
+    );
     return (
-      !endpointTerurai(p) &&
-      (p.display_name || '').toLowerCase().includes('antigravity')
+      kandidat.find(cocokEndpoint) ??
+      kandidat.find(cocokNamaPersis) ??
+      kandidat.find(cocokPrefix) ??
+      kandidat[0] ??
+      null
     );
-  };
-
-  const passesGoogleSegregation = (p: Provider): boolean => {
-    if (!p) return false;
-    if (isPresetAntigravity && !isProvAntigravity(p)) return false;
-    if (isPresetGemini && isProvAntigravity(p)) return false;
-    return true;
-  };
-
-  // 1. Kecocokan persis pada name atau preset ID
-  const byExactName = providersList.find(
-    (p) =>
-      p &&
-      passesGoogleSegregation(p) &&
-      (p.name === preset.name || (preset.id && p.name === preset.id))
-  );
-  if (byExactName) return byExactName;
-
-  // 2. Kecocokan pada BaseURL (dinormalisasi tanpa trailing slash)
-  const normPresetBase = (preset.baseUrl || '').trim().replace(/\/+$/, '');
-  if (normPresetBase) {
-    const byBaseUrl = providersList.find(
-      (p) =>
-        p &&
-        passesGoogleSegregation(p) &&
-        (p.base_url || '').trim().replace(/\/+$/, '') === normPresetBase
-    );
-    if (byBaseUrl) return byBaseUrl;
   }
 
-  // 3. Kecocokan prefix nama provider
-  const byPrefix = providersList.find(
-    (p) =>
-      p &&
-      passesGoogleSegregation(p) &&
-      typeof p.name === 'string' &&
-      ((preset.name && p.name.startsWith(preset.name)) ||
-        (preset.id && p.name.startsWith(preset.id)))
-  );
+  const byExactName = daftar.find(cocokNamaPersis);
+  if (byExactName) return byExactName;
+  const byBaseUrl = daftar.find(cocokEndpoint);
+  if (byBaseUrl) return byBaseUrl;
+  const byPrefix = daftar.find(cocokPrefix);
   if (byPrefix) return byPrefix;
-
-  // 4. Kecocokan dialect/kind untuk first-party LLM (bukan generic compatible/custom)
   if (preset.kind && !['openai_compatible', 'custom'].includes(preset.kind)) {
-    const byKind = providersList.find((p) => {
-      if (!p || p.kind !== preset.kind) return false;
-      if (preset.kind === 'google') {
-        if (isPresetAntigravity) return isProvAntigravity(p);
-        if (isPresetGemini) return !isProvAntigravity(p);
-      }
-      return true;
-    });
+    const byKind = daftar.find((p) => p.kind === preset.kind);
     if (byKind) return byKind;
   }
-
   return null;
 };
 
@@ -370,13 +342,9 @@ export function galatUrlDasar(baseUrlMentah: string): GalatProviderBaru | null {
   // Ronde 15 temuan 8: jalur template Cloudflare wajib
   // account ID segmen konkret (tidak kosong/spasi/
   // pemisah terenkode).
-  if (
-    parsed.hostname.toLowerCase() === 'api.cloudflare.com' &&
-    parsed.pathname.includes('/accounts/')
-  ) {
-    const segmen = parsed.pathname.split('/');
-    const idx = segmen.indexOf('accounts');
-    if (!segmenCloudflareKonkret(segmen[idx + 1] ?? '')) {
+  const ruteCloudflare = ruteAkunCloudflare(parsed);
+  if (ruteCloudflare) {
+    if (!segmenCloudflareKonkret(ruteCloudflare.akun)) {
       return buatGalat('base_url', 'penyedia.urlDasarTidakValid', {
         url: baseUrl,
       });

@@ -580,9 +580,20 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           (formKotor kembali false). */}
       {(isManualProvider ||
         formKotor ||
-        // Ronde 15 temuan 7: URL preset lama berhostname
-        // kapital perlu form koreksi walau bersih.
-        /https?:\/\/[^/]*[A-Z]/.test(selectedProvider?.base_url ?? '')) && (
+        // Ronde 15 temuan 7 + ronde 17 temuan 10: skema
+        // ATAU hostname kapital perlu form koreksi walau
+        // bersih. Skema dan host diperiksa terpisah agar
+        // flag i tidak ikut mencocokkan huruf kecil.
+        (() => {
+          const cocok = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)/.exec(
+            selectedProvider?.base_url ?? '',
+          );
+          return Boolean(
+            cocok &&
+              (cocok[1] !== cocok[1].toLowerCase() ||
+                cocok[2] !== cocok[2].toLowerCase()),
+          );
+        })()) && (
         <form noValidate onSubmit={handleSaveConfig} className="space-y-3">
           {/* Ronde 11 temuan 8: kontrol pembentuk payload
               beku selama simpan instance ini — koreksi

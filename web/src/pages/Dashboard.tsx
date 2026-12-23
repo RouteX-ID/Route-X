@@ -38,6 +38,7 @@ import {
   usePenandaKesehatanBelumTerverifikasi,
   usePengukuranKesehatan,
   catatSidikKesehatanAwal,
+  catatSnapshotKesehatanServer,
 } from '../lib/kesehatanPenyedia';
 import { identitasSesiKini } from '../lib/identitasSesi';
 
@@ -246,6 +247,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     async (showToast = false, latar = false) => {
       const seq = ++loadSeqRef.current;
       const seqBersama = ++seqBersamaRef.current;
+      const sesiAwalMuat = identitasSesiKini();
       const jendelaDiminta = timeWindow;
       const metrikDiminta = metricType;
       // B-322: polling berkala adalah penyegaran LATAR — memakai
@@ -265,7 +267,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         ]);
 
         // Abaikan hasil jika komponen sudah unmount atau ada permintaan data yang lebih baru
-        if (!mountedRef.current || seq !== loadSeqRef.current) {
+        if (
+          !mountedRef.current ||
+          seq !== loadSeqRef.current ||
+          identitasSesiKini() !== sesiAwalMuat
+        ) {
           return;
         }
         // Butir 3: field bersama hanya ditulis pemilik seq bersama
@@ -708,14 +714,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
   const pengukuranKesehatan = usePengukuranKesehatan();
   useEffect(() => {
+    const sesi = identitasSesiKini();
     for (const p of providers) {
-      catatSidikKesehatanAwal(identitasSesiKini(), p.id, {
-        base_url: p.base_url,
-        kind: p.kind,
-        egress_pool_id: p.egress_pool_id ?? '',
-        credential_strategy: p.credential_strategy ?? '',
-        system_as_user: p.system_as_user ?? false,
-      });
+      catatSnapshotKesehatanServer(sesi, p);
+      catatSidikKesehatanAwal(
+        sesi,
+        p.id,
+        {
+          base_url: p.base_url,
+          kind: p.kind,
+          egress_pool_id: p.egress_pool_id ?? '',
+          credential_strategy: p.credential_strategy ?? '',
+          system_as_user: p.system_as_user ?? false,
+        },
+        p.updated_at,
+      );
     }
   }, [providers]);
   const healthyProvidersCount = providers.filter(

@@ -18,6 +18,7 @@ import {
 } from './daftarProvider';
 import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import { identitasSesiKini } from './identitasSesi';
+import { catatDependensiPoolPenyedia } from './kesehatanPenyedia';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
 import {
@@ -206,6 +207,7 @@ export function useDataProviders(opsi: {
     queryKey: ['providersPoolSummary', providers.map((p) => p.id).join(',')],
     enabled: providers.length > 0,
     queryFn: async () => {
+      const sesiAwalRingkasan = identitasSesiKini();
       const summaryMap: Record<
         string,
         { credentials: Credential[]; oauthSessions: OAuthSession[]; gagalMuat?: boolean }
@@ -213,22 +215,65 @@ export function useDataProviders(opsi: {
 
       await Promise.all(
         providers.map(async (p) => {
-          let gagalMuat = false;
+          let gagalKredensial = false;
+          let gagalOAuth = false;
           const [credsRes, oauthRes] = await Promise.all([
             api.credentials.list(p.id).catch(() => {
-              gagalMuat = true;
+              gagalKredensial = true;
               return { items: [] as Credential[] };
             }),
             api.providers.listOAuthSessions(p.id).catch(() => {
-              gagalMuat = true;
+              gagalOAuth = true;
               return { items: [] as OAuthSession[] };
             }),
           ]);
+          const credentials = credsRes.items || [];
+          const oauthSessions = oauthRes.items || [];
           summaryMap[p.id] = {
-            credentials: credsRes.items || [],
-            oauthSessions: oauthRes.items || [],
-            ...(gagalMuat ? { gagalMuat: true } : {}),
+            credentials,
+            oauthSessions,
+            ...(gagalKredensial || gagalOAuth ? { gagalMuat: true } : {}),
           };
+          // Ronde 17 temuan 6: dependensi pool override
+          // dicatat dari ringkasan kartu, tanpa menunggu
+          // drawer dibuka. Sumber gagal = parsial: daftar
+          // kosongnya tidak menghapus dependensi lama.
+          if (identitasSesiKini() === sesiAwalRingkasan) {
+            catatDependensiPoolPenyedia(
+              sesiAwalRingkasan,
+              p.id,
+              [
+                p.egress_pool_id,
+                ...(gagalKredensial
+                  ? []
+                  : credentials.map((c) => c.egress_pool_id)),
+                ...(gagalOAuth
+                  ? []
+                  : oauthSessions.map((sesi) => sesi.egress_pool_id)),
+              ],
+              {
+                parsial: gagalKredensial || gagalOAuth,
+                pemetaanEntitas: {
+                  ...(gagalKredensial
+                    ? {}
+                    : Object.fromEntries(
+                        credentials.map((c) => [
+                          `cred:${c.id}`,
+                          c.egress_pool_id,
+                        ]),
+                      )),
+                  ...(gagalOAuth
+                    ? {}
+                    : Object.fromEntries(
+                        oauthSessions.map((sesi) => [
+                          `oauth:${sesi.id}`,
+                          sesi.egress_pool_id,
+                        ]),
+                      )),
+                },
+              },
+            );
+          }
         })
       );
 

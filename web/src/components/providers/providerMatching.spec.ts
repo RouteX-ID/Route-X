@@ -156,3 +156,38 @@ describe('ronde 16 — klasifikasi Google endpoint + segmen Cloudflare', () => {
     }
   });
 });
+
+// Blacksmith ronde 17 temuan 1, 9, 11.
+describe('ronde 17 — klasifikasi efektif Google + Cloudflare kapital', () => {
+  const gem = KNOWN_PROVIDERS.find((x) => x.id === 'google')!;
+  const agy = KNOWN_PROVIDERS.find((x) => x.id === 'antigravity')!;
+  const buat = (o: Record<string, unknown>) => o as unknown as Provider;
+  it('nama persis protokol lain tidak mengalahkan endpoint Gemini resmi', () => {
+    const a = buat({ id: 'a', name: 'google-gemini', display_name: 'Relay', kind: 'openai_compatible', base_url: 'https://relay.example.com/v1' });
+    const b = buat({ id: 'b', name: 'google-gemini-2', display_name: 'Gemini', kind: 'google', base_url: 'https://generativelanguage.googleapis.com' });
+    expect(matchExistingProvider(gem, [a, b])?.id).toBe('b');
+    expect(matchExistingProvider(gem, [b, a])?.id).toBe('b');
+  });
+  it('nama teknis antigravity + URL Gemini = Antigravity; display saja bukan', () => {
+    const teknis = buat({ id: 't', name: 'antigravity-deepmind', display_name: 'Gemini', kind: 'google', base_url: 'https://generativelanguage.googleapis.com' });
+    const display = buat({ id: 'd', name: 'google-gemini', display_name: 'Antigravity', kind: 'google', base_url: 'https://generativelanguage.googleapis.com' });
+    expect(matchPresetForProvider(teknis)?.id).toBe('antigravity');
+    expect(matchPresetForProvider(display)?.id).toBe('google');
+    expect(matchExistingProvider(agy, [display])).toBeNull();
+    expect(matchExistingProvider(gem, [teknis])).toBeNull();
+  });
+  it('hostname Cloud Code non-daily = Antigravity', () => {
+    const p = buat({ id: 'c', name: 'google-cloud', display_name: 'Cloud', kind: 'google', base_url: 'https://cloudcode-pa.googleapis.com' });
+    expect(matchPresetForProvider(p)?.id).toBe('antigravity');
+    expect(matchExistingProvider(agy, [p])?.id).toBe('c');
+  });
+  it('ACCOUNTS kapital: segmen buruk ditolak, ID valid bukan preset', () => {
+    for (const id of ['%09', '%20abc']) {
+      expect(galatUrlDasar(`https://api.cloudflare.com/client/v4/ACCOUNTS/${id}/ai/v1`)).not.toBeNull();
+    }
+    const valid = 'https://api.cloudflare.com/client/v4/ACCOUNTS/abc123/ai/v1';
+    expect(galatUrlDasar(valid)).toBeNull();
+    const p = buat({ id: 'cf', name: 'cloudflare-ai', display_name: 'Cloudflare AI', kind: 'openai_compatible', base_url: valid });
+    expect(apakahPenyediaManual(p)).toBe(true);
+  });
+});

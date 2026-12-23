@@ -70,6 +70,7 @@ import {
   catatPerubahanKonfigurasiKesehatan,
   catatDependensiPoolPenyedia,
   catatSidikKesehatanAwal,
+  catatSnapshotKesehatanServer,
   generasiKesehatan,
   statusKesehatanEfektif,
   tandaiKesehatanBelumTerverifikasi,
@@ -936,13 +937,19 @@ const IsiProviders: React.FC = () => {
         // sebelum pengamatan pertama): uji yang dimulai sesudah
         // mutasi mengasumsikan nilai lokal, bukan nilai server
         // yang baru terbaca ini.
-        catatSidikKesehatanAwal(identitasSesiKini(), p.id, {
-          base_url: komponen.base_url,
-          kind: komponen.kind,
-          egress_pool_id: komponen.egress_pool_id,
-          credential_strategy: komponen.credential_strategy,
-          system_as_user: komponen.system_as_user,
-        });
+        catatSnapshotKesehatanServer(identitasSesiKini(), p);
+        catatSidikKesehatanAwal(
+          identitasSesiKini(),
+          p.id,
+          {
+            base_url: komponen.base_url,
+            kind: komponen.kind,
+            egress_pool_id: komponen.egress_pool_id,
+            credential_strategy: komponen.credential_strategy,
+            system_as_user: komponen.system_as_user,
+          },
+          p.updated_at,
+        );
         if (catatSidik(p.id, komponen) || overlayBerbedaDiterima) {
           invalidasiHasilUjiProvider(p.id);
         }
@@ -960,13 +967,19 @@ const IsiProviders: React.FC = () => {
     ) {
       catatSidik(selectedProvider.id, komponenSidik(selectedProvider));
       const komponenAwal = komponenSidik(selectedProvider);
-      catatSidikKesehatanAwal(identitasSesiKini(), selectedProvider.id, {
-        base_url: komponenAwal.base_url,
-        kind: komponenAwal.kind,
-        egress_pool_id: komponenAwal.egress_pool_id,
-        credential_strategy: komponenAwal.credential_strategy,
-        system_as_user: komponenAwal.system_as_user,
-      });
+      catatSnapshotKesehatanServer(identitasSesiKini(), selectedProvider);
+      catatSidikKesehatanAwal(
+        identitasSesiKini(),
+        selectedProvider.id,
+        {
+          base_url: komponenAwal.base_url,
+          kind: komponenAwal.kind,
+          egress_pool_id: komponenAwal.egress_pool_id,
+          credential_strategy: komponenAwal.credential_strategy,
+          system_as_user: komponenAwal.system_as_user,
+        },
+        selectedProvider.updated_at,
+      );
     }
     // Perbaiki objek terpilih secara parsial: field yang baru
     // diterima bacaan segar mengambil nilai server, field
@@ -1142,18 +1155,39 @@ const IsiProviders: React.FC = () => {
         }
       }
     };
+    // Ronde 17 temuan 6: dependensi yang tersedia dicatat
+    // walau satu sumber rincian gagal (parsial), sebelum
+    // early-return galat.
+    if (provId) {
+      catatDependensiPoolPenyedia(
+        identitasSesiKini(),
+        provId,
+        [
+          selectedProvider?.egress_pool_id,
+          ...credentials.map((c) => c.egress_pool_id),
+          ...oauthSessions.map((sesi) => sesi.egress_pool_id),
+        ],
+        {
+          parsial: Boolean(providerDetailsError || oauthSessionsError),
+          pemetaanEntitas: {
+            ...Object.fromEntries(
+              credentials.map((c) => [`cred:${c.id}`, c.egress_pool_id]),
+            ),
+            ...Object.fromEntries(
+              oauthSessions.map((sesi) => [
+                `oauth:${sesi.id}`,
+                sesi.egress_pool_id,
+              ]),
+            ),
+          },
+        },
+      );
+    }
     if (providerDetailsError || oauthSessionsError) {
       tandaiMelewatiReloadRincian();
       return;
     }
     if (!detailsProviderId) return;
-    if (detailsProviderId) {
-      catatDependensiPoolPenyedia(identitasSesiKini(), detailsProviderId, [
-        selectedProvider?.egress_pool_id,
-        ...credentials.map((c) => c.egress_pool_id),
-        ...oauthSessions.map((sesi) => sesi.egress_pool_id),
-      ]);
-    }
     const poolKini = sidikPoolKredensial(credentials, oauthSessions);
     poolTeramatiRef.current.set(provId, poolKini);
     modelTeramatiRef.current.set(
@@ -1494,6 +1528,15 @@ const IsiProviders: React.FC = () => {
         // Ronde 15 temuan 1: overlay pengukuran bersama —
         // GET rekonsiliasi gagal/masih lama tidak
         // menghidupkan kesehatan lama di konsumen mana pun.
+        const daftarSesudahProbe = queryClient.getQueryData<{
+          items: Provider[];
+        }>(['providers']);
+        const snapshotProbe = daftarSesudahProbe?.items.find(
+          (p) => p.id === prov.id,
+        );
+        if (snapshotProbe) {
+          catatSnapshotKesehatanServer(sesiAsalProbe, snapshotProbe);
+        }
         catatPengukuranKesehatan(sesiAsalProbe, prov.id, {
           status: res.status,
           latencyMs: res.latency_ms,

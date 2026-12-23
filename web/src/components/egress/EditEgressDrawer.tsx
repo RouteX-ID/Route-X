@@ -151,15 +151,32 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     // sama, bukti probe tetap sah) dari submit nilai baru
     // yang ditolak no_changes (konsol lain sudah menerapkan
     // nilai itu, bukti konfigurasi lama tidak sah lagi).
-    const formKotorSaatSubmit =
-      JSON.stringify(editForm) !== JSON.stringify(potretAwal);
-    // Ronde 16 temuan 9: metadata saja tidak
-    // menginvalidasi jalur; URL proksi yang benar-benar
-    // dikirim selalu dianggap rotasi jalur.
+    // Ronde 17 temuan 3: payload parsial ternormalisasi.
+    // Hanya field yang benar-benar berubah dari potret
+    // drawer yang dikirim, sehingga edit metadata tidak
+    // menimpa perubahan konkuren kind/enabled konsol lain.
+    const payload: Partial<EgressPool> & { proxy_url?: string } = {};
+    if (editForm.name.trim() !== potretAwal.name.trim()) {
+      payload.name = editForm.name.trim();
+    }
+    if (editForm.description.trim() !== potretAwal.description.trim()) {
+      payload.description = editForm.description.trim();
+    }
+    if (editForm.kind !== potretAwal.kind) payload.kind = editForm.kind;
+    if (editForm.region.trim() !== potretAwal.region.trim()) {
+      payload.region = editForm.region.trim();
+    }
+    if (editForm.enabled !== potretAwal.enabled) {
+      payload.enabled = editForm.enabled;
+    }
+    if (editForm.proxy_url.trim()) {
+      payload.proxy_url = editForm.proxy_url.trim();
+    }
+    const formKotorSaatSubmit = Object.keys(payload).length > 0;
     const jalurBerubah =
-      editForm.kind !== potretAwal.kind ||
-      editForm.enabled !== potretAwal.enabled ||
-      editForm.proxy_url.trim() !== '';
+      payload.kind !== undefined ||
+      payload.enabled !== undefined ||
+      payload.proxy_url !== undefined;
 
     const sesiAsalSimpan = identitasSesiKini();
     const poolIdSimpan = pool.id;
@@ -172,19 +189,6 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     setIsSubmitting(true);
     const generasi = generasiLapisan.tangkap();
     try {
-      // Ronde 12 temuan 9 (sapuan): payload trim sama
-      // dengan yang divalidasi.
-      const payload: Partial<EgressPool> & { proxy_url?: string } = {
-        name: editForm.name.trim(),
-        description: editForm.description.trim(),
-        kind: editForm.kind,
-        region: editForm.region.trim(),
-        enabled: editForm.enabled,
-      };
-      if (editForm.proxy_url.trim()) {
-        payload.proxy_url = editForm.proxy_url.trim();
-      }
-
       await api.egress.update(pool.id, payload);
       if (identitasSesiKini() === sesiAsalSimpan) {
         toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
