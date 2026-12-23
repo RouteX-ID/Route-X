@@ -139,12 +139,11 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
 });
 
 describe('B-1650 + B-1663 — permukaan samar & label 11px', () => {
-  it('toolbar Kunci API memakai panel samar', () => {
-    // Tahap 2 Pantau: Kunci API (Akses) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    expect(baca('components/client/DaftarKunciKlien.tsx')).toContain(
-      'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
-    );
+  it('toolbar Kunci API sebaris tanpa panel sendiri; daftarnya satu panel samar (tahap 4)', () => {
+    const s = baca('components/client/DaftarKunciKlien.tsx');
+    expect(s).toContain('flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2');
+    expect(s).toContain('className={kelasPanelDaftar}');
+    expect(baca('components/common/kelasDaftar.ts')).toContain('bg-bg-surface-1/40 border border-border/60 rounded-xl');
   });
 
   it('chip kategori checklist 11px', () => {

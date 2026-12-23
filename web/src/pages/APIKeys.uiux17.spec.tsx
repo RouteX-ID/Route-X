@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { bukaDetailKunci } from '../test/detail-kunci';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Client } from './Client';
 import { ToastProvider } from '../context/ToastContext';
@@ -94,6 +95,7 @@ describe('APIKeys — penjaga pending toggle kunci API (B-984)', () => {
     renderHalaman();
 
     await screen.findByPlaceholderText(/Cari kunci API/);
+    await bukaDetailKunci();
     const tombol = await screen.findByRole('button', {
       name: 'Nonaktifkan kunci API Kunci Uji',
     });

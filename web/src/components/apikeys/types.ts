@@ -33,6 +33,9 @@ export interface APIKeyCardProps {
   // (konfirmasi/DELETE berjalan) — tombol Hapus nonaktif selama
   // pending, mengikuti pola isRotating di kartu yang sama.
   isDeleting?: boolean;
+  // Daftar yang tampil adalah data terakhir (muat ulang gagal): aksi
+  // tulis dikunci, pola Egress/Anggaran.
+  aksiTerkunci?: boolean;
   // Anggaran nyata per kunci dari entitas Budget (scope 'api_key'); absen = kunci
   // tidak punya anggaran terdaftar, batang anggaran tidak ditampilkan.
   budget?: {

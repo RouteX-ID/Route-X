@@ -192,7 +192,7 @@ describe('P-15 — banner lingkungan CLI bebas emoji', () => {
 });
 
 describe('P-21 — densitas kartu kunci API', () => {
-  it('kartu py-4 (bukan py-5); wadah metrik tanpa space-y-2', () => {
+  it('baris p-3/sm:py-4; rincian metrik tidak memadati baris (tahap 4)', () => {
     const kunci = {
       id: 'key-1',
       name: 'Kunci Uji',
@@ -217,11 +217,9 @@ describe('P-21 — densitas kartu kunci API', () => {
       </ToastProvider>
     );
     const akar = container.firstElementChild as Element;
-    expect(tokenKelas(akar)).toContain('py-4');
+    expect(tokenKelas(akar)).toContain('sm:py-4');
     expect(tokenKelas(akar)).not.toContain('py-5');
-    const metrik = container.querySelector('.divide-y');
-    expect(metrik).not.toBeNull();
-    expect(tokenKelas(metrik as Element)).not.toContain('space-y-2');
+    expect(container.querySelector('dl')).toBeNull();
   });
 });
 

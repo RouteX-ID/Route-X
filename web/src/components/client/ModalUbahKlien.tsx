@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '../common/Button';
-import { Modal } from '../common/Modal';
+import { Drawer } from '../common/Drawer';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { APIKey } from '../../types';
 
@@ -79,18 +79,18 @@ export const ModalUbahKlien: React.FC<ModalUbahKlienProps> = ({
   idPetunjukKedaluwarsa,
 }) => {
   const { t } = useBahasa();
-  // Modal ubah klien (B-1640): PUT tri-state hanya field berubah.
+  // Drawer ubah klien (B-1640; tahap 4: semua rincian kunci di drawer): PUT tri-state hanya field berubah.
   // Cakupan TIDAK di sini — diatur lewat APIKeyScopeDrawer.
   return (
-    <Modal
+    <Drawer
       isOpen={kunciUbah !== null && formUbah !== null}
       onClose={() => void mintaTutupUbah(tutupUbah)}
       title={kunciUbah ? t('client.ubahKlienJudul', { nama: kunciUbah.name }) : t('client.ubahKlien')}
-      maxWidth="lg"
+      lebar="lebar"
       footer={
         // Rata kanan (B-1644): aksi utama paling kanan, sekunder di
         // kirinya — konvensi dialog Material/Apple; dibungkus di
-        // komponen ini agar komponen Modal bersama tidak berubah.
+        // komponen ini agar komponen Drawer bersama tidak berubah.
         <div className="flex w-full flex-wrap items-center justify-end gap-3">
           <Button variant="ghost" onClick={() => void mintaTutupUbah(tutupUbah)} disabled={menyimpanUbah}>
             {t('umum.batal')}
@@ -114,7 +114,7 @@ export const ModalUbahKlien: React.FC<ModalUbahKlienProps> = ({
               value={formUbah.nama}
               onChange={(e) => ubahField('nama', e.target.value)}
               autoComplete="off"
-              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
           </label>
 
@@ -166,7 +166,7 @@ export const ModalUbahKlien: React.FC<ModalUbahKlienProps> = ({
                     value={formUbah[field]}
                     onChange={(e) => ubahField(field, e.target.value)}
                     placeholder={t('client.tanpaBatas')}
-                    className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                    className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                   />
                 </label>
               ))}
@@ -211,7 +211,7 @@ export const ModalUbahKlien: React.FC<ModalUbahKlienProps> = ({
                 placeholder={t('client.formatTanggalPlaceholder')}
                 value={tglKedaluwarsa ?? ''}
                 onChange={(e) => setTglKedaluwarsa(e.target.value)}
-                className="flex-1 min-w-0 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                className="flex-1 min-w-0 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
               />
               <input
                 type="text"
@@ -222,7 +222,7 @@ export const ModalUbahKlien: React.FC<ModalUbahKlienProps> = ({
                 placeholder={t('client.formatJamPlaceholder')}
                 value={jamKedaluwarsa ?? ''}
                 onChange={(e) => setJamKedaluwarsa(e.target.value)}
-                className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
               />
             </div>
             <p id={idPetunjukKedaluwarsa} className="text-label text-text-muted">
@@ -231,6 +231,6 @@ export const ModalUbahKlien: React.FC<ModalUbahKlienProps> = ({
           </fieldset>
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 };

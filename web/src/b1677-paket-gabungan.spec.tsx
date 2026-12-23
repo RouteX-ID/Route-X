@@ -53,7 +53,7 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
   // mengikuti pola panel preset (p-3 sm:p-5 + permukaan samar /40).
   it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3 (panel preset anggaran B-1706 dan batas laju B-1716: p-3 sm:p-5)', () => {
     expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40');
-    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).not.toContain('bg-accent/5');
     // Tahap 4 Akses: panel preset CreateBudgetDrawer tanpa kotak beraksen — warna hanya untuk status dan aksi.
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('bg-accent/5');
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('p-4 rounded-xl bg-accent/5');
@@ -189,7 +189,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     // Neon R1 PR #63 (temuan 4): min-w desktop tombol Segarkan
     // diselaraskan 30px → 38px mengikuti min-h desktop 38px (B-1800);
     // lantai sentuh ponsel 44px tidak berubah.
-    expect(baca('pages/Client.tsx')).toContain('min-w-[44px] sm:min-w-[38px]');
+    expect(baca('pages/Client.tsx')).toContain('min-w-[44px] sm:pointer-fine:min-w-[38px]');
     // Refaktor UI/UX Des 2026: tombol muat ulang ikon-saja Kesehatan
     // Sistem kini tombol "Segarkan" berlabel di kepala halaman; tombol
     // ikon-saja yang tersisa di sana adalah "Jalankan" per baris pekerja

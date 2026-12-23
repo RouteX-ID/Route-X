@@ -16,6 +16,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { App } from './App';
 import { Client } from './pages/Client';
 import { api } from './api/client';
@@ -184,7 +185,7 @@ describe('Ronde 2 PR #61: drawer cakupan tertahan selagi model memuat', () => {
     });
     vi.mocked(api.models.listAll).mockReturnValue(janjiModel as never);
     render(<Client />);
-    expect(await screen.findByText('Laptop Aktif')).toBeInTheDocument();
+    await bukaDetailKunci('Laptop Aktif');
     fireEvent.click(
       screen.getByRole('button', { name: 'Konfigurasi cakupan model untuk Laptop Aktif' }),
     );
@@ -239,7 +240,8 @@ describe('Ronde 2 PR #61: baris pemakaian menunggu breakdown', () => {
     });
     vi.mocked(api.observability.breakdown).mockReturnValue(janjiPakai as never);
     render(<Client />);
-    const kartu = (await screen.findByText('Laptop Aktif')).closest('article') as HTMLElement;
+    await bukaDetailKunci('Laptop Aktif');
+    const kartu = screen.getByRole('dialog', { name: 'Laptop Aktif' });
     expect(kartu.textContent).not.toContain('Pemakaian 24 Jam');
     await act(async () => {
       selesaikanPakai({ items: [] });

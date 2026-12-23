@@ -16,6 +16,8 @@ const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
 const hitung = (teks: string, pola: string) => teks.split(pola).length - 1;
 
 const POLA_LANTAI = 'min-h-[44px] sm:min-h-[38px]';
+// Tahap 4 Akses: drawer kunci API mengecil hanya untuk pointer halus.
+const POLA_LANTAI_FINE = 'min-h-[44px] sm:pointer-fine:min-h-[38px]';
 
 describe('B-1707: footer CreateBudgetDrawer mengikuti konvensi Button md', () => {
   const src = baca('components/budgets/CreateBudgetDrawer.tsx');
@@ -68,11 +70,11 @@ describe('B-1721: ikon label tidak menyusut; label tanpa tabrakan block/flex', (
 describe('B-1722: CreateAPIKeyDrawer — jarak kotak + 4 input berlantai', () => {
   const src = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
   it('kotak Standar Keamanan space-y-2; tepat 6 elemen berpola lantai (5 input + tombol preset B-1739)', () => {
-    expect(src).toContain('p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 text-xs text-text-secondary space-y-2');
+    expect(src).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40 border border-border text-xs text-text-secondary space-y-2');
     // Hitungan naik 5 → 6 pada sapuan B-1739: tombol preset masa berlaku
     // kini ikut berpola lantai yang sama; bukan pelonggaran — elemen ke-6
     // dikunci tersendiri di b1734-sapuan.spec.ts.
-    expect(hitung(src, POLA_LANTAI)).toBe(6);
+    expect(hitung(src, POLA_LANTAI_FINE)).toBe(6);
   });
   it('ronde 1 Neon: prefiks $ di tengah vertikal input 44px', () => {
     expect(src).toContain('top-1/2 -translate-y-1/2 pointer-events-none text-text-muted font-mono">$</span>');
@@ -116,9 +118,8 @@ describe('B-1729: panel solid menjadi panel samar pola preset', () => {
   it('CreateAPIKeyDrawer: p-3 sm:p-5 + /40; pola lama punah', () => {
     const src = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
     expect(src).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40');
-    expect(src).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
+    expect(src).not.toContain('bg-accent/5');
     expect(src).not.toContain('p-4 rounded-xl bg-bg-surface-2');
-    expect(src).not.toContain('p-4 rounded-xl bg-accent/5');
   });
   it('CloudProvisionDrawer: 3 kotak solid menjadi p-3 sm:p-5 + /40', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');

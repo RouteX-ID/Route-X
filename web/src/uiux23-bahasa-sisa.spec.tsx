@@ -1,6 +1,6 @@
 import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ToastProvider } from './context/ToastContext';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
@@ -280,6 +280,7 @@ describe('B-1186: "Putar rotasi" menjadi "Rotasi kunci API"', () => {
         />
       </ToastProvider>,
     );
+    fireEvent.click(screen.getByRole('button', { name: /^Detail kunci/ }));
     expect(
       screen.getByLabelText('Rotasi kunci API untuk Kunci Uji'),
     ).toBeInTheDocument();

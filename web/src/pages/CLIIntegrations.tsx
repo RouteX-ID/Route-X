@@ -20,6 +20,7 @@ import { statusKonfigurasiTool, verifikasiHasilApply } from '../components/cli/s
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { CLIToolCard } from '../components/cli/CLIToolCard';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
+import { basisGateway } from '../lib/alamatGateway';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import type { NilaiInterpolasi } from '../lib/bahasa/inti';
@@ -251,22 +252,7 @@ export const CLIIntegrations: React.FC = () => {
   // halaman Client dengan kunci khusus perangkatnya sendiri.
 
   // B-1933 (audit Astra CL04): basis alamat gateway berasal dari
-  // gateway_url yang dilaporkan API (hierarki tepercaya backend:
-  // domain kustom → PUBLIC_URL → turunan request), BUKAN origin
-  // dashboard — keduanya berbeda bila dashboard dibuka lewat alamat
-  // lain dari tujuan CLI. gateway_url kanonik backend berujung /v1;
-  // basis di sini tanpa /v1 karena banner/cuplikan menambahkan /v1
-  // sendiri (Claude/Goose tanpa). Fallback origin hanya bila API
-  // belum/tidak melaporkan alamat yang dapat dipakai.
-  const publicBaseURL = useMemo(() => {
-    const dariApi = (data?.gateway_url || '').trim().replace(/\/+$/, '');
-    const basis = dariApi.endsWith('/v1') ? dariApi.slice(0, -3).replace(/\/+$/, '') : dariApi;
-    if (/^https?:\/\/\S+$/.test(basis)) return basis;
-    if (typeof window !== 'undefined') {
-      return window.location.origin;
-    }
-    return 'http://localhost:8080';
-  }, [data?.gateway_url]);
+  const publicBaseURL = useMemo(() => basisGateway(data?.gateway_url), [data?.gateway_url]);
 
   // Temukan aturan combo dinamis dari database. bahasa: deskripsi
   // fallback combo hasil terjemahan ikut saklar bahasa (Blacksmith

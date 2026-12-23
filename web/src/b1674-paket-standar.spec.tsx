@@ -245,21 +245,12 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     // (negatif kelas lama menjangkau keduanya, hitungan sama).
     const s = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     const wizard = baca('components/client/SeksiHubungkanPerangkat.tsx');
-    // Konsolidasi Client: aksi kartu pindah ke APIKeyCard — enam
-    // tombol aksinya (Cakupan, Paket Penyiapan, Ubah,
-    // Aktifkan/Nonaktifkan, Rotasi, Hapus) berlantai 44px di
-    // ponsel lewat kelas bersama min-h-[44px] sm:min-h-0.
+    // Tahap 4 Akses: aksi kunci hidup di drawer Detail memakai lantai
+    // bawaan Button (44px, mengecil hanya untuk pointer halus) — tidak
+    // ada lagi penimpa sm:min-h-0 yang mengecilkan target di tablet.
     const kartuSrc = baca('components/apikeys/APIKeyCard.tsx');
-    // Sapuan backlog 7 Des 2026 (B-1801): tombol Paket Penyiapan
-    // menyisipkan whitespace-nowrap di antara token kelasnya — lantai
-    // 44px-nya tidak berubah, hanya ejaannya. Hitung kedua varian;
-    // total enam tombol aksi tetap terjaga.
-    const kartu =
-      kartuSrc.split('min-h-[44px] sm:min-h-0 text-xs').length - 1 +
-      kartuSrc.split('min-h-[44px] sm:min-h-0 whitespace-nowrap text-xs').length - 1;
-    expect(kartu).toBe(6);
-    const mode = (s + wizard).split('text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg').length - 1;
-    expect(mode).toBe(2);
+    expect(kartuSrc).not.toContain('sm:min-h-0');
+    expect(wizard).toContain("kelasSegmen(modeKunci === l.id, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')");
     expect(s).not.toContain('gap-1.5 min-h-[36px]"');
     expect(wizard).not.toContain('gap-1.5 min-h-[36px]"');
     expect(s).not.toContain('px-3 min-h-[36px] rounded-lg');
@@ -274,9 +265,9 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     // modal Ubah Klien) berlantai 44px — 7 titik berpola sama.
     const input = gabungan.split('rounded-md px-3 py-2 min-h-[44px] text-sm').length - 1;
     expect(input).toBe(1);
-    // Putaran 5: 6 input satu baris Client memakai sm:min-h-[38px]
+    // Putaran 5: 6 input satu baris Client memakai sm:pointer-fine:min-h-[38px]
     // agar sejajar tombol/Select 38px di desktop; textarea tetap 44px.
-    const inputSm = gabungan.split('rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm').length - 1;
+    const inputSm = gabungan.split('rounded-md px-3 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px] text-sm').length - 1;
     expect(inputSm).toBe(6);
     expect(s).not.toContain('rounded-md px-3 py-2 text-sm');
     expect(anak).not.toContain('rounded-md px-3 py-2 text-sm');

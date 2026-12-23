@@ -235,9 +235,10 @@ describe('i18n PR-I3 bagian 2: kredensial & kunci API berbahasa Inggris', () => 
       </ToastProvider>,
     );
     expect(screen.getByText('Active')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Key details Client Key' }));
     expect(screen.getByText('No Expiry')).toBeInTheDocument();
     expect(screen.getByText('TEST')).toBeInTheDocument();
-    expect(screen.getAllByText('Allowed Scope')).toHaveLength(2);
+    expect(screen.getAllByText('Allowed Scope')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Disable API key Client Key' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rotate the API key for Client Key' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Permanently delete API key Client Key' })).toBeInTheDocument();

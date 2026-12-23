@@ -7,6 +7,8 @@ import { keadaanMuat } from './keadaanMuat';
 import { usePenjagaPerubahan } from './usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from './useDaftarkanPemeriksaKotor';
 import { statusKlien } from './statusKunci';
+import { basisGateway } from './alamatGateway';
+import { usePendingPerId } from './usePendingPerId';
 import { useBahasa } from './bahasa/BahasaProvider';
 import type { KunciBahasa } from './bahasa/kamus-id';
 import type { APIKey, BreakdownItem, Budget, CLITool, Model } from '../types';
@@ -104,9 +106,6 @@ export function useKelolaKunciKlien() {
   const [kunciTerpilih, setKunciTerpilih] = useState<KunciTerpilih | null>(null);
 
   const [copiedKey, tandaiCopiedKey] = useStatusSalin<string | null>(null);
-  // B-1865: timer gulir wizard (50ms) — dibatalkan saat unmount agar
-  // tidak menyala sesudah lingkungan uji dirobohkan (unhandled error flaky).
-  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // B-1865 ronde 2 (tinjauan Sonnet PR #85): penanda komponen masih
   // terpasang — handler async yang menjadwalkan timer SESUDAH await
   // wajib memeriksanya, karena cleanup unmount bisa sudah berjalan
@@ -114,21 +113,17 @@ export function useKelolaKunciKlien() {
   // pernah dibatalkan dan menyala di komponen yang sudah mati.
   const terpasangRef = useRef(true);
 
-  // Penjaga anti cabut ganda (pola B-1072 halaman Kunci API).
-  const deletingKeyIdRef = useRef<string | null>(null);
-  const [deletingKeyId, setDeletingKeyId] = useState<string | null>(null);
+  // Penjaga anti cabut/putar/sakelar ganda, PER ID (B-1072/B-1644):
+  // selesainya aksi kunci A tidak membebaskan tombol kunci B, dan
+  // mulai() sinkron menahan klik kedua sebelum render ulang.
+  const pendingHapus = usePendingPerId();
+  const pendingPutar = usePendingPerId();
+  const pendingSakelar = usePendingPerId();
 
-  // Penjaga anti putar/sakelar ganda (B-1644, pola yang sama).
-  const rotatingKeyIdRef = useRef<string | null>(null);
-  const [rotatingKeyId, setRotatingKeyId] = useState<string | null>(null);
-  const [togglingKeyId, setTogglingKeyId] = useState<string | null>(null);
-
-  const publicBaseURL = useMemo(() => {
-    if (typeof window !== 'undefined') {
-      return window.location.origin;
-    }
-    return 'http://localhost:8080';
-  }, []);
+  // Alamat cuplikan = URL Gateway yang dilaporkan API, sama dengan
+  // halaman Integrasi CLI — bukan origin dasbor.
+  const [gatewayUrl, setGatewayUrl] = useState<string | null>(null);
+  const publicBaseURL = useMemo(() => basisGateway(gatewayUrl), [gatewayUrl]);
 
   const muatDaftarKunci = async () => {
     // UI13: kegagalan membaca ulang sesudah mutasi tidak lagi
@@ -167,8 +162,13 @@ export function useKelolaKunciKlien() {
   const hapusGagal = (label: KunciBahasa) =>
     setSumberGagal((prev) => prev.filter((x) => x !== label));
 
+  // Bacaan anggaran yang bukan lagi bacaan terakhir dibuang — berbagi
+  // token dengan cabang anggaran loadData.
+  const anggaranReqRef = useRef(0);
   const muatAnggaran = async () => {
+    const req = ++anggaranReqRef.current;
     const segar = await api.budgets.listAll().catch(() => null);
+    if (anggaranReqRef.current !== req) return segar;
     if (segar) {
       setBudgets(segar.items || []);
       setBudgetsTerpotong(!!segar.terpotong);
@@ -254,8 +254,10 @@ export function useKelolaKunciKlien() {
     const cliP = mulai(() => api.cli.detected())
       .then((res) => {
         if (loadReqRef.current !== req) return;
-        if (res) setTools(res.tools || []);
-        else catatGagal('client.sumberKatalogPerkakas');
+        if (res) {
+          setTools(res.tools || []);
+          setGatewayUrl(res.gateway_url ?? null);
+        } else catatGagal('client.sumberKatalogPerkakas');
       })
       .catch(() => {
         if (loadReqRef.current !== req) return;
@@ -281,15 +283,16 @@ export function useKelolaKunciKlien() {
         if (loadReqRef.current === req) setModelsLoading(false);
       });
 
+    const reqAnggaran = ++anggaranReqRef.current;
     const budgetsP = mulai(() => api.budgets.listAll())
       .then((res) => {
-        if (loadReqRef.current !== req) return;
+        if (loadReqRef.current !== req || anggaranReqRef.current !== reqAnggaran) return;
         setBudgets(res?.items || []);
         setBudgetsTerpotong(!!res?.terpotong);
         setBudgetsGagal(false);
       })
       .catch(() => {
-        if (loadReqRef.current !== req) return;
+        if (loadReqRef.current !== req || anggaranReqRef.current !== reqAnggaran) return;
         catatGagal('client.sumberAnggaran');
         setBudgetsGagal(true);
       });
@@ -316,7 +319,6 @@ export function useKelolaKunciKlien() {
     void loadData();
     return () => {
       terpasangRef.current = false;
-      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -368,6 +370,18 @@ export function useKelolaKunciKlien() {
     } finally {
       setMembuatKunci(false);
     }
+  };
+
+  // Pindah langkah kunci: kunci yang baru dibuat tetap terpilih (nilai
+  // mentahnya hanya tampil sekali), jadi Select mode "lama" ikut
+  // menunjuk kunci itu — bukan placeholder dengan kunci lain terpilih.
+  const gantiModeKunci = (mode: 'baru' | 'lama') => {
+    if (mode === modeKunci) return;
+    setModeKunci(mode);
+    if (mode !== 'lama') return;
+    const terdaftar = kunciTerpilih && kunciAktif.some((k) => k.id === kunciTerpilih.id);
+    setIdKunciLama(terdaftar ? kunciTerpilih.id : '');
+    setTempelRaw(kunciTerpilih?.raw ?? '');
   };
 
   const pilihKunciLama = (id: string) => {
@@ -461,19 +475,12 @@ export function useKelolaKunciKlien() {
     setWizardTerbuka(true);
     setModeKunci('lama');
     pilihKunciLama(k.id);
-    // B-1865: timer dicatat di ref agar dibatalkan saat unmount.
-    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
-    scrollTimerRef.current = setTimeout(() => {
-      document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
-    }, 50);
   };
 
   // --- Aksi kartu: Cabut = DELETE permanen (satu-satunya aksi
   // terminal yang ada; pola konfirmasi jujur halaman Kunci API).
   const handleCabut = async (k: APIKey) => {
-    if (deletingKeyIdRef.current !== null) return;
-    deletingKeyIdRef.current = k.id;
-    setDeletingKeyId(k.id);
+    if (!pendingHapus.mulai(k.id)) return;
     // B-1673: kunci yang SUDAH dicabut (mis. sisa putaran) tidak
     // "dicabut" dua kali — aksi terminalnya adalah menghapus
     // catatan permanen, dan kata konfirmasinya menyebut itu.
@@ -506,8 +513,7 @@ export function useKelolaKunciKlien() {
         sudahDicabut ? t('client.gagalMenghapusJudul') : t('client.gagalMencabutJudul'),
       );
     } finally {
-      deletingKeyIdRef.current = null;
-      setDeletingKeyId(null);
+      pendingHapus.selesai(k.id);
     }
   };
 
@@ -517,9 +523,7 @@ export function useKelolaKunciKlien() {
   // mentah barunya, menutup alur "salinan kunci lama hilang" yang
   // dulu buntu ke cabut + buat baru.
   const handlePutar = async (k: APIKey) => {
-    if (rotatingKeyIdRef.current !== null) return;
-    rotatingKeyIdRef.current = k.id;
-    setRotatingKeyId(k.id);
+    if (!pendingPutar.mulai(k.id)) return;
     try {
       const ok = await confirmModal({
         title: t('client.putarKunciJudul'),
@@ -559,7 +563,9 @@ export function useKelolaKunciKlien() {
       const statusBaru = res.key ? statusKlien(res.key) : 'Nonaktif';
       setWizardTerbuka(true);
       setModeKunci('lama');
-      setTempelRaw('');
+      // Nilai baru mengisi isiannya juga, supaya tidak tampak kosong
+      // padahal cuplikan sudah memakainya.
+      setTempelRaw(raw);
       setKunciTerpilih({ id: res.key?.id || '', name: res.key?.name || k.name, raw });
       if (statusBaru === 'Aktif') {
         // B-1745: kunci yang terpilih untuk paket penyiapan adalah
@@ -596,25 +602,13 @@ export function useKelolaKunciKlien() {
           t('client.kunciDiputarTidakAktifJudul'),
         );
       }
-      // B-1865 ronde 2: titik ini dicapai SESUDAH beberapa await
-      // (konfirmasi, putar, muat ulang daftar) — bila halaman sudah
-      // dilepas selama salah satunya, cleanup unmount sudah lewat
-      // dan timer yang dijadwalkan sekarang tidak akan pernah
-      // dibatalkan. Jangan jadwalkan timer di komponen yang mati.
-      if (!terpasangRef.current) return;
-      // B-1865: timer dicatat di ref agar dibatalkan saat unmount.
-      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
-      scrollTimerRef.current = setTimeout(() => {
-        document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
     } catch (err: unknown) {
       toast.error(
         t('client.gagalMemutarKunciPesan', { pesan: pesanGalatMentah(err) }),
         t('client.gagalMemutarKunciJudul'),
       );
     } finally {
-      rotatingKeyIdRef.current = null;
-      setRotatingKeyId(null);
+      pendingPutar.selesai(k.id);
     }
   };
 
@@ -623,8 +617,7 @@ export function useKelolaKunciKlien() {
   // seketika → konfirmasi dulu (pola S-03 halaman Kunci API);
   // mengaktifkan kembali langsung tanpa dialog.
   const handleSakelar = async (k: APIKey) => {
-    if (togglingKeyId === k.id) return;
-    setTogglingKeyId(k.id);
+    if (!pendingSakelar.mulai(k.id)) return;
     try {
       if (k.enabled) {
         const ok = await confirmModal({
@@ -650,7 +643,7 @@ export function useKelolaKunciKlien() {
         t('client.gagalMengubahStatusJudul'),
       );
     } finally {
-      setTogglingKeyId(null);
+      pendingSakelar.selesai(k.id);
     }
   };
 
@@ -921,6 +914,9 @@ export function useKelolaKunciKlien() {
   const mintaTutupScope = usePenjagaPerubahan(confirmModal, scopeKotor);
   useDaftarkanPemeriksaKotor(isAllowedOpen, scopeKotor);
   const handleCloseAllowed = () => {
+    // Selama simpan berjalan drawer tidak boleh ditutup: sukses yang
+    // terlambat akan menutup draf kunci lain yang baru dibuka.
+    if (isSavingAllowed) return;
     void mintaTutupScope(() => setIsAllowedOpen(false));
   };
 
@@ -952,7 +948,7 @@ export function useKelolaKunciKlien() {
     wizardTerbuka,
     setWizardTerbuka,
     modeKunci,
-    setModeKunci,
+    gantiModeKunci,
     namaPerangkat,
     setNamaPerangkat,
     tambahModelsRead,
@@ -962,9 +958,9 @@ export function useKelolaKunciKlien() {
     tempelRaw,
     kunciTerpilih,
     copiedKey,
-    deletingKeyId,
-    rotatingKeyId,
-    togglingKeyId,
+    deletingKeyIds: pendingHapus.ids,
+    rotatingKeyIds: pendingPutar.ids,
+    togglingKeyIds: pendingSakelar.ids,
     publicBaseURL,
     loadData,
     muatDaftarKunci,

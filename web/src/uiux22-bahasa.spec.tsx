@@ -240,6 +240,7 @@ describe('B-1111: lencana "LIVE" kartu kunci API menjadi "PRODUKSI"', () => {
         />
       </ToastProvider>,
     );
+    fireEvent.click(screen.getByRole('button', { name: /^Detail kunci/ }));
     expect(screen.getByText('PRODUKSI')).toBeInTheDocument();
     expect(screen.queryByText('LIVE')).not.toBeInTheDocument();
   });

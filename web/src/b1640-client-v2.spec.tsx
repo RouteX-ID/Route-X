@@ -17,6 +17,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { Client } from './pages/Client';
 import { api } from './api/client';
 import type { APIKey, CLITool, Model, Provider, User } from './types';
@@ -179,9 +180,9 @@ describe('B-1640: panel penjelasan lama hilang (sumber)', () => {
     const src = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     expect(src + baca('components/client/SeksiHubungkanPerangkat.tsx')).not.toContain('Untuk Perangkat di Luar Server');
     expect(src + baca('components/client/SeksiHubungkanPerangkat.tsx')).not.toContain('Mode Klien Remote');
-    // Wizard menjadi lipatan dengan tombol pengendali.
+    // Wizard adalah drawer (tahap 4) dengan tombol pembuka.
     expect(src).toContain('Hubungkan Perangkat Baru');
-    expect(src).toContain('aria-expanded');
+    expect(src).toContain('aria-haspopup="dialog"');
     // Konsolidasi Client (6 Des 2026): pengelompokan pemilik
     // DIHAPUS oleh keputusan Opsi A — daftar kini datar memakai
     // APIKeyCard; pemakaian 24 jam dirender kartu dari breakdown
@@ -210,12 +211,14 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
     expect(screen.queryByText('Tanpa Pemilik')).not.toBeInTheDocument();
     // Isi kartu dari DTO (APIKeyCard): cakupan terhitung, batas
     // terpasang, pemakaian 24 jam dari breakdown.
-    expect(screen.getByText(/1 Model Dibatasi/)).toBeInTheDocument();
-    expect(screen.getByText(/60 RPM/)).toBeInTheDocument();
     expect(screen.getByText(/7 permintaan/)).toBeInTheDocument();
-    // Kunci lepas: akses bebas + belum pernah dipakai.
-    expect(screen.getByText(/Semua Model \(Bebas\)/)).toBeInTheDocument();
     expect(screen.getByText('Belum pernah')).toBeInTheDocument();
+    const pemilik = await bukaDetailKunci('Laptop Pemilik');
+    expect(pemilik.getByText(/1 Model Dibatasi/)).toBeInTheDocument();
+    expect(pemilik.getByText(/60 RPM/)).toBeInTheDocument();
+    // Kunci lepas: akses bebas.
+    const lepas = await bukaDetailKunci('Kunci Lepas');
+    expect(lepas.getByText(/Semua Model \(Bebas\)/)).toBeInTheDocument();
     // Wizard tertutup secara bawaan.
     expect(screen.queryByText('Kunci Khusus Perangkat')).not.toBeInTheDocument();
   });
@@ -223,6 +226,7 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
   it('ubah: hanya mengubah RPM → PUT tepat {rate_limit_rpm}; setAllowed tidak terpanggil', async () => {
     render(<Client />);
     await screen.findByText('Laptop Pemilik');
+    await bukaDetailKunci('Laptop Pemilik');
     fireEvent.click(screen.getByRole('button', { name: 'Ubah klien Laptop Pemilik' }));
 
     const isianRpm = await screen.findByLabelText(/Batas RPM/);
@@ -240,6 +244,7 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
   it('cakupan lewat drawer kanonik: melepas centang model → setAllowed; update tidak terpanggil', async () => {
     render(<Client />);
     await screen.findByText('Laptop Pemilik');
+    await bukaDetailKunci('Laptop Pemilik');
     fireEvent.click(
       screen.getByRole('button', { name: 'Konfigurasi cakupan model untuk Laptop Pemilik' }),
     );
@@ -267,6 +272,7 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
   it('FE-18 (bentuk baru): update sukses → modal tertutup, update tepat 1x', async () => {
     render(<Client />);
     await screen.findByText('Laptop Pemilik');
+    await bukaDetailKunci('Laptop Pemilik');
     fireEvent.click(screen.getByRole('button', { name: 'Ubah klien Laptop Pemilik' }));
 
     const isianRpm = await screen.findByLabelText(/Batas RPM/);
@@ -289,6 +295,7 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
     render(<Client />);
     await screen.findByText('Laptop Pemilik');
     const muatAwal = vi.mocked(api.apiKeys.listAll).mock.calls.length;
+    await bukaDetailKunci('Laptop Pemilik');
     fireEvent.click(screen.getByRole('button', { name: 'Ubah klien Laptop Pemilik' }));
 
     const isianRpm = await screen.findByLabelText(/Batas RPM/);
@@ -317,6 +324,7 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
     await screen.findByText('Kunci Lepas');
     // Tombol hapus kartu kini APIKeyCard ("Hapus") — handler-nya
     // tetap handleCabut halaman Client dengan konfirmasi yang sama.
+    await bukaDetailKunci('Kunci Lepas');
     fireEvent.click(
       screen.getByRole('button', { name: 'Hapus kunci API Kunci Lepas secara permanen' }),
     );
@@ -337,6 +345,7 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
   it('paket setup dari kartu: membuka lipatan wizard dengan kunci itu terpilih', async () => {
     render(<Client />);
     await screen.findByText('Kunci Lepas');
+    await bukaDetailKunci('Kunci Lepas');
     fireEvent.click(screen.getByRole('button', { name: 'Paket penyiapan untuk Kunci Lepas' }));
 
     expect(await screen.findByText('Kunci Khusus Perangkat')).toBeInTheDocument();

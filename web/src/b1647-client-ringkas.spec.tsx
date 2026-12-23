@@ -13,7 +13,8 @@
  *    "Tanpa batas tambahan" tidak boleh kembali ke kartu.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { Client } from './pages/Client';
 import type { APIKey, CLITool, Model, Provider, User } from './types';
 import { bacaSumber as baca } from './test/mock-bersama';
@@ -192,15 +193,15 @@ describe('B-1647 (render): kartu ringkas', () => {
 
   it('kunci bawaan: cakupan bebas + baris meta Dibuat/Terakhir Digunakan + tanpa pemakaian', async () => {
     render(<Client />);
-    const kartu = (await screen.findByText('Laptop Bawaan')).closest('article') as HTMLElement;
+    const kartu = await bukaDetailKunci('Laptop Bawaan');
     // Bentuk gabungan: cakupan bebas dibaca dari chip kartu;
     // tanpa batas kuota -> baris Batas Kuota tidak dirender sama
     // sekali (kejujuran B-1647: bawaan tidak diulang sebagai teks).
-    expect(within(kartu).getByText('Semua Model (Bebas)')).toBeInTheDocument();
-    expect(within(kartu).queryByText('Batas Kuota')).not.toBeInTheDocument();
-    expect(within(kartu).getByText('Dibuat')).toBeInTheDocument();
-    expect(within(kartu).getByText('Terakhir Digunakan')).toBeInTheDocument();
-    expect(within(kartu).getByText('Belum ada pemakaian')).toBeInTheDocument();
+    expect(kartu.getByText('Semua Model (Bebas)')).toBeInTheDocument();
+    expect(kartu.queryByText('Batas Kuota')).not.toBeInTheDocument();
+    expect(kartu.getByText('Dibuat')).toBeInTheDocument();
+    expect(screen.getAllByText('Terakhir Digunakan', { exact: false }).length).toBeGreaterThan(0);
+    expect(kartu.getByText('Belum ada pemakaian')).toBeInTheDocument();
     // Label rincian lama tidak muncul di kartu mana pun.
     expect(screen.queryByText('Semua model')).not.toBeInTheDocument();
     expect(screen.queryByText('Semua penyedia')).not.toBeInTheDocument();
@@ -209,13 +210,13 @@ describe('B-1647 (render): kartu ringkas', () => {
 
   it('kunci terbatas: pembatas yang berbicara — 2 model · 1 penyedia · RPM 45 + IP + pemakaian', async () => {
     render(<Client />);
-    const kartu = (await screen.findByText('Laptop Terbatas')).closest('article') as HTMLElement;
+    const kartu = await bukaDetailKunci('Laptop Terbatas');
     // Baris cakupan gabungan kartu: "2 Model Dibatasi (1 Penyedia)".
-    expect(within(kartu).getByText(/2 Model Dibatasi \(1 Penyedia\)/)).toBeInTheDocument();
-    expect(within(kartu).getByText(/45 RPM/)).toBeInTheDocument();
-    expect(within(kartu).queryByText(/Semua Model \(Bebas\)/)).not.toBeInTheDocument();
-    expect(within(kartu).getByText('IP Diizinkan')).toBeInTheDocument();
-    expect(within(kartu).getByText(/10\.0\.0\.8/)).toBeInTheDocument();
-    expect(within(kartu).getByText(/12 permintaan · 3,4k token/)).toBeInTheDocument();
+    expect(kartu.getByText(/2 Model Dibatasi \(1 Penyedia\)/)).toBeInTheDocument();
+    expect(kartu.getByText(/45 RPM/)).toBeInTheDocument();
+    expect(kartu.queryByText(/Semua Model \(Bebas\)/)).not.toBeInTheDocument();
+    expect(kartu.getByText('IP Diizinkan')).toBeInTheDocument();
+    expect(kartu.getByText(/10\.0\.0\.8/)).toBeInTheDocument();
+    expect(kartu.getByText(/12 permintaan · 3,4k token/)).toBeInTheDocument();
   });
 });

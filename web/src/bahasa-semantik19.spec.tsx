@@ -163,7 +163,6 @@ describe('B-1059: tombol uji webhook berlabel "Uji"', () => {
 
 describe('B-1060: 16 tombol mata membawa aria-pressed yang mengikuti keadaan', () => {
   const situs: Array<{ berkas: string; penanda: string[] }> = [
-    { berkas: 'components/apikeys/APIKeyCard.tsx', penanda: ['setIsRevealed(!isRevealed)'] },
     { berkas: 'components/cli/CLIApiKeyToolbar.tsx', penanda: ['setShowGlobalKey(!showGlobalKey)'] },
     { berkas: 'components/cli/CLIToolCard.tsx', penanda: ['setShowKey(!showKey)'] },
     {

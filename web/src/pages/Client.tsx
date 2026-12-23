@@ -24,6 +24,7 @@ import {
   type FormUbah,
 } from '../components/client/ModalUbahKlien';
 import { DaftarKunciKlien } from '../components/client/DaftarKunciKlien';
+import { RingkasanKunci } from '../components/client/RingkasanKunci';
 import { SeksiHubungkanPerangkat } from '../components/client/SeksiHubungkanPerangkat';
 import { useKelolaKunciKlien } from '../lib/useKelolaKunciKlien';
 
@@ -45,7 +46,7 @@ import { useKelolaKunciKlien } from '../lib/useKelolaKunciKlien';
 // itu); penanda dorman (>30 hari) dan kedaluwarsa dini (≤7 hari)
 // diturunkan dari field yang sudah ada; "Cabut" dipisah ke ujung
 // kanan baris aksi; footer modal Ubah rata kanan; tombol aksi
-// halaman dipatok 44px di semua lebar (mengalahkan sm:min-h-[38px]
+// halaman dipatok 44px di semua lebar (mengalahkan sm:pointer-fine:min-h-[38px]
 // bawaan Button khusus halaman ini); teks peringatan wizard dipecah
 // konsekuensi + tindakan.
 // Konsolidasi Client (6 Des 2026): status kunci 4 keadaan,
@@ -92,7 +93,7 @@ export const Client: React.FC = () => {
     wizardTerbuka,
     setWizardTerbuka,
     modeKunci,
-    setModeKunci,
+    gantiModeKunci,
     namaPerangkat,
     setNamaPerangkat,
     tambahModelsRead,
@@ -102,9 +103,9 @@ export const Client: React.FC = () => {
     tempelRaw,
     kunciTerpilih,
     copiedKey,
-    deletingKeyId,
-    rotatingKeyId,
-    togglingKeyId,
+    deletingKeyIds,
+    rotatingKeyIds,
+    togglingKeyIds,
     publicBaseURL,
     loadData,
     muatDaftarKunci,
@@ -226,12 +227,17 @@ export const Client: React.FC = () => {
       setIsCreateOpen(false);
       setCreatedRawKey(res.raw_key || null);
 
+      if (!res.raw_key) {
+        // Kunci tercipta tetapi server tidak mengirim nilainya: jangan
+        // klaim sukses polos, nilainya tidak akan pernah tampil lagi.
+        toast.warn(t('client.kunciTanpaNilaiPesan'), t('client.kunciDibuatSebagianJudul'));
+      }
       if (budgetWarning) {
         toast.warn(
           t('client.kunciDibuatAnggaranGagalPesan', { pesan: budgetWarning }),
           t('client.kunciDibuatSebagianJudul'),
         );
-      } else {
+      } else if (res.raw_key) {
         toast.success(
           budgetNum !== null
             ? t('client.kunciDanAnggaranDibuatPesan', { jumlah: budgetNum.toFixed(2) })
@@ -310,6 +316,10 @@ export const Client: React.FC = () => {
 
   const handleSimpanUbah = async () => {
     if (!kunciUbah || !formUbah || !potretUbah || menyimpanUbah) return;
+    if (!formUbah.nama.trim()) {
+      toast.error(t('client.namaKunciWajib'), t('client.isianTidakSahJudul'));
+      return;
+    }
     // Bangun muatan tri-state: hanya field yang berubah dari potret.
     const muatan: Record<string, unknown> = {};
     if (formUbah.nama.trim() !== potretUbah.nama) muatan.name = formUbah.nama.trim();
@@ -458,7 +468,7 @@ export const Client: React.FC = () => {
               isLoading={loading}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
               aria-label={t('client.segarkanDaftarKunciAria')}
-              className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px]"
+              className="min-h-[44px] sm:pointer-fine:min-h-[38px] min-w-[44px] sm:pointer-fine:min-w-[38px]"
             />
             {/* B-1690: saat daftar kosong, CTA EmptyState adalah
                 satu-satunya CTA primer buat kunci; tombol header
@@ -476,10 +486,9 @@ export const Client: React.FC = () => {
             )}
             <Button
               variant="primary"
-              className="gap-1.5 min-h-[44px] sm:min-h-[38px]"
-              aria-expanded={wizardTerbuka}
-              aria-controls="wizard-klien"
-              onClick={() => setWizardTerbuka((v) => !v)}
+              className="gap-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px]"
+              aria-haspopup="dialog"
+              onClick={() => setWizardTerbuka(true)}
             >
               <Plus className="w-4 h-4" />
               {t('client.hubungkanPerangkatBaru')}
@@ -497,7 +506,7 @@ export const Client: React.FC = () => {
       {daftarBelumSinkron && (
         <div
           role="alert"
-          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 sm:p-5 flex flex-wrap items-center gap-2"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3 flex flex-wrap items-center gap-2"
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0">
@@ -508,7 +517,7 @@ export const Client: React.FC = () => {
           <button
             type="button"
             onClick={() => void muatDaftarKunci()}
-            className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 shrink-0"
+            className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:pointer-fine:min-h-[28px] px-1 shrink-0"
           >
             {t('umum.cobaLagi')}
           </button>
@@ -518,7 +527,7 @@ export const Client: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-center gap-2"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3 flex items-center gap-2"
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
@@ -532,10 +541,11 @@ export const Client: React.FC = () => {
         </div>
       )}
 
-      {wizardTerbuka && (
         <SeksiHubungkanPerangkat
+          isOpen={wizardTerbuka}
+          onClose={() => setWizardTerbuka(false)}
           modeKunci={modeKunci}
-          setModeKunci={setModeKunci}
+          gantiModeKunci={gantiModeKunci}
           namaPerangkat={namaPerangkat}
           setNamaPerangkat={setNamaPerangkat}
           membuatKunci={membuatKunci}
@@ -558,6 +568,14 @@ export const Client: React.FC = () => {
           tools={tools}
           models={models}
           rawDipakai={rawDipakai}
+        />
+
+      {(keys.length > 0 || loading || loadError) && (
+        <RingkasanKunci
+          keys={keys}
+          terukur={keys.length > 0 && !loadError}
+          terpotong={keysTerpotong}
+          menyegarkan={loading}
         />
       )}
 
@@ -584,16 +602,21 @@ export const Client: React.FC = () => {
         budgetByKeyId={budgetByKeyId}
         pemakaian={pemakaian}
         pemakaianTermuat={pemakaianTermuat}
-        togglingKeyId={togglingKeyId}
-        rotatingKeyId={rotatingKeyId}
-        deletingKeyId={deletingKeyId}
+        togglingKeyIds={togglingKeyIds}
+        rotatingKeyIds={rotatingKeyIds}
+        deletingKeyIds={deletingKeyIds}
       />
 
       <ModalUbahKlien
         kunciUbah={kunciUbah}
         formUbah={formUbah}
         menyimpanUbah={menyimpanUbah}
-        mintaTutupUbah={mintaTutupUbah}
+        mintaTutupUbah={async (tutup) => {
+          // Selama simpan berjalan drawer tidak ditutup: sukses yang
+          // terlambat akan menutup draf kunci lain.
+          if (menyimpanUbah) return;
+          await mintaTutupUbah(tutup);
+        }}
         tutupUbah={tutupUbah}
         handleSimpanUbah={handleSimpanUbah}
         ubahField={ubahField}

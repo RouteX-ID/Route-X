@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Client } from './pages/Client';
 import { Budgets } from './pages/Budgets';
@@ -481,6 +482,7 @@ describe('B-1072 — APIKeys: dua klik hapus kunci dalam satu batch', () => {
     const d = tangguh<Record<string, never>>();
     mockApiKeysRemove.mockImplementation(() => d.promise);
     renderDenganQuery(<Client />);
+    await bukaDetailKunci();
     const tombol = await screen.findByRole('button', {
       name: 'Hapus kunci API Kunci Uji secara permanen',
     });

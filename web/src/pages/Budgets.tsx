@@ -5,6 +5,7 @@ import type { Budget, APIKey, Model, RateLimit } from '../types';
 import { KpiStrip } from '../components/common/KpiStrip';
 import { SelKpi } from '../components/common/SelKpi';
 import { kelasSegmen, kelasTrekSegmen } from '../components/common/kelasSegmen';
+import { kelasPanelDaftar } from '../components/common/kelasDaftar';
 import { usePendingPerId } from '../lib/usePendingPerId';
 import { EmptyState } from '../components/common/EmptyState';
 import { Button } from '../components/common/Button';
@@ -40,9 +41,6 @@ export interface BudgetsProps {
   // ulang, Kembali, dan tautan bersama membuka tab yang sama.
   onTabChange?: (tab: BudgetTab) => void;
 }
-
-const KELAS_PANEL_DAFTAR =
-  'bg-bg-surface-1/40 border border-border/60 rounded-xl divide-y divide-border/60';
 
 const DAFTAR_TAB: { id: BudgetTab; label: KunciBahasa }[] = [
   { id: 'budgets', label: 'anggaran.tabAnggaran' },
@@ -469,7 +467,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets', onTabC
   const batasTerpotong = sumberTerpotong.includes('batasLaju');
   const galatTabAktif = activeTab === 'budgets' ? budgetsError : limitsError;
   const kerangkaMuat = (testId: string) => (
-    <div className={`${KELAS_PANEL_DAFTAR} animate-pulse`} data-testid={testId} aria-hidden="true">
+    <div className={`${kelasPanelDaftar} animate-pulse`} data-testid={testId} aria-hidden="true">
       {[1, 2, 3].map((i) => (
         <div key={i} className="p-3 sm:px-5 sm:py-4 grid gap-x-6 gap-y-3 lg:grid-cols-2 lg:items-center">
           <div className="space-y-2">
@@ -663,7 +661,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets', onTabC
               }
             />
           ) : (
-            <ul className={KELAS_PANEL_DAFTAR} data-testid="budgets-grid">
+            <ul className={kelasPanelDaftar} data-testid="budgets-grid">
               {budgets.map((b) => (
                 <BudgetCard
                   key={b.id}
@@ -722,7 +720,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets', onTabC
               }
             />
           ) : (
-            <ul className={KELAS_PANEL_DAFTAR} data-testid="limits-grid">
+            <ul className={kelasPanelDaftar} data-testid="limits-grid">
               {limits.map((l) => (
                 <RateLimitCard
                   key={l.id}
