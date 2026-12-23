@@ -638,8 +638,11 @@ describe('B-1072 — Webhooks: dua klik hapus webhook dalam satu batch', () => {
     const d = tangguh<Record<string, never>>();
     mockWebhooksDelete.mockImplementation(() => d.promise);
     renderDenganQuery(<Webhooks />);
-    await screen.findByText('Hook Uji');
-    const tombol = screen.getByRole('button', { name: 'Hapus' });
+    // Tahap 5 Sistem: Hapus tinggal di drawer detail webhook.
+    const bukaDetail = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: 'Detail webhook Hook Uji' }));
+    await bukaDetail();
+    const tombol = await screen.findByRole('button', { name: 'Hapus' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockWebhooksDelete).toHaveBeenCalled());
     expect(mockWebhooksDelete).toHaveBeenCalledTimes(1);
@@ -647,6 +650,9 @@ describe('B-1072 — Webhooks: dua klik hapus webhook dalam satu batch', () => {
     await act(async () => {
       d.resolve({});
     });
+    // Hapus berhasil menutup drawernya.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await bukaDetail();
     await tombolAktifLagi('Hapus');
   });
 });

@@ -327,9 +327,9 @@ describe('penjaga sumber Batch B', () => {
   // individual disembunyikan. Penjaga tetap: dirender per chip,
   // bukan join(', ').
   it('P-18: events webhook dirender per chip', () => {
-    // Tahap 2 Pantau: Webhook (Sistem) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    const wh = baca('pages/Webhooks.tsx');
+    // Tahap 5 Sistem: bentuk final refaktor — chip tinggal di drawer
+    // detail; baris hanya memuat ringkasan jumlahnya.
+    const wh = baca('components/webhooks/DrawerPengiriman.tsx') + baca('pages/Webhooks.tsx');
     expect(wh).toContain("(wh.events.includes('*') ? ['*'] : wh.events).map(");
     expect(wh).not.toContain("wh.events.join(', ')");
   });

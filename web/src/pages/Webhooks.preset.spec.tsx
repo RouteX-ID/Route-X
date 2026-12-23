@@ -248,7 +248,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [WH_TELEGRAM] });
     renderHalaman();
     expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
 
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     const radioTelegram = screen.getByRole('radio', { name: /Pilih tujuan Telegram/ });
@@ -276,7 +277,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [WH_DISCORD] });
     renderHalaman();
     expect(await screen.findByText('Kanal Discord')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
 
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     const inputUrl = screen.getByLabelText(/URL Webhook Discord/);
@@ -299,7 +301,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [WH_DISCORD] });
     renderHalaman();
     expect(await screen.findByText('Kanal Discord')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/URL Webhook Discord/), {
@@ -316,7 +319,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [WH_SLACK] });
     renderHalaman();
     expect(await screen.findByText('Kanal Slack')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
 
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     expect(screen.getByLabelText(/URL Webhook Slack/)).toHaveValue('');
@@ -334,7 +338,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [WH_DISCORD] });
     renderHalaman();
     expect(await screen.findByText('Kanal Discord')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
     expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan URL webhook/)).toBeInTheDocument();
@@ -383,7 +388,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [whThread] });
     renderHalaman();
     expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Chat ID/), { target: { value: '-100999888777' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
@@ -406,7 +412,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [whThread] });
     renderHalaman();
     expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Token Bot/), { target: { value: TOKEN_BOT } });
     fireEvent.change(screen.getByLabelText(/Chat ID/), { target: { value: '-100999888777' } });
@@ -424,7 +431,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [WH_TELEGRAM] });
     renderHalaman();
     expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
     expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan token bot/)).toBeInTheDocument();
@@ -436,7 +444,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [whUmum] });
     renderHalaman();
     expect(await screen.findByText('Umum Lama')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
     expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan rahasia/)).toBeInTheDocument();
@@ -461,7 +470,8 @@ describe('Webhooks — preset tujuan', () => {
     mockList.mockResolvedValue({ items: [WH_TELEGRAM] });
     renderHalaman();
     expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Detail webhook/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     const grup = document.querySelector('[role="radiogroup"]') as HTMLElement;
     expect(grup).not.toBeNull();

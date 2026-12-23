@@ -117,12 +117,12 @@ export const DrawerFormWebhook: React.FC<DrawerFormWebhookProps> = ({
                   tabIndex={terpilih ? 0 : -1}
                   disabled={terkunci}
                   onClick={() => { setNewWebhook({ ...newWebhook, kind }); setGalatWebhook(null); }}
-                  className={`p-3 sm:p-5 rounded-card border text-left transition-all min-h-[44px] ${
+                  className={`p-3 rounded-nav border text-left transition-colors min-h-[44px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                     terkunci ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                   } ${
                     terpilih
-                      ? 'bg-accent/15 border-accent text-text-primary shadow-sm ring-1 ring-accent'
-                      : 'bg-bg-surface-1/40 border-border/70 text-text-muted hover:border-accent/50 hover:text-white'
+                      ? 'bg-bg-surface-3 border-border-hover text-text-primary'
+                      : 'bg-bg-surface-1/40 border-border/70 text-text-muted hover:border-border-hover hover:text-text-primary'
                   }`}
                 >
                   <span className="flex items-center gap-1.5 font-medium text-xs">

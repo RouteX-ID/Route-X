@@ -75,7 +75,7 @@ const renderDanBuka = async () => {
       <Webhooks />
     </ToastProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ })); // B-1901
+  fireEvent.click(await screen.findByRole('button', { name: /^Detail webhook/ })); // B-1901
   expect(await screen.findByText('request.completed')).toBeInTheDocument();
 };
 

@@ -123,7 +123,7 @@ describe('Webhooks — varian Badge delivered sukses (B-1030) & warna Respons/Er
     mockDeliveries.mockResolvedValue({ items: [delivery] });
     mockGetDelivery.mockResolvedValue(delivery);
     renderHalaman();
-    fireEvent.click(await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ })); // B-1901
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail webhook/ })); // B-1901
     const tombolDetail = await screen.findByRole('button', {
       name: 'Lihat detail pengiriman request.completed',
     });
@@ -133,7 +133,7 @@ describe('Webhooks — varian Badge delivered sukses (B-1030) & warna Respons/Er
   it('Badge riwayat delivered bervarian sukses (emerald), bukan warn (amber)', async () => {
     mockDeliveries.mockResolvedValue({ items: [DELIVERY_OK] });
     renderHalaman();
-    fireEvent.click(await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ })); // B-1901
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail webhook/ })); // B-1901
     const badge = await screen.findByText('Terkirim');
     expect(badge.className).toContain('text-emerald-400');
     expect(badge.className).not.toContain('text-amber-400');

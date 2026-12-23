@@ -78,9 +78,7 @@ describe('Webhooks — penjaga pending toggle + uji (B-984/B-985)', () => {
     mockToggle.mockImplementation(() => promise);
     renderHalaman();
 
-    const tombol = await screen.findByRole('button', {
-      name: 'Webhook Webhook Uji',
-    });
+    const tombol = await screen.findByRole('switch', { name: 'Webhook Webhook Uji' });
     fireEvent.click(tombol);
     expect(mockToggle).toHaveBeenCalledTimes(1);
     expect(mockToggle).toHaveBeenCalledWith('wh-1', false);
@@ -101,6 +99,8 @@ describe('Webhooks — penjaga pending toggle + uji (B-984/B-985)', () => {
     mockTest.mockImplementation(() => promise);
     renderHalaman();
 
+    // Tahap 5 Sistem: Uji tinggal di drawer detail.
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail webhook/ }));
     const tombol = await screen.findByRole('button', { name: /^uji$/i });
     fireEvent.click(tombol);
     expect(mockTest).toHaveBeenCalledTimes(1);

@@ -107,9 +107,11 @@ describe('PR-8 — sensus situs', () => {
     ['pages/RoutingRules.tsx', 'rulesTerkunci = rulesBasi || isRulesLoading'],
     ['components/users/DrawerBuatPengguna.tsx', 'mintaTutupBuat(tutupBuat)'],
     ['pages/Client.tsx', 'useDaftarkanPemeriksaKotor(kunciUbah !== null && formUbah !== null, ubahKotor)'],
-    ['pages/Webhooks.tsx', "aria-label={t('webhook.riwayatAria', { nama: wh.name })}"],
-    ['pages/Webhooks.tsx', 'aria-pressed={wh.enabled}'],
-    ['pages/Webhooks.tsx', "aria-label={t('webhook.namaAria', { nama: wh.name })}"],
+    // Tahap 5 Sistem: riwayat dibuka lewat tombol Detail; sakelar memakai
+    // Toggle bersama (role=switch) dengan label stabil yang sama.
+    ['pages/Webhooks.tsx', "aria-label={t('webhook.bukaDetailAria', { nama: wh.name })}"],
+    ['pages/Webhooks.tsx', 'checked={wh.enabled}'],
+    ['pages/Webhooks.tsx', "ariaLabel={t('webhook.namaAria', { nama: wh.name })}"],
     ['pages/Budgets.tsx', 'budgetsTerkunci = budgetsBasi || isLoading'],
     ['pages/Users.tsx', 'aksiTerkunci = sumberBasi || isLoading'],
     ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:pointer-fine:min-h-[28px] whitespace-nowrap'],
@@ -147,7 +149,7 @@ describe('PR-8 — sensus situs', () => {
   });
 
   it('PR-I5: aria-label di atas bernilai id literal lama di kamus', () => {
-    expect(kamusId['webhook.riwayatAria']).toBe('Riwayat pengiriman webhook {nama}');
+    expect(kamusId['webhook.bukaDetailAria']).toBe('Detail webhook {nama}');
     expect(kamusId['webhook.namaAria']).toBe('Webhook {nama}');
     expect(kamusId['cli.ujiSambunganAria']).toBe('Uji sambungan {nama}');
   });
