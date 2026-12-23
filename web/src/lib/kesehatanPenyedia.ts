@@ -305,6 +305,12 @@ export function umumkanFieldPengukuranKesehatan(
       opsi?.batasMutasi ?? 0,
     );
     bangunUlangDependensi(kunci);
+    if (field.egress_pool_id) {
+      versiPoolDiterapkan.set(
+        kunciPoolPenyedia(sesi, providerId, field.egress_pool_id),
+        versiPoolKesehatan(sesi, field.egress_pool_id),
+      );
+    }
   }
   if (berubah) catatPerubahanKonfigurasiKesehatan(sesi, providerId);
   return berubah;
@@ -601,7 +607,15 @@ export function catatDependensiPoolPenyedia(
     // Baseline mutasi lokal berpool '?' cocok bila
     // segmen enabled (+ credential_id OAuth) sama;
     // pool nyata dari GET konfirmasi menjadi baseline.
-    const cocokBaseline = (lama: string, baru: string): boolean =>
+    const cocokBaseline = (lama: string, baru: string): boolean => {
+      const a = lama.split('|');
+      const b = baru.split('|');
+      if (a.length === b.length && a.some((x) => x === '?')) {
+        return a.every((x, i) => x === '?' || x === b[i]);
+      }
+      return cocokBaselineKetat(lama, baru);
+    };
+    const cocokBaselineKetat = (lama: string, baru: string): boolean =>
       lama === baru ||
       (lama.startsWith('?|') &&
         lama.split('|').slice(1).join('|') ===
@@ -827,12 +841,30 @@ export function catatBaselineSesiOAuth(
     // kredensial — hanya segmen pool baseline kredensial
     // yang sudah diketahui diperbarui; belum diketahui
     // dibiarkan untuk bacaan lengkap pertama.
-    perbaruiBaselineEgressEntitasPool(
-      sesi,
-      providerId,
-      `cred:${session.credential_id}`,
-      session.egress_pool_id ?? null,
-    );
+    const kunciCred = kunciPenanda(sesi, providerId);
+    const dikenal =
+      sumberDependensiPerKunci
+        .get(kunciCred)
+        ?.get('cred:')
+        ?.has(`cred:${session.credential_id}`) ||
+      ekspektasiBaselinePerKunci
+        .get(kunciCred)
+        ?.has(`cred:${session.credential_id}`);
+    if (dikenal) {
+      perbaruiBaselineEgressEntitasPool(
+        sesi,
+        providerId,
+        `cred:${session.credential_id}`,
+        session.egress_pool_id ?? null,
+      );
+    } else {
+      catatBaselineEntitasPool(
+        sesi,
+        providerId,
+        `cred:${session.credential_id}`,
+        `${session.egress_pool_id ?? ''}|?`,
+      );
+    }
   }
 }
 
