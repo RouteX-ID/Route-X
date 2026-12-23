@@ -1,7 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { generasiSesiKini } from './identitasSesi';
 import { umumkanEntitasTerhapus } from './entitasTerhapus';
-import { lepaskanOverlayPoolHilang } from './penerimaKonfigurasiPenyedia';
+import {
+  lepaskanOverlayPoolHilang,
+  overlayPoolHilangAda,
+} from './penerimaKonfigurasiPenyedia';
 import { urutanPermintaanPoolTerakhirDiterbitkan } from './daftarPool';
 
 // Ronde 21 temuan 5: pool yang terbukti hilang dari
@@ -29,6 +32,7 @@ export async function rekonsiliasiPoolHilang(
   hilangIds: string[],
   idsDiterima: Set<string>,
   urutanMulai: number,
+  opsi?: { umumkan?: boolean | undefined },
 ): Promise<void> {
   const target = new Set(hilangIds);
   // Pindai assignment yatim dari cache yang lebih tua
@@ -76,6 +80,7 @@ export async function rekonsiliasiPoolHilang(
   // pengumuman saja (drawer/draf yatim), fetch daftar
   // penyedia yang terbang tidak dibatalkan.
   const direferensikan =
+    [...target].some((id) => overlayPoolHilangAda(sesi, id)) ||
     (dataPenyedia?.items ?? []).some(
       (p) => p.egress_pool_id && target.has(p.egress_pool_id),
     ) ||
@@ -100,7 +105,9 @@ export async function rekonsiliasiPoolHilang(
   if (!direferensikan) {
     for (const poolId of target) {
       lepaskanOverlayPoolHilang(sesi, poolId);
-      umumkanEntitasTerhapus('poolEgress', poolId, sesi);
+      if (opsi?.umumkan !== false) {
+        umumkanEntitasTerhapus('poolEgress', poolId, sesi);
+      }
     }
     return;
   }
@@ -111,13 +118,13 @@ export async function rekonsiliasiPoolHilang(
   if (generasiSesiKini() !== generasi) return;
   let patchBerubah = false;
   queryClient.setQueryData<DataPenyediaCache>(['providers'], (lama) => {
-    if (!lama?.items) return lama;
+    if (!lama?.items) return undefined;
     if (
       !lama.items.some(
         (p) => p.egress_pool_id && target.has(p.egress_pool_id),
       )
     ) {
-      return lama;
+      return undefined;
     }
     patchBerubah = true;
     return {
@@ -132,7 +139,7 @@ export async function rekonsiliasiPoolHilang(
   queryClient.setQueriesData<Record<string, RingkasanCache>>(
     { queryKey: ['providersPoolSummary'] },
     (lama) => {
-      if (!lama || typeof lama !== 'object') return lama;
+      if (!lama || typeof lama !== 'object') return undefined;
       let berubah = false;
       const baru: Record<string, RingkasanCache> = {};
       for (const [kunci, ringkasan] of Object.entries(lama)) {
@@ -153,17 +160,23 @@ export async function rekonsiliasiPoolHilang(
         };
       }
       if (berubah) patchBerubah = true;
-      return berubah ? baru : lama;
+      return berubah ? baru : undefined;
     },
   );
+  let overlayBerubah = false;
   for (const poolId of target) {
-    lepaskanOverlayPoolHilang(sesi, poolId);
-    umumkanEntitasTerhapus('poolEgress', poolId, sesi);
+    if (lepaskanOverlayPoolHilang(sesi, poolId)) overlayBerubah = true;
+    if (opsi?.umumkan !== false) {
+      umumkanEntitasTerhapus('poolEgress', poolId, sesi);
+    }
   }
-  if (patchBerubah) {
-    void queryClient.invalidateQueries({ queryKey: ['providers'] });
-    void queryClient.invalidateQueries({
-      queryKey: ['providersPoolSummary'],
-    });
-  }
+  // Ronde 22 temuan 1+5: query aktif yang dibatalkan
+  // selalu dimuat ulang (terpisah dari patchBerubah),
+  // dan perubahan overlay saja juga menginvalidasi.
+  void queryClient.invalidateQueries({ queryKey: ['providers'] });
+  void queryClient.invalidateQueries({
+    queryKey: ['providersPoolSummary'],
+  });
+  void patchBerubah;
+  void overlayBerubah;
 }

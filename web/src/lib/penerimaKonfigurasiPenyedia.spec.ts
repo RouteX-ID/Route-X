@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   catatOverlayKonfigurasi,
   proyeksikanPenyediaEfektif,
+  lepaskanOverlayPoolHilang,
 } from './penerimaKonfigurasiPenyedia';
 import type { Provider } from '../types';
 
@@ -39,5 +40,18 @@ describe('proyeksikanPenyediaEfektif', () => {
     )[0];
     expect(hasil.display_name).toBe('Nama A');
     expect(hasil.base_url).toBe('https://b.example.com/v1');
+  });
+});
+
+describe('ronde22 #5 overlay pool hilang menjadi Direct', () => {
+  it('proyeksi tidak menghidupkan assignment mentah lama', () => {
+    const sesi = 'sesi-r22-5';
+    catatOverlayKonfigurasi(sesi, 'prov-r22-5', { egress_pool_id: 'pool-p' }, 10);
+    expect(lepaskanOverlayPoolHilang(sesi, 'pool-p')).toBe(true);
+    const items = [{ ...prov('prov-r22-5', 'A'), egress_pool_id: 'pool-q' }];
+    expect(
+      proyeksikanPenyediaEfektif(sesi, items, { 'prov-r22-5': 0 }, 0)[0]
+        .egress_pool_id,
+    ).toBe('');
   });
 });

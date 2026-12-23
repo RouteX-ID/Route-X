@@ -721,6 +721,16 @@ export function catatBaselineEntitasPool(
     penghitungUrutanDependensi,
   );
   bangunUlangDependensi(kunci);
+  // Ronde 22 temuan 6: versi definisi pool tujuan
+  // baseline ini sudah tercakup invalidasi mutasi —
+  // GET konfirmasi identik tidak menggugurkan lagi.
+  const poolTujuan = nilai.split('|')[0];
+  if (poolTujuan) {
+    versiPoolDiterapkan.set(
+      kunciPoolPenyedia(sesi, providerId, poolTujuan),
+      versiPoolKesehatan(sesi, poolTujuan),
+    );
+  }
 }
 
 // Ronde 20 temuan 7: DELETE terkonfirmasi menghapus
@@ -813,11 +823,15 @@ export function catatBaselineSesiOAuth(
     nilaiBaselineOAuth(session),
   );
   if (session.credential_id) {
-    catatBaselineEntitasPool(
+    // Ronde 22 temuan 8: enabled sesi != enabled
+    // kredensial — hanya segmen pool baseline kredensial
+    // yang sudah diketahui diperbarui; belum diketahui
+    // dibiarkan untuk bacaan lengkap pertama.
+    perbaruiBaselineEgressEntitasPool(
       sesi,
       providerId,
       `cred:${session.credential_id}`,
-      nilaiBaselineCred(session),
+      session.egress_pool_id ?? null,
     );
   }
 }

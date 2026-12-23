@@ -260,18 +260,38 @@ export function hapusFieldOverlayKonfigurasi(
 export function lepaskanOverlayPoolHilang(
   sesi: string | null,
   poolId: string,
-): void {
+): boolean {
   let berubah = false;
   for (const [kunci, lokal] of [...overlayPerKunci]) {
     const [sesiKunci] = JSON.parse(kunci) as [string | null, string];
     if (sesiKunci !== sesi) continue;
     if (lokal.egress_pool_id?.nilai === poolId) {
-      delete lokal.egress_pool_id;
-      if (Object.keys(lokal).length === 0) overlayPerKunci.delete(kunci);
+      // Ronde 22 temuan 5: assignment terkonfirmasi ke
+      // pool yang hilang menjadi Direct berversi —
+      // menghapus overlay menghidupkan assignment mentah
+      // lama, bukan ON DELETE SET NULL.
+      lokal.egress_pool_id = {
+        nilai: '',
+        versiMutasi: versiPermintaanDaftarProviderKini(),
+      };
       berubah = true;
     }
   }
   if (berubah) naikkanVersiOverlay();
+  return berubah;
+}
+
+export function overlayPoolHilangAda(
+  sesi: string | null,
+  poolId: string,
+): boolean {
+  for (const [kunci, lokal] of overlayPerKunci) {
+    const [sesiKunci] = JSON.parse(kunci) as [string | null, string];
+    if (sesiKunci === sesi && lokal.egress_pool_id?.nilai === poolId) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Ronde 21 temuan 4: proyeksi konfigurasi efektif

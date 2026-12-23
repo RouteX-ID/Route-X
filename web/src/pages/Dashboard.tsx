@@ -129,7 +129,12 @@ export interface DashboardProps {
   onNavigate: (path: string) => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
+export const Dashboard: React.FC<DashboardProps> = (props) => {
+  const sesiHalaman = useIdentitasSesi();
+  return <IsiDashboard key={sesiHalaman ?? 'tanpa-sesi'} {...props} />;
+};
+
+const IsiDashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { toast } = useToast();
   const { t } = useBahasa();
   const queryClientDasbor = useContext(QueryClientContext);
@@ -464,10 +469,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
         if (penerimaanPenyedia) {
           setHasilPenyedia(penerimaanPenyedia.hasil);
-          queryClientDasbor?.setQueryData(
-            ['providers'],
-            penerimaanPenyedia.hasil,
-          );
+          // Ronde 22 temuan 9: adopsi cache lebih baru
+          // tidak menulis ulang cache (dataUpdatedAt +
+          // isInvalidated tetap); state lokal sudah
+          // tersaring entitas terhapus.
+          if (!penerimaanPenyedia.dariCache) {
+            queryClientDasbor?.setQueryData(
+              ['providers'],
+              penerimaanPenyedia.hasil,
+            );
+          }
         } else {
           failedEndpoints.push('dasbor.sumberPenyedia');
         }

@@ -888,6 +888,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const matchedPreset = useMemo<KnownProviderPreset | null>(() => {
     return matchPresetForProvider(selectedProvider);
   }, [selectedProvider]);
+  // Ronde 22 temuan 3: preset/vendor awal form inline.
+  const presetAwalFormRef = useRef<KnownProviderPreset | null>(null);
 
   // Ronde 13 temuan 1: jalur Google OAuth inline hanya
   // untuk target Google aktual (kind + host
@@ -919,7 +921,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     isAddingKeyInline &&
     ((modeDrafOAuth && !bolehOAuthGoogle) ||
       (!modeDrafOAuth && isAntigravity) ||
-      (pemilikDrafId !== null && pemilikDrafId !== selectedProvider.id));
+      (pemilikDrafId !== null && pemilikDrafId !== selectedProvider.id) ||
+      alasanTargetPoolTidakSah(
+        presetAwalFormRef.current,
+        selectedProvider,
+      ) === 'vendor');
   // Ronde 11 temuan 5: pool pilihan yang hilang dari
   // daftar terbaru (refetch sukses konsol lain) yatim —
   // submit tertahan, pilihan tidak dikosongkan diam-diam,
@@ -1021,6 +1027,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // 'apikey' padahal seharusnya 'authlogin', dan token lama bisa
   // tersubmit lewat cabang 'apikey' handleCreateKey).
   const bukaFormTambahInline = () => {
+    presetAwalFormRef.current = matchedPreset;
     resetInlineForm();
     setIsAddingKeyInline(true);
   };
@@ -1801,6 +1808,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 `cred:${credId}`,
                 assignmentKini,
               );
+              if (rantai.sesiPemilikId) {
+                perbaruiBaselineEgressEntitasPool(
+                  rantai.sesiPemrakarsa,
+                  provId,
+                  `oauth:${rantai.sesiPemilikId}`,
+                  assignmentKini,
+                );
+              }
               konflikKonsolLain = true;
               perluRekonsiliasiAkhir = true;
               berhenti = true;
@@ -1913,7 +1928,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 rantai.sesiPemrakarsa,
                 provId,
                 `oauth:${rantai.sesiPemilikId}`,
-                target,
+                hasilPut?.id
+                  ? (hasilPut.egress_pool_id ?? null)
+                  : target,
               );
             }
             galatTerakhir = null;
@@ -2159,6 +2176,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               `cred:${credId}`,
               assignmentServer,
             );
+            if (rantai.sesiPemilikId) {
+              perbaruiBaselineEgressEntitasPool(
+                rantai.sesiPemrakarsa,
+                provId,
+                `oauth:${rantai.sesiPemilikId}`,
+                assignmentServer,
+              );
+            }
             konflikKonsolLain = true;
             perluRekonsiliasiAkhir = true;
             break;
@@ -2979,13 +3004,24 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       ? newKeyForm.api_key.trim()
       : (authExtractedToken.trim() || authFallbackInput.trim());
 
-    // Ronde 21 temuan 2 (sapuan): pintu inline tidak
-    // POST ke penyedia template Azure belum diisi.
-    if (alasanTargetPoolTidakSah(null, selectedProvider)) {
+    // Ronde 21 temuan 2 + ronde 22 temuan 3: pintu
+    // inline tidak POST ke template Azure belum diisi
+    // atau target yang vendornya berubah dari awal form.
+    const alasanTargetInline = alasanTargetPoolTidakSah(
+      presetAwalFormRef.current,
+      selectedProvider,
+    );
+    if (alasanTargetInline) {
       toast.error(
-        t('penyedia.targetEndpointBelumLengkap', {
-          nama: selectedProvider.display_name || selectedProvider.name,
-        }),
+        t(
+          alasanTargetInline === 'vendor'
+            ? 'penyedia.targetVendorBerubah'
+            : 'penyedia.targetEndpointBelumLengkap',
+          {
+            nama:
+              selectedProvider.display_name || selectedProvider.name,
+          },
+        ),
       );
       return;
     }

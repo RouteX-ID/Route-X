@@ -7,6 +7,7 @@ import {
   catatDependensiPoolPenyedia,
   catatBaselineEntitasPool,
   catatBaselineKredensial,
+  catatBaselineSesiOAuth,
   catatSnapshotKesehatanServer,
   bersihkanRegistriKesehatanSesi,
   catatSidikDefinisiPool,
@@ -591,6 +592,50 @@ describe('kesehatanPenyedia — baseline DTO + observasi utama (ronde 21)', () =
       awalanLengkap: ['cred:'],
     });
     expect(generasiKesehatan(sesi, 'prov-r21-assign')).toBe(g0 + 1);
+    catatIdentitasSesi(null);
+  });
+
+  it('ronde22 #6: edit pool tujuan sebelum assignment, GET identik tanpa bump kedua', () => {
+    const sesi = 'sesi-r22-6';
+    catatIdentitasSesi(sesi);
+    catatPerubahanDefinisiPool(sesi, 'pool-r22-q', 'edit');
+    catatDependensiPoolPenyedia(sesi, 'prov-r22-6', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r22-p|1' },
+      awalanLengkap: ['cred:'],
+    });
+    catatBaselineKredensial(sesi, 'prov-r22-6', {
+      id: 'c1',
+      egress_pool_id: 'pool-r22-q',
+      enabled: true,
+    });
+    const g0 = generasiKesehatan(sesi, 'prov-r22-6');
+    catatDependensiPoolPenyedia(sesi, 'prov-r22-6', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r22-q|1' },
+      awalanLengkap: ['cred:'],
+    });
+    expect(generasiKesehatan(sesi, 'prov-r22-6')).toBe(g0);
+    catatIdentitasSesi(null);
+  });
+
+  it('ronde22 #8: exchange OAuth tidak menimpa enabled kredensial nonaktif', () => {
+    const sesi = 'sesi-r22-8';
+    catatIdentitasSesi(sesi);
+    catatDependensiPoolPenyedia(sesi, 'prov-r22-8', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r22-p|0' },
+      awalanLengkap: ['cred:'],
+    });
+    catatBaselineSesiOAuth(sesi, 'prov-r22-8', {
+      id: 's1',
+      credential_id: 'c1',
+      egress_pool_id: 'pool-r22-q',
+      enabled: true,
+    });
+    const g0 = generasiKesehatan(sesi, 'prov-r22-8');
+    catatDependensiPoolPenyedia(sesi, 'prov-r22-8', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r22-q|0' },
+      awalanLengkap: ['cred:'],
+    });
+    expect(generasiKesehatan(sesi, 'prov-r22-8')).toBe(g0);
     catatIdentitasSesi(null);
   });
 });

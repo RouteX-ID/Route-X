@@ -259,7 +259,7 @@ export function useDataProviders(opsi: {
   const { data: poolsSummary = {}, isLoading: ringkasanMemuat } = useQuery({
     queryKey: ['providersPoolSummary', providers.map((p) => p.id).join(',')],
     enabled: providers.length > 0,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const sesiAwalRingkasan = identitasSesiKini();
       const summaryMap: Record<
         string,
@@ -305,7 +305,10 @@ export function useDataProviders(opsi: {
           // dicatat dari ringkasan kartu, tanpa menunggu
           // drawer dibuka. Sumber gagal = parsial: daftar
           // kosongnya tidak menghapus dependensi lama.
-          if (identitasSesiKini() === sesiAwalRingkasan) {
+          if (
+            identitasSesiKini() === sesiAwalRingkasan &&
+            !signal.aborted
+          ) {
             catatDependensiPoolPenyedia(
               sesiAwalRingkasan,
               p.id,

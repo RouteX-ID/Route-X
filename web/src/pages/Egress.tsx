@@ -1041,6 +1041,24 @@ const IsiEgress: React.FC = () => {
       pengumumanSendiriRef.current.add(id);
       buangPoolDariDaftarTerakhir(id);
       umumkanEntitasTerhapus('poolEgress', id, sesiAsal);
+      // Ronde 22 temuan 5: DELETE lokal memakai
+      // rekonsiliasi efektif yang sama (overlay ->
+      // Direct, assignment cache dilepas).
+      if (queryClient) {
+        void rekonsiliasiPoolHilang(
+          queryClient,
+          sesiAsal,
+          generasiSesiKini(),
+          [id],
+          new Set(
+            (daftarPoolTerakhirDiterima()?.items ?? []).map(
+              (x) => x.id,
+            ),
+          ),
+          Date.now(),
+          { umumkan: false },
+        );
+      }
       if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('egress.poolDihapusPesan', { nama: name }), t('egress.egressDihapusJudul'));
       // FE-12: hasil ping milik pool yang baru dihapus tidak boleh

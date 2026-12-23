@@ -140,8 +140,15 @@ export function useSubmitProviderBaru({
   // menginisialisasi ulang draf. Fallback untuk
   // penyedia baru yang belum tampil/daftar terpotong.
   const [targetSnapshot, setTargetExistingProvider] = useState<Provider | null>(null);
+  // Ronde 22 temuan 4: snapshot target TERAKHIR yang
+  // benar-benar teramati di daftar — daftar terpotong
+  // tanpa target tidak memundurkan ke snapshot pembukaan.
+  const targetTeramatiRef = useRef<Map<string, Provider>>(new Map());
+  for (const p of providers) targetTeramatiRef.current.set(p.id, p);
   const targetExistingProvider = targetSnapshot
-    ? providers.find((p) => p.id === targetSnapshot.id) ?? targetSnapshot
+    ? (providers.find((p) => p.id === targetSnapshot.id) ??
+      targetTeramatiRef.current.get(targetSnapshot.id) ??
+      targetSnapshot)
     : null;
   // PR-I3 (temuan Blacksmith #2): label bawaan yang belum disentuh
   // disimpan sebagai deskriptor kunci (null-state edit), bukan
