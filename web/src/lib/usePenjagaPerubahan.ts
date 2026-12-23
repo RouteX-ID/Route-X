@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { t } from './bahasa/inti';
+import { identitasSesiKini } from './identitasSesi';
 
 // Penjaga perubahan belum tersimpan (B-1053, Putaran Bersih UI/UX
 // #19 Lane 3 K-12): sebelum putaran ini satu-satunya penjaga dirty
@@ -71,8 +72,11 @@ export function usePenjagaPerubahan(
       if (konfirmasiBerjalanRef.current) return;
       konfirmasiBerjalanRef.current = true;
       try {
+        // Sapuan ronde 10 temuan 4: persetujuan buang
+        // draf terikat sesi pembuka dialog.
+        const sesiKonfirmasi = identitasSesiKini();
         const ok = await confirmModal(opsi ?? opsiKonfirmasiBuangPerubahan());
-        if (ok) tutup();
+        if (ok && identitasSesiKini() === sesiKonfirmasi) tutup();
       } finally {
         konfirmasiBerjalanRef.current = false;
       }

@@ -133,15 +133,19 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       } finally {
         pendingBuat.selesai(kunciBuat);
       }
-      toast.success(t('egress.poolDitambahkan'), t('egress.egressDibuat'));
+      if (identitasSesiKini() === sesiAsalBuat) {
+        toast.success(t('egress.poolDitambahkan'), t('egress.egressDibuat'));
+      }
       onSuccess(sesiAsalBuat);
-      if (generasiLapisan.masihAktif(generasi)) {
+      if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalBuat) {
         setFormData(INITIAL_FORM);
         onClose();
       }
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      toast.error(t('egress.gagalMembuatPool', { pesan: message }));
+      if (identitasSesiKini() === sesiAsalBuat) {
+        toast.error(t('egress.gagalMembuatPool', { pesan: message }));
+      }
       // Sapuan review 6463615657: buat pool yang gagal bisa
       // terapan di server (respons hilang) — daftar disegarkan
       // lewat callback induk membaca keadaan sebenarnya.

@@ -165,6 +165,7 @@ interface PropsRingkasan {
   selectedEgressPoolId: string;
   syncAfterSave: boolean;
   socketPingStatus: { latency: number; ok: boolean } | null;
+  socketTesting?: boolean;
 }
 
 export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
@@ -178,9 +179,13 @@ export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
   selectedEgressPoolId,
   syncAfterSave,
   socketPingStatus,
+  socketTesting = false,
 }) => {
   const { t } = useBahasa();
   const poolTerpilih = egressPools.find((ep) => ep.id === selectedEgressPoolId);
+  // Ronde 10 temuan 10: pilihan yatim ditampilkan apa
+  // adanya, bukan disamakan jalur bawaan.
+  const poolYatim = selectedEgressPoolId !== '' && !poolTerpilih;
   const namaTampilan = isAddToPoolMode
     ? targetExistingProvider?.display_name || targetExistingProvider?.name || ''
     : newProv.display_name;
@@ -207,7 +212,9 @@ export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
       label: t('penyedia.jalurKeluarOpsional'),
       nilai: poolTerpilih
         ? `${poolTerpilih.name} (${poolTerpilih.kind.toUpperCase()})`
-        : t('penyedia.ikutiPenyediaLangsung'),
+        : poolYatim
+          ? t('penyedia.poolTidakTersedia', { id: selectedEgressPoolId })
+          : t('penyedia.ikutiPenyediaLangsung'),
     },
     {
       label: t('penyedia.metodeAutentikasi'),
@@ -225,10 +232,15 @@ export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
     },
     {
       label: t('penyedia.ringkasanStatusUji'),
-      nilai:
-        socketPingStatus?.ok
-          ? t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency })
-          : t('penyedia.ringkasanBelumTeruji'),
+      // Ronde 10 temuan 12: empat keadaan sama dengan
+      // seksi Verifikasi.
+      nilai: socketTesting
+        ? t('penyedia.langkahVerifikasiSedangMenguji')
+        : socketPingStatus === null
+          ? t('penyedia.ringkasanBelumTeruji')
+          : socketPingStatus.ok
+            ? t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency })
+            : t('penyedia.langkahVerifikasiGagalSocket'),
     },
   ];
 

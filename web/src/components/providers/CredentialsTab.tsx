@@ -42,6 +42,7 @@ import {
 } from '../../lib/pendingOperasiModul';
 import {
   umumkanGalatKonfigurasi,
+  umumkanInvalidasiHasilUji,
   umumkanKonfigurasiAktif,
 } from '../../lib/penerimaKonfigurasiPenyedia';
 import type { FieldProviderTermutasi, KeadaanKuotaSesi, MuatKuotaBerjalan } from './types';
@@ -779,6 +780,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // ringkasan sebelum GET konfirmasi.
     idTerhapus?: string,
   ) => {
+    // Ronde 10 temuan 5: penyelesaian sesi lama tidak
+    // merekonsiliasi sesi pengganti lewat fallback.
+    if (identitasSesiKini() !== sesiAsal) return;
+    // Sapuan temuan 3: invalidasi hasil uji tingkat
+    // halaman sesi asal juga bila drawer penyedia ini
+    // tidak terbuka di halaman aktif.
+    umumkanInvalidasiHasilUji(sesiAsal, provId);
     const penerima = penerimaRekonsiliasiAktif(sesiAsal, provId);
     if (penerima) {
       await penerima.rekonsiliasi(provId, idTerhapus);
@@ -2129,9 +2137,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       } finally {
         refreshingOAuth.selesai(kunciStrategi);
       }
-      toast.success(t('penyedia.strategiDiubahPesan', { strategi: newStrategy === 'round_robin' ? t('penyedia.roundRobinBebanSeimbang') : t('penyedia.priorityFailoverUtamaCadangan') }), t('penyedia.strategiDiubah'));
-      onUpdateProvider?.(provId, { credential_strategy: newStrategy });
+      if (identitasSesiKini() === sesiAsalStrategi) {
+        toast.success(t('penyedia.strategiDiubahPesan', { strategi: newStrategy === 'round_robin' ? t('penyedia.roundRobinBebanSeimbang') : t('penyedia.priorityFailoverUtamaCadangan') }), t('penyedia.strategiDiubah'));
+        onUpdateProvider?.(provId, { credential_strategy: newStrategy });
+      }
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsalStrategi) return;
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalPerbaruiStrategi', { pesan: errMsg }));
       // Sapuan ronde 8 temuan 7: galat transport strategi
@@ -2624,12 +2635,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     const sesiAsal = identitasSesiKini();
     try {
       await api.providers.toggleOAuthSession(provId, session.id, !session.enabled);
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.success(!session.enabled ? t('penyedia.akunDiaktifkan', { email: session.account_email }) : t('penyedia.akunDialihkanSiaga', { email: session.account_email }), t('penyedia.statusAkunDiubah'));
       // FE-22: hitungan akun aktif pada ringkasan pool berubah.
       // Review 6445528173: pool aktif berubah → hasil uji lama
       // provider ini diinvalidasi lewat callback yang sama.
       await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsal) return;
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahStatusAkun', { pesan: errMsg }));
       // Sapuan review 6447791558: toggle gagal bisa terapan di
@@ -2649,7 +2662,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // dan tidak menerbitkan DELETE kedua.
     if (deletingSessionIdRef.current !== null) return;
     const provId = selectedProvider.id;
-    let sesiAsal = identitasSesiKini();
+    const sesiAsal = identitasSesiKini();
     // Ronde 5 temuan 6: kunci registry sebelum konfirmasi
     // — refresh/toggle/kuota sesi ini terkunci di
     // instance hasil pindah tab; batal/gagal melepasnya.
@@ -2668,10 +2681,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         confirmText: t('penyedia.hapusAkun'),
         danger: true,
       });
-      if (!confirmed) return;
-      // Operasi mutasi dimulai sesudah konfirmasi: ikat
-      // sesi yang menerbitkan DELETE ini.
-      sesiAsal = identitasSesiKini();
+      // Ronde 10 temuan 4: konfirmasi terikat sesi
+      // pembuka dialog; kunci asal lepas di finally.
+      if (!confirmed || identitasSesiKini() !== sesiAsal) return;
       await api.providers.deleteOAuthSession(provId, session.id);
       // Ronde 7 temuan 5: umumkan penghapusan
       // terkonfirmasi — versi hapusnya membatalkan
@@ -2679,12 +2691,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // ini.
       umumkanEntitasTerhapus('sesiOAuth', session.id, sesiAsal);
       invalidasiKuotaSesi(session.id, sesiAsal, provId);
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('penyedia.akunDihapusPesan', { email: session.account_email }), t('penyedia.akunDihapus'));
       // FE-22: hitungan akun pada ringkasan pool berubah.
       // Sapuan ronde 4 temuan 1: sesi terhapus dibuang
       // dari cache ringkasan sebelum GET konfirmasi.
       await invalidasiDanMuatUlang(provId, sesiAsal, session.id);
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsal) return;
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalHapusAkun', { pesan: errMsg }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
@@ -2762,18 +2776,25 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               code: keySecret,
               egress_pool_id: inlineEgressPoolId || undefined,
             });
-            toast.success(t('penyedia.akunGoogleDihubungkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDihubungkan'));
+            // Ronde 10 temuan 5: toast di dalam callback
+            // POST pun terikat sesi asal.
+            if (identitasSesiKini() === sesiAsal) {
+              toast.success(t('penyedia.akunGoogleDihubungkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDihubungkan'));
+            }
           } else {
             await api.credentials.create(provId, {
               label: keyLabel,
               api_key: keySecret,
               egress_pool_id: inlineEgressPoolId || undefined,
             });
-            toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
+            if (identitasSesiKini() === sesiAsal) {
+              toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
+            }
           }
         },
       );
       if (!hasilTambah.dijalankan) {
+        if (identitasSesiKini() !== sesiAsal) return;
         // Draf penerus tetap utuh + bisa disunting; simpan
         // kembali aktif sesudah POST pertama selesai.
         if (toast.info) {
@@ -2789,6 +2810,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // FE-22: kredensial/sesi baru mengubah hitungan ringkasan pool.
       await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsal) return;
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahKredensial', { pesan: errMsg }));
       // Sapuan review 6447791558: buat kredensial/sesi yang

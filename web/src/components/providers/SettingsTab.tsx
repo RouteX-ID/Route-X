@@ -404,8 +404,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // tampil sebagai bukti endpoint kini. Nilai yang
       // memang sama tidak menggugurkan bukti:
       // catatPerubahanKonfigurasi membandingkan sidiknya.
+      // Ronde 10 temuan 5: penyelesaian galat sesi lama
+      // tidak merefetch/toast/galatan inline sesi
+      // pengganti (field terkonfirmasi no_changes sudah
+      // diterbitkan ber kunci sesi asal di atas).
+      if (identitasSesiKini() !== sesiAsalSimpan) return;
       if (galatTanpaPerubahan(err)) {
         await refetchProviders?.();
+        if (identitasSesiKini() !== sesiAsalSimpan) return;
       } else {
         // Galat ambigu: invalidasi hasil uji di halaman
         // aktif sesi asal + muat ulang konfigurasi
@@ -482,8 +488,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // segarkan daftar penyedia saja; klik berikutnya lalu
       // mengirim nilai lawan yang benar, bukan mengulang
       // nilai yang sama. Galat ambigu tetap rekonsiliasi.
+      // Ronde 10 temuan 5: penyelesaian galat sesi lama
+      // tidak merefetch/toast/galatan inline sesi
+      // pengganti (field terkonfirmasi no_changes sudah
+      // diterbitkan ber kunci sesi asal di atas).
+      if (identitasSesiKini() !== sesiAsalSimpan) return;
       if (galatTanpaPerubahan(err)) {
         await refetchProviders?.();
+        if (identitasSesiKini() !== sesiAsalSimpan) return;
       } else {
         umumkanGalatKonfigurasi(sesiAsalSimpan, provId);
         void loadData();

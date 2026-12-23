@@ -177,12 +177,16 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       }
 
       await api.egress.update(pool.id, payload);
-      toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
+      }
       onSuccess(sesiAsalSimpan, poolIdSimpan);
-      if (generasiLapisan.masihAktif(generasi)) onClose();
+      if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalSimpan) onClose();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
+      }
       // Sapuan review 6463615657: edit yang gagal bisa
       // terapan di server (respons hilang) — callback induk
       // melabeli panel probe historis permanen + menyegarkan

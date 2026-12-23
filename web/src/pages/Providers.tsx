@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { api } from '../api/client';
 import type {
   Provider,
@@ -58,7 +58,10 @@ import {
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../lib/pendingOperasiModul';
-import { identitasSesiKini } from '../lib/identitasSesi';
+import {
+  dengarkanPerubahanIdentitasSesi,
+  identitasSesiKini,
+} from '../lib/identitasSesi';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -722,10 +725,18 @@ export const Providers: React.FC = () => {
   // membuka drawer / memproses daftar; snapshot kartu lama
   // tidak pernah menjadi sumber inisialisasi form sebelum
   // overlay-nya diterapkan (ronde 1 temuan 1).
+  // Ronde 10 temuan 7: identitas sesi sumber reaktif
+  // proyeksi — refresh principal A->B langsung selagi
+  // halaman terpasang tidak mempertahankan proyeksi
+  // overlay A pada referensi daftar yang sama.
+  const sesiOverlay = useSyncExternalStore(
+    (berubah) => dengarkanPerubahanIdentitasSesi(() => berubah()),
+    identitasSesiKini,
+  );
   const overlayFieldLokal = (
     providerId: string,
   ): FieldProviderTermutasi =>
-    overlayKonfigurasi(identitasSesiKini(), providerId);
+    overlayKonfigurasi(sesiOverlay, providerId);
   // Ronde 9 temuan 4: penerbitan/pengguguran overlay
   // memicu render proyeksi providersTampil di bawah —
   // overlay hidup di registry modul, jadi tanpa penanda
@@ -748,7 +759,7 @@ export const Providers: React.FC = () => {
     // overlayFieldLokal membaca registry modul; versiOverlay
     // adalah pemicu render penerbitan/penggugurannya.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [providers, versiOverlay],
+    [providers, versiOverlay, sesiOverlay],
   );
   // Versi daftar tertinggi yang sudah diproses efek sidik:
   // respons yang tiba tidak berurutan (versi lebih rendah dari
@@ -932,6 +943,10 @@ export const Providers: React.FC = () => {
   usePenerimaKonfigurasiPenyedia({
     catatKonfigurasi: catatPerubahanKonfigurasi,
     galatKonfigurasi: invalidasiHasilUjiProvider,
+    // Ronde 10 temuan 3: invalidasi tingkat halaman
+    // tanpa syarat drawer terbuka.
+    invalidasiHasilUji: invalidasiHasilUjiProvider,
+    invalidasiHasilUjiModel: invalidasiHasilUjiModel,
   });
   // Review 6449798751: perbandingan keadaan teruji vs terbaca
   // saat reload rincian selesai utuh (kredensial+model+sesi
@@ -1752,6 +1767,13 @@ export const Providers: React.FC = () => {
   // Handlers: Form Tambah Provider Baru / Preset
   // ---------------------------------------------------------------------------
   const handleOpenCustomCreate = () => {
+    // Ronde 10 temuan 8: daftar awal belum termuat
+    // (bukan galat) — pencocokan preset atas daftar
+    // kosong semu memilih create_new untuk preset yang
+    // sebenarnya terdaftar. CTA nonaktif di bawah;
+    // penjaga ini lapis handlernya. Galat tetap boleh
+    // membuka (banner sumber gagal + muat ulang modal).
+    if (provsData == null && !isProvidersError) return;
     setSelectedPreset(null);
     setCreateModalTargetOverride(null);
     setIsCreateModalOpen(true);
@@ -1871,6 +1893,7 @@ export const Providers: React.FC = () => {
             <Button
               variant="primary"
               size="md"
+              disabled={provsData == null && !isProvidersError}
               onClick={handleOpenCustomCreate}
               icon={<Plus className="w-4 h-4" />}
             >
@@ -2054,6 +2077,8 @@ export const Providers: React.FC = () => {
         egressPools={egressPools}
         isProvidersError={isProvidersError}
         isPoolsError={isPoolsError}
+        daftarBelumTermuat={provsData == null}
+        daftarPoolBelumTermuat={poolsData == null}
         loadData={loadData}
         handleOpenDrawer={handleOpenDrawer}
         toast={toast}

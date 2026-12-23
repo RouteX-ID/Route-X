@@ -246,17 +246,21 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           alreadyExist: res.already_exist,
         });
       }
-      toast.success(
-        t(res.already_exist ? 'egress.cfGatewaySudahAda' : 'egress.cfGatewayBaru'),
-        t('egress.cloudflareTerhubung'),
-      );
+      if (identitasSesiKini() === sesiAsalSebar) {
+        toast.success(
+          t(res.already_exist ? 'egress.cfGatewaySudahAda' : 'egress.cfGatewayBaru'),
+          t('egress.cloudflareTerhubung'),
+        );
+      }
       onSuccess(sesiAsalSebar);
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      if (generasiLapisan.masihAktif(generasi)) {
-        setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
-      } else {
-        toast.error(t('egress.gagalCfGateway'));
+      if (identitasSesiKini() === sesiAsalSebar) {
+        if (generasiLapisan.masihAktif(generasi)) {
+          setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
+        } else {
+          toast.error(t('egress.gagalCfGateway'));
+        }
       }
       // Sapuan review 6463615657: penyebaran yang gagal bisa
       // terapan sebagian di server — daftar disegarkan lewat
@@ -314,14 +318,18 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           name: res.pool.name,
         });
       }
-      toast.success(t('egress.denoDisebarkan'), t('egress.denoTerhubung'));
+      if (identitasSesiKini() === sesiAsalSebar) {
+        toast.success(t('egress.denoDisebarkan'), t('egress.denoTerhubung'));
+      }
       onSuccess(sesiAsalSebar);
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
-      if (generasiLapisan.masihAktif(generasi)) {
-        setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
-      } else {
-        toast.error(t('egress.gagalDeno'));
+      if (identitasSesiKini() === sesiAsalSebar) {
+        if (generasiLapisan.masihAktif(generasi)) {
+          setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
+        } else {
+          toast.error(t('egress.gagalDeno'));
+        }
       }
       // Sapuan review 6463615657: sama seperti Cloudflare di
       // atas — daftar disegarkan membaca keadaan sebenarnya.

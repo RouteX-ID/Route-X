@@ -202,6 +202,9 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
     const sesiAsal = identitasSesiKini();
     const providerId = penyediaTujuan.id;
     const segarkanSesudahMutasi = async () => {
+      // Sapuan ronde 10 temuan 5: sesi pengganti tidak
+      // menerima rekonsiliasi/toast penyelesaian lama.
+      if (identitasSesiKini() !== sesiAsal) return;
       const penerima = penerimaRekonsiliasiAktif(sesiAsal, providerId);
       await Promise.all([
         queryClient
@@ -217,8 +220,10 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       } finally {
         pendingHapus.selesai(kunciTambah);
       }
-      toast.success(t('penyedia.modelDidaftarkan', { nama: trimmed }), t('penyedia.modelDitambahkan'));
-      if (modalTerbukaRef.current && sesiModalRef.current === sesiSimpan) {
+      if (identitasSesiKini() === sesiAsal) {
+        toast.success(t('penyedia.modelDidaftarkan', { nama: trimmed }), t('penyedia.modelDitambahkan'));
+      }
+      if (modalTerbukaRef.current && sesiModalRef.current === sesiSimpan && identitasSesiKini() === sesiAsal) {
         setNewModelName('');
         setIdPenyediaPilihan('');
         onClose();
@@ -230,7 +235,9 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       await segarkanSesudahMutasi();
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
-      toast.error(t('penyedia.gagalTambahModel', { pesan: errMsg }));
+      if (identitasSesiKini() === sesiAsal) {
+        toast.error(t('penyedia.gagalTambahModel', { pesan: errMsg }));
+      }
       // Sapuan review 6447791558: tambah model yang gagal bisa
       // terapan di server — katalog + rincian dimuat ulang,
       // lewat penerima aktif yang sama (galat ambigu).

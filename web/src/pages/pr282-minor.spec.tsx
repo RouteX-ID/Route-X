@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, renderHook, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -238,6 +238,7 @@ const mockRoutingSetProviders = vi.fn(
   async (_id: string, _data: unknown) => ({}),
 );
 const mockSyncModels = vi.fn(async (_id: string) => ({ count: 0 }));
+const mockProvidersCreate = vi.fn(async (_data: unknown) => PROV_A);
 const mockCredentialsCreate = vi.fn(
   async (_provId: string, _data: unknown) => ({}),
 );
@@ -287,6 +288,7 @@ vi.mock('../api/client', async () => {
         testModel: (id: string, nama: string) => mockTestModel(id, nama),
         toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
         syncModels: (id: string) => mockSyncModels(id),
+        create: (data: unknown) => mockProvidersCreate(data),
         delete: (id: string) => mockDeleteProvider(id),
         update: (id: string, data: unknown) => mockUpdateProvider(id, data),
         setCredentialStrategy: (id: string, strategi: string) =>
@@ -10195,6 +10197,340 @@ describe('Blacksmith PR h-black01#1 ronde 9 — overlay konsumen, drawer terkini
           name: 'Periksa status kesehatan penyedia',
         }),
       ).not.toBeDisabled(),
+    );
+  });
+});
+
+
+// Blacksmith PR h-black01#1 ronde 10 temuan 2, 3, 5, 7.
+describe('Blacksmith PR h-black01#1 ronde 10 — hasil baru, invalidasi halaman, sesi pengganti, memo overlay', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockSyncModels.mockResolvedValue({ count: 0 });
+    mockCredentialsCreate.mockResolvedValue({});
+    mockUpdateProvider.mockResolvedValue({});
+    mockProbe.mockResolvedValue({ status: 'healthy', latency_ms: 5 });
+  });
+  afterEach(async () => {
+    const { catatIdentitasSesi } = await import('../lib/identitasSesi');
+    catatIdentitasSesi(null);
+  });
+
+  it('temuan 2: fixture kredensial berubah — hasil inferensi baru sesudah POST bertahan sesudah sinkron selesai', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    mockModels.mockResolvedValue({
+      items: [
+        {
+          id: 'pm-a',
+          model_id: 'model-alpha',
+          provider_id: 'prov-a',
+          upstream_model_name: 'model-alpha',
+          enabled: true,
+          created_at: '2026-01-01T00:00:00Z',
+        } as unknown as ProviderModel,
+      ],
+    });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    const kredBaru: Credential = {
+      id: 'cred-r10',
+      provider_id: 'prov-a',
+      label: 'Kunci R10',
+      masked_hint: 'sk-…9999',
+      enabled: true,
+      is_primary: true,
+      weight: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+    let tersimpan = false;
+    mockCredentialsList.mockImplementation(async () => ({
+      items: tersimpan ? [kredBaru] : [],
+    }));
+    let selesaikanPost!: (v: Record<string, never>) => void;
+    mockCredentialsCreate.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPost = res;
+        }),
+    );
+    let selesaikanSinkron!: (v: { count: number }) => void;
+    mockSyncModels.mockImplementation(
+      () =>
+        new Promise<{ count: number }>((res) => {
+          selesaikanSinkron = res;
+        }),
+    );
+    const pertama = render(halaman);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Tambah kunci API untuk Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-r10-hasil-baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await vi.waitFor(() =>
+      expect(mockCredentialsCreate).toHaveBeenCalledTimes(1),
+    );
+    pertama.unmount();
+    render(halaman);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    const uji = await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    await act(async () => {
+      fireEvent.click(uji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    // POST selesai (kredensial kini ada di server),
+    // sinkron tertahan: hasil lama gugur + rincian
+    // drawer disegarkan segera.
+    tersimpan = true;
+    const panggilanKredSebelum = mockCredentialsList.mock.calls.length;
+    await act(async () => {
+      selesaikanPost({});
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(mockCredentialsList.mock.calls.length).toBeGreaterThan(
+        panggilanKredSebelum,
+      ),
+    );
+    expect(mockSyncModels).toHaveBeenCalledTimes(1);
+    // Uji baru merekam sidik pool mutakhir.
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Uji inferensi model model-alpha',
+        }),
+      );
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    await act(async () => {
+      selesaikanSinkron({ count: 1 });
+    });
+    await act(async () => {});
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  });
+
+  it('temuan 3: probe kartu tanpa drawer berlabel lama sesudah POST akun remount selesai', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    let selesaikanPost!: (v: Record<string, never>) => void;
+    mockCredentialsCreate.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPost = res;
+        }),
+    );
+    const pertama = render(halaman);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Tambah kunci API untuk Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-r10-probe-kartu' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await vi.waitFor(() =>
+      expect(mockCredentialsCreate).toHaveBeenCalledTimes(1),
+    );
+    pertama.unmount();
+    render(halaman);
+    // Probe langsung dari kartu, tanpa drawer.
+    let selesaikanProbe!: (v: { status: string; latency_ms: number }) => void;
+    mockProbe.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanProbe = res;
+        }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Uji latensi koneksi Provider Alpha',
+      }),
+    );
+    await vi.waitFor(() => expect(mockProbe).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      selesaikanPost({});
+    });
+    await act(async () => {
+      selesaikanProbe({ status: 'healthy', latency_ms: 7 });
+    });
+    await vi.waitFor(() =>
+      expect(mockToast.success).toHaveBeenCalledWith(
+        expect.stringContaining('konfigurasi lama'),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('temuan 7: identitas A->B langsung tanpa remount membuang proyeksi overlay A', async () => {
+    const { catatIdentitasSesi } = await import('../lib/identitasSesi');
+    catatIdentitasSesi('sesi-r10-a');
+    let selesaikanDaftar!: (v: { items: Provider[] }) => void;
+    let panggilanDaftar = 0;
+    mockListAll.mockImplementation(() => {
+      panggilanDaftar += 1;
+      if (panggilanDaftar === 1) {
+        return Promise.resolve({ items: [PROV_A, PROV_B] });
+      }
+      return new Promise<{ items: Provider[] }>((res) => {
+        selesaikanDaftar = res;
+      });
+    });
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Buka pengaturan penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: 'https://b.example.com/v1' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Konfigurasi' }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
+    expect(await screen.findByText('b.example.com/v1')).toBeInTheDocument();
+    // Refresh principal mengganti identitas langsung;
+    // referensi daftar tidak berubah (GET tertahan).
+    act(() => {
+      catatIdentitasSesi('sesi-r10-b');
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByText('b.example.com/v1')).toBeNull(),
+    );
+    await act(async () => {
+      selesaikanDaftar({ items: [PROV_A, PROV_B] });
+    });
+  });
+
+  it('temuan 5: galat Pengaturan sesudah sesi berganti tidak toast/reload sesi pengganti', async () => {
+    const { catatIdentitasSesi } = await import('../lib/identitasSesi');
+    catatIdentitasSesi('sesi-r10-a');
+    let tolakPut!: (e: Error) => void;
+    mockUpdateProvider.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((_res, rej) => {
+          tolakPut = rej;
+        }),
+    );
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Buka pengaturan penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: 'https://b.example.com/v1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Konfigurasi' }));
+    await vi.waitFor(() => expect(mockUpdateProvider).toHaveBeenCalled());
+    const panggilanDaftarSebelum = mockListAll.mock.calls.length;
+    act(() => {
+      catatIdentitasSesi(null);
+      catatIdentitasSesi('sesi-r10-b');
+    });
+    await act(async () => {
+      tolakPut(new Error('put gagal'));
+    });
+    await act(async () => {});
+    expect(mockToast.error).not.toHaveBeenCalled();
+    expect(mockListAll.mock.calls.length).toBe(panggilanDaftarSebelum);
+  });
+
+  it('temuan 3 create_new: probe X sebelum kredensial pertama selesai berlabel lama', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    mockListAll.mockResolvedValue({
+      items: [{ ...PROV_B, kind: 'anthropic', base_url: 'https://api.anthropic.com' }],
+    });
+    mockProvidersCreate.mockResolvedValue(PROV_A);
+    let selesaikanPost!: (v: Record<string, never>) => void;
+    mockCredentialsCreate.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPost = res;
+        }),
+    );
+    const pertama = render(halaman);
+    await screen.findByText('Provider Beta');
+    fireEvent.click(
+      screen.getByRole('button', { name: /Tambah Penyedia/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Pilih preset OpenAI/ }),
+    );
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-r10-create-baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await vi.waitFor(() =>
+      expect(mockCredentialsCreate).toHaveBeenCalledTimes(1),
+    );
+    pertama.unmount();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    render(halaman);
+    let selesaikanProbe!: (v: { status: string; latency_ms: number }) => void;
+    mockProbe.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanProbe = res;
+        }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Uji latensi koneksi Provider Alpha',
+      }),
+    );
+    await vi.waitFor(() => expect(mockProbe).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      selesaikanPost({});
+    });
+    await act(async () => {
+      selesaikanProbe({ status: 'healthy', latency_ms: 7 });
+    });
+    await vi.waitFor(() =>
+      expect(mockToast.success).toHaveBeenCalledWith(
+        expect.stringContaining('konfigurasi lama'),
+        expect.anything(),
+      ),
     );
   });
 });

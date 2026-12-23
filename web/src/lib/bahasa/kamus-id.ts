@@ -873,6 +873,8 @@ export const kamusId = {
   'penyedia.kodeOtorisasiTerdeteksi': 'Kode Otorisasi Terdeteksi ({petunjuk}):',
   'penyedia.jalurKeluarOpsional': 'Jalur Keluar (Proksi Egress) Opsional',
   'penyedia.ikutiPenyediaLangsung': 'Ikuti Penyedia / Langsung (Bawaan)',
+  'penyedia.poolTidakTersedia': 'Pool pilihan ({id}) tidak tersedia lagi — pilih jalur keluar lain.',
+  'penyedia.kunciWajibTambahAkun': 'Kunci wajib diisi untuk menambah akun ke penyedia yang sudah ada.',
   'penyedia.ikutiPenyediaDeskripsiModal': 'Koneksi langsung dari server atau pool bawaan penyedia',
   'penyedia.protokolRegion': 'Protokol: {protokol} · Region: {region}',
   'penyedia.regionBawaan': 'Bawaan',

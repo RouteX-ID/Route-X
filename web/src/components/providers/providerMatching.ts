@@ -199,17 +199,14 @@ const buatGalat = (
  * galat inline. Urutan pemeriksaan dan bunyi pesan identik dengan
  * validasiProviderBaru — fungsi itu kini membungkus fungsi ini.
  */
-export function galatProviderBaru(
-  form: { name: string; display_name: string; base_url: string },
-  providers: Provider[],
-): GalatProviderBaru | null {
-  if (!form.name.trim()) {
-    return buatGalat('name', 'penyedia.namaTeknisWajib');
-  }
-  if (!form.display_name.trim()) {
-    return buatGalat('display_name', 'penyedia.namaTampilanProviderWajib');
-  }
-  const baseUrl = form.base_url.trim();
+/**
+ * Ronde 10 temuan 9: pemeriksaan URL dasar HTTP(S)
+ * bersama validasi simpan + uji socket — URL kosong/
+ * relatif/skema lain tidak pernah diuji sebagai
+ * endpoint dashboard sendiri.
+ */
+export function galatUrlDasar(baseUrlMentah: string): GalatProviderBaru | null {
+  const baseUrl = baseUrlMentah.trim();
   if (!baseUrl) {
     return buatGalat('base_url', 'penyedia.urlDasarWajib');
   }
@@ -222,6 +219,21 @@ export function galatProviderBaru(
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return buatGalat('base_url', 'penyedia.urlDasarSkema');
   }
+  return null;
+}
+
+export function galatProviderBaru(
+  form: { name: string; display_name: string; base_url: string },
+  providers: Provider[],
+): GalatProviderBaru | null {
+  if (!form.name.trim()) {
+    return buatGalat('name', 'penyedia.namaTeknisWajib');
+  }
+  if (!form.display_name.trim()) {
+    return buatGalat('display_name', 'penyedia.namaTampilanProviderWajib');
+  }
+  const galatUrl = galatUrlDasar(form.base_url);
+  if (galatUrl) return galatUrl;
   const slug = slugNamaProvider(form.name);
   if (!slug || /^-+$/.test(slug)) {
     return buatGalat('name', 'penyedia.namaTeknisTidakSah');

@@ -58,6 +58,12 @@ export interface PenerimaKonfigurasiPenyedia {
   // penyedia saja untuk preset egress, loadData penuh
   // untuk form Pengaturan).
   galatKonfigurasi: (providerId: string) => void;
+  // Ronde 10 temuan 3: invalidasi hasil uji tingkat
+  // HALAMAN (bukan drawer) — probe kartu tanpa drawer
+  // dan inferensi penyedia lain di halaman aktif ikut
+  // terjangkau mutasi akun yang selesai sesudah remount.
+  invalidasiHasilUji: (providerId: string) => void;
+  invalidasiHasilUjiModel: (providerId: string, modelId: string) => void;
 }
 
 const penerimaPerSesi = new Map<
@@ -104,6 +110,10 @@ export function usePenerimaKonfigurasiPenyedia(
         callbackRef.current.catatKonfigurasi(providerId, field, versiMutasi),
       galatKonfigurasi: (providerId) =>
         callbackRef.current.galatKonfigurasi(providerId),
+      invalidasiHasilUji: (providerId) =>
+        callbackRef.current.invalidasiHasilUji(providerId),
+      invalidasiHasilUjiModel: (providerId, modelId) =>
+        callbackRef.current.invalidasiHasilUjiModel(providerId, modelId),
     };
   }
   useEffect(() => {
@@ -228,4 +238,27 @@ export function umumkanGalatKonfigurasi(
   providerId: string,
 ): void {
   penerimaKonfigurasiAktif(sesiAsal)?.galatKonfigurasi(providerId);
+}
+
+// Ronde 10 temuan 3: invalidasi hasil uji ke halaman
+// aktif sesi asal tanpa syarat drawer penyedia itu
+// terbuka — generasi probe/inferensi halaman naik,
+// hasil melintasi mutasi berlabel lama; penyedia lain
+// tidak terpengaruh (kunci per providerId).
+export function umumkanInvalidasiHasilUji(
+  sesiAsal: string | null,
+  providerId: string,
+): void {
+  penerimaKonfigurasiAktif(sesiAsal)?.invalidasiHasilUji(providerId);
+}
+
+export function umumkanInvalidasiHasilUjiModel(
+  sesiAsal: string | null,
+  providerId: string,
+  modelId: string,
+): void {
+  penerimaKonfigurasiAktif(sesiAsal)?.invalidasiHasilUjiModel(
+    providerId,
+    modelId,
+  );
 }

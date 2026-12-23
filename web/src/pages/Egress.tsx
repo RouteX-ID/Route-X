@@ -866,6 +866,9 @@ export const Egress: React.FC = () => {
     termasukPenyedia = false,
     idTerhapus?: string,
   ) => {
+    // Ronde 10 temuan 5: penyelesaian sesi lama tidak
+    // menginvalidasi query bersama sesi pengganti.
+    if (sesiAsal !== undefined && identitasSesiKini() !== sesiAsal) return;
     const penerima =
       sesiAsal !== undefined
         ? penerimaMutasiHalamanAktif('egress', sesiAsal)
@@ -903,7 +906,8 @@ export const Egress: React.FC = () => {
         cancelText: t('umum.batal'),
         danger: true,
       });
-      if (!ok) return;
+      // Ronde 10 temuan 4: konfirmasi terikat sesi pembuka.
+      if (!ok || identitasSesiKini() !== sesiAsal) return;
 
       await api.egress.delete(id);
       // Review 6456531246: catat penanda terhapus SEGERA
@@ -925,6 +929,7 @@ export const Egress: React.FC = () => {
       // pool ini di sana ikut dibersihkan.
       pengumumanSendiriRef.current.add(id);
       umumkanEntitasTerhapus('poolEgress', id, sesiAsal);
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('egress.poolDihapusPesan', { nama: name }), t('egress.egressDihapusJudul'));
       // FE-12: hasil ping milik pool yang baru dihapus tidak boleh
       // tertinggal tampil.
@@ -932,6 +937,7 @@ export const Egress: React.FC = () => {
       hapusProbeFeedbackPool(id);
       tanganiMutasiPool(sesiAsal, id, true, id);
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsal) return;
       const message = getErrorMessage(err);
       toast.error(t('egress.gagalHapusPool', { pesan: message }));
       // Sapuan review 6463615657: DELETE gagal bisa terapan

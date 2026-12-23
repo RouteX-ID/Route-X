@@ -308,10 +308,14 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
           ),
         ),
       });
-      toast.success(t('perutean.penyediaBobotDiperbarui'), t('perutean.aturanDiperbaruiJudul'));
-      if (generasiLapisan.masihAktif(generasi)) onClose();
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.success(t('perutean.penyediaBobotDiperbarui'), t('perutean.aturanDiperbaruiJudul'));
+        if (generasiLapisan.masihAktif(generasi)) onClose();
+      }
     } catch (err: unknown) {
-      toast.error(t('perutean.gagalSimpanPenyedia', { pesan: getErrorMessage(err) }));
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.error(t('perutean.gagalSimpanPenyedia', { pesan: getErrorMessage(err) }));
+      }
     } finally {
       pendingHapus.selesai(kunciSimpan);
       // Ronde 8 temuan 7: rekonsiliasi tepat sekali

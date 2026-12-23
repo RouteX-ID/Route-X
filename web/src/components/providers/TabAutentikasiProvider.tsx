@@ -38,6 +38,10 @@ export interface TabAutentikasiProviderProps {
   showApiKey: boolean;
   setShowApiKey: React.Dispatch<React.SetStateAction<boolean>>;
   galatToken: boolean;
+  // Ronde 10 temuan 11: placeholder "boleh kosong"
+  // preset lokal hanya pembuatan penyedia; tambah
+  // akun existing wajib kunci.
+  kunciWajibTambahAkun?: boolean;
   handleTestSocket: () => Promise<void>;
   // Review 6446646794: hasil dan pending uji socket terpisah —
   // tombol nonaktif dari pending, bukan dari objek hasil yang
@@ -63,6 +67,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
   showApiKey,
   setShowApiKey,
   galatToken,
+  kunciWajibTambahAkun = false,
   handleTestSocket,
   socketPingStatus,
   socketTesting,
@@ -157,7 +162,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
                 type={showApiKey ? 'text' : 'password'}
                 required
                 autoComplete="off"
-                placeholder={currentPreset?.apiKeyPlaceholderKey ? t(currentPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderKunciRahasia')}
+                placeholder={!kunciWajibTambahAkun && currentPreset?.apiKeyPlaceholderKey ? t(currentPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderKunciRahasia')}
                 value={quickApiKey}
                 onChange={(e) => setQuickApiKey(e.target.value)}
                 aria-invalid={galatToken ? true : undefined}
@@ -185,6 +190,11 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
               <GalatField id="quick-api-key-galat" className="text-label text-status-error">
                 {t('penyedia.tokenWajib')}
               </GalatField>
+            )}
+            {kunciWajibTambahAkun && (
+              <p className="text-label text-text-muted">
+                {t('penyedia.kunciWajibTambahAkun')}
+              </p>
             )}
             <p className="text-label text-text-muted flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-accent-text flex-shrink-0" aria-hidden="true" />

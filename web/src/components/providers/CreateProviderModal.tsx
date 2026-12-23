@@ -37,6 +37,9 @@ export interface CreateProviderModalProps {
   // provider/pool berjalan atas data yang tidak ada.
   isProvidersError?: boolean;
   isPoolsError?: boolean;
+  // Ronde 10 temuan 8/10.
+  daftarBelumTermuat?: boolean;
+  daftarPoolBelumTermuat?: boolean;
   loadData: () => Promise<void>;
   handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
   toast: {
@@ -64,6 +67,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   egressPools = [],
   isProvidersError = false,
   isPoolsError = false,
+  daftarBelumTermuat = false,
+  daftarPoolBelumTermuat = false,
   loadData,
   toast,
   handleOpenDrawer,
@@ -119,7 +124,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     hapusTargetJikaCocok,
     batalkanGenerasiWisaya,
     effectiveApiKey,
+    dapatSinkron,
     akanSinkron,
+    poolYatim,
     urlSocket,
     suksesSebagian,
     sumberGagalModal,
@@ -133,6 +140,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     providers,
     isProvidersError,
     isPoolsError,
+    daftarBelumTermuat,
+    daftarPoolBelumTermuat,
+    egressPools,
     loadData,
     handleOpenDrawer,
     toast,
@@ -262,7 +272,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             variant="primary"
             form="create-provider-form"
             isLoading={isSaving}
-            disabled={sumberGagalModal != null || targetAtauPoolSedangDihapus || submitTertahan}
+            disabled={sumberGagalModal != null || daftarBelumTermuat || poolYatim || targetAtauPoolSedangDihapus || submitTertahan}
             icon={isAddToPoolMode ? <Plus className="w-4 h-4" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
             title={isAddToPoolMode ? t('penyedia.tambahAkunPoolTitle') : t('penyedia.simpanPenyediaTitle')}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"
@@ -290,13 +300,18 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             </button>
           </div>
         )}
+        {daftarBelumTermuat && !sumberGagalModal && (
+          <div role="status" className="text-xs text-text-secondary border border-border/60 bg-bg-surface-1/40 rounded-lg p-3">
+            {t('penyedia.memuatDaftar')}
+          </div>
+        )}
         <NavLangkahTambahProvider langkahAktif={langkahAktif} keLangkah={keLangkah} />
 
         <SeksiLangkahTambahProvider indeks={0} langkahAktif={langkahAktif}>
         {/* Ronde 6 temuan 1: kontrol preset/mode nonaktif
             selama simpan (kontrak B-1918) — handler di
             hook juga menolak alih mode/preset. */}
-        <fieldset disabled={isSaving} className="min-w-0 border-0 p-0 m-0">
+        <fieldset disabled={isSaving || daftarBelumTermuat} className="min-w-0 border-0 p-0 m-0">
         <PemilihPresetProvider
           currentPreset={currentPreset}
           showPresetPicker={showPresetPicker}
@@ -341,6 +356,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           showApiKey={showApiKey}
           setShowApiKey={setShowApiKey}
           galatToken={galatToken}
+          kunciWajibTambahAkun={isAddToPoolMode && currentPreset?.authLoginType === 'local_socket'}
           handleTestSocket={handleTestSocket}
           socketPingStatus={socketPingStatus}
           socketTesting={socketTesting}
@@ -373,7 +389,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         </SeksiLangkahTambahProvider>
 
         <SeksiLangkahTambahProvider indeks={2} langkahAktif={langkahAktif}>
-          {(effectiveApiKey || currentPreset?.authLoginType === 'local_socket') ? (
+          {dapatSinkron ? (
             <Checkbox
               id="syncModelsToggle"
               disabled={isSaving}
@@ -407,6 +423,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             selectedEgressPoolId={selectedEgressPoolId}
             syncAfterSave={akanSinkron}
             socketPingStatus={socketPingStatus}
+            socketTesting={socketTesting}
           />
         </SeksiLangkahTambahProvider>
 

@@ -370,6 +370,9 @@ export const RoutingRules: React.FC = () => {
     void loadRules();
   });
   const tanganiMutasiAturan = (sesiAsal?: string | null) => {
+    // Ronde 10 temuan 5: penyelesaian sesi lama tidak
+    // jatuh ke fallback closure sesi pengganti.
+    if (sesiAsal !== undefined && identitasSesiKini() !== sesiAsal) return;
     const penerima =
       sesiAsal !== undefined
         ? penerimaMutasiHalamanAktif('perutean', sesiAsal)
@@ -398,9 +401,11 @@ export const RoutingRules: React.FC = () => {
     const sesiAsalToggle = identitasSesiKini();
     try {
       await api.routing.toggle(r.id, !r.enabled);
+      if (identitasSesiKini() !== sesiAsalToggle) return;
       toast.success(t(!r.enabled ? 'perutean.aturanDiaktifkan' : 'perutean.aturanDinonaktifkan'), t('perutean.statusAturanDiubah'));
       tanganiMutasiAturan(sesiAsalToggle);
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsalToggle) return;
       toast.error(t('perutean.gagalUbahStatusAturan', { pesan: getErrorMessage(err) }));
       // Sapuan review 6463615657: PUT toggle gagal bisa
       // terapan di server — simulasi direset + daftar dimuat
@@ -441,14 +446,17 @@ export const RoutingRules: React.FC = () => {
         danger: true,
         confirmText: t('perutean.yaHapusAturan'),
       });
-      if (!confirmed) return;
+      // Ronde 10 temuan 4: konfirmasi terikat sesi pembuka.
+      if (!confirmed || identitasSesiKini() !== sesiAsal) return;
 
       await api.routing.delete(id);
       pengumumanSendiriRef.current.add(id);
       umumkanEntitasTerhapus('aturanPerutean', id, sesiAsal);
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('perutean.aturanDihapusPesan'), t('perutean.aturanDihapusJudul'));
       tanganiMutasiAturan(sesiAsal);
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.error(t('perutean.gagalMenghapus', { pesan: getErrorMessage(err) }));
       // Sapuan review 6463615657: DELETE gagal bisa terapan
       // di server — simulasi direset + daftar dimuat ulang

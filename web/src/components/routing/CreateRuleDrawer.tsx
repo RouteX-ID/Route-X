@@ -385,16 +385,20 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       }
       try {
         await api.routing.create(payload);
-        toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
+        if (identitasSesiKini() === sesiAsalBuat) {
+          toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
+        }
         // Ronde 6 temuan 4: seluruh perubahan lokal form
         // masuk penjaga generasi — penyelesaian buat lama
         // tidak mengosongkan draf drawer berikutnya.
-        if (generasiLapisan.masihAktif(generasi)) {
+        if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalBuat) {
           resetForm();
           onClose();
         }
       } catch (err: unknown) {
-        toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
+        if (identitasSesiKini() === sesiAsalBuat) {
+          toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
+        }
       } finally {
         pendingBuat.selesai(kunciBuat);
         // Ronde 8 temuan 7: permintaan tulis yang sudah

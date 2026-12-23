@@ -19,6 +19,10 @@ import {
 import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import { identitasSesiKini } from './identitasSesi';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
+import {
+  umumkanInvalidasiHasilUji,
+  umumkanInvalidasiHasilUjiModel,
+} from './penerimaKonfigurasiPenyedia';
 import { umumkanEntitasTerhapus } from './entitasTerhapus';
 import {
   kunciPendingOperasi,
@@ -360,6 +364,10 @@ export function useDataProviders(opsi: {
     // sesudah remount tidak menyegarkan state rincian
     // halaman baru lewat closure lamanya. Invalidasi
     // query-nya sendiri global.
+    // Ronde 10 temuan 5: penyelesaian sesi lama tidak
+    // menginvalidasi query bersama / rincian sesi
+    // pengganti lewat fallback closure lama.
+    if (identitasSesiKini() !== sesiAsal) return;
     const penerima = penerimaRekonsiliasiAktif(sesiAsal, providerId);
     await Promise.all([
       queryKey[0] === 'katalogModel' && queryKey[1] === 'kanonik'
@@ -382,21 +390,25 @@ export function useDataProviders(opsi: {
     providerId: string,
     sesiAsal: string | null,
   ) => {
-    opsi.onKonfigurasiProviderBerubah(providerId);
-    penerimaRekonsiliasiAktif(sesiAsal, providerId)?.invalidasiHasilUji(
-      providerId,
-    );
+    // Sapuan ronde 10 temuan 3/5: halaman aktif sesi
+    // asal (tanpa syarat drawer); callback instance
+    // ini hanya bila sesi kini masih sesi asal —
+    // instance yang sama sesudah A->B langsung tidak
+    // menginvalidasi hasil uji sesi pengganti.
+    if (identitasSesiKini() === sesiAsal) {
+      opsi.onKonfigurasiProviderBerubah(providerId);
+    }
+    umumkanInvalidasiHasilUji(sesiAsal, providerId);
   };
   const invalidasiModelAktif = (
     providerId: string,
     modelId: string,
     sesiAsal: string | null,
   ) => {
-    opsi.onModelDihapus(providerId, modelId);
-    penerimaRekonsiliasiAktif(sesiAsal, providerId)?.invalidasiHasilUjiModel(
-      providerId,
-      modelId,
-    );
+    if (identitasSesiKini() === sesiAsal) {
+      opsi.onModelDihapus(providerId, modelId);
+    }
+    umumkanInvalidasiHasilUjiModel(sesiAsal, providerId, modelId);
   };
 
   // Sinkronisasi selectedProvider ketika data query diperbarui.
@@ -486,14 +498,17 @@ export function useDataProviders(opsi: {
     // Toggle kartu yang nonaktif — tidak ada PUT toggle kedua
     // atas provider yang sama selama PUT pertamanya berjalan.
     if (!togglingProvider.mulai(prov.id)) return;
+    const sesiAsalToggle = identitasSesiKini();
     try {
       await api.providers.toggle(prov.id, !prov.enabled);
+      if (identitasSesiKini() !== sesiAsalToggle) return;
       toast.success(
         t(!prov.enabled ? 'penyedia.penyediaDiaktifkan' : 'penyedia.penyediaDinonaktifkan', { nama: prov.display_name || prov.name }),
         t('penyedia.statusPenyediaDiubah')
       );
       await loadData();
     } catch (err) {
+      if (identitasSesiKini() !== sesiAsalToggle) return;
       toast.error(
         t('penyedia.gagalUbahStatusPenyedia', { pesan: pesanGalatMentah(err) })
       );
@@ -576,10 +591,14 @@ export function useDataProviders(opsi: {
         confirmText: t('penyedia.hapusPermanenKonfirmasi'),
         danger: true,
       });
-      if (!confirmed) return;
+      // Ronde 10 temuan 4: konfirmasi terikat sesi
+      // pembuka dialog; kunci asal lepas di finally.
+      if (!confirmed || identitasSesiKini() !== sesiAsal) return;
 
       await api.providers.delete(prov.id);
-      toast.success(t('penyedia.penyediaDihapusPesan', { nama: prov.display_name || prov.name }), t('penyedia.penyediaDihapus'));
+      if (identitasSesiKini() === sesiAsal) {
+        toast.success(t('penyedia.penyediaDihapusPesan', { nama: prov.display_name || prov.name }), t('penyedia.penyediaDihapus'));
+      }
       // Sapuan review 6444390123: penyelesaian hapus disampaikan
       // ke pemrakarsanya — bila operator sudah membuka provider
       // lain selagi DELETE berjalan, seleksi + laci provider itu
@@ -595,7 +614,9 @@ export function useDataProviders(opsi: {
       // keberhasilan DELETE inilah bukti definitifnya.
       const penerima = penerimaRekonsiliasiAktif(sesiAsal, prov.id);
       if (penerima) penerima.penyediaDihapus(prov.id);
-      else terapkanPenghapusanProvider(prov.id);
+      else if (identitasSesiKini() === sesiAsal) {
+        terapkanPenghapusanProvider(prov.id);
+      }
       // Ronde 4 temuan 2: umumkan penghapusan penyedia
       // terkonfirmasi ini — cascade-nya menghapus
       // pemetaan penyedia ini, jadi drawer harga
@@ -606,11 +627,14 @@ export function useDataProviders(opsi: {
       // Ronde 4 temuan 1: kartu penyedia ini dibuang
       // dari cache daftar + ringkasan + pemetaan katalog
       // sebelum GET konfirmasi selesai/gagal.
-      await Promise.all([
-        loadData(prov.id),
-        segarkanKatalogPemetaan(queryClient, prov.id, undefined, true),
-      ]);
+      if (identitasSesiKini() === sesiAsal) {
+        await Promise.all([
+          loadData(prov.id),
+          segarkanKatalogPemetaan(queryClient, prov.id, undefined, true),
+        ]);
+      }
     } catch (err) {
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.error(t('penyedia.gagalHapusPenyedia', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — hasil uji provider itu diinvalidasi dan daftar
@@ -662,6 +686,7 @@ export function useDataProviders(opsi: {
     try {
       await api.credentials.toggle(provId, cred.id, !cred.enabled);
       invalidasiKonfigurasiAktif(provId, sesiAsal);
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
       // FE-22 (issue #49): toggle kredensial mengubah hitungan
       // ringkasan pool — loadProviderDetails hanya menyegarkan state
@@ -669,6 +694,7 @@ export function useDataProviders(opsi: {
       // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
       await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } catch (err) {
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: toggle gagal bisa terapan di
       // server — generasi hasil uji + ringkasan + rincian
@@ -703,7 +729,9 @@ export function useDataProviders(opsi: {
         confirmText: t('penyedia.yaHapus'),
         danger: true,
       });
-      if (!confirmed) return;
+      // Ronde 10 temuan 4: konfirmasi terikat sesi
+      // pembuka dialog; kunci asal lepas di finally.
+      if (!confirmed || identitasSesiKini() !== sesiAsal) return;
 
       await api.credentials.delete(provId, cred.id);
       // Ronde 7 temuan 5: versi penghapusan
@@ -712,6 +740,7 @@ export function useDataProviders(opsi: {
       // selesai.
       umumkanEntitasTerhapus('kredensial', cred.id, sesiAsal);
       invalidasiKonfigurasiAktif(provId, sesiAsal);
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
@@ -725,6 +754,7 @@ export function useDataProviders(opsi: {
         cred.id,
       );
     } catch (err) {
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — invalidasi aman + reload pool sebenarnya.
@@ -762,7 +792,9 @@ export function useDataProviders(opsi: {
         confirmText: t('penyedia.yaHapus'),
         danger: true,
       });
-      if (!confirmed) return;
+      // Ronde 10 temuan 4: konfirmasi terikat sesi
+      // pembuka dialog; kunci asal lepas di finally.
+      if (!confirmed || identitasSesiKini() !== sesiAsal) return;
 
       await api.providers.deleteModel(provId, modelMapping.id);
       invalidasiModelAktif(provId, modelMapping.id, sesiAsal);
@@ -771,6 +803,7 @@ export function useDataProviders(opsi: {
       // tidak boleh bertahan sesudah DELETE terkonfirmasi
       // — umumkan ke registry entitas terhapus.
       umumkanEntitasTerhapus('pemetaanModel', modelMapping.id, sesiAsal);
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
       // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
       // kartu — invalidasi query kanonis katalog seperti sinkron,
@@ -784,6 +817,7 @@ export function useDataProviders(opsi: {
         modelMapping.id,
       );
     } catch (err) {
+      if (identitasSesiKini() !== sesiAsal) return;
       toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — hasil uji model itu + katalog + rincian
