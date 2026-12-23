@@ -140,7 +140,7 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
 });
 
 describe('Q-02 — kepala kartu Anggaran lega', () => {
-  it('pil periode satu baris (nowrap + shrink-0), judul truncate', () => {
+  it('periode satu baris (nowrap + shrink-0), judul truncate', () => {
     render(
       <BudgetCard
         budget={buatBudget({})}
@@ -150,8 +150,7 @@ describe('Q-02 — kepala kartu Anggaran lega', () => {
         onDelete={noop}
       />,
     );
-    const teksPil = screen.getByText('Setel Ulang Bulanan');
-    const pil = teksPil.parentElement as Element;
+    const pil = screen.getByText('Bulanan');
     expect(tokenKelas(pil)).toContain('whitespace-nowrap');
     expect(tokenKelas(pil)).toContain('shrink-0');
     const judul = screen.getByText('Anggaran Bulanan Uji');

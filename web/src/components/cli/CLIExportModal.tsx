@@ -98,7 +98,6 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
           <Button
             variant="secondary"
             disabled={exportScriptGagal !== null}
-            title={exportScriptGagal !== null ? t('cli.skripGagalSalinNonaktif') : undefined}
             onClick={() => {
               // B-618: pertahanan lapis kedua — tombol sudah
               // disabled, tetapi klik paksa tidak boleh menyalin
@@ -108,7 +107,7 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
             }}
             icon={
               copiedKey === 'modal-full-script' ? (
-                <Check className="w-3.5 h-3.5 text-accent-text" />
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )
@@ -138,18 +137,11 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
         )}
 
         {userApiKey && (
-          <div className="flex items-center justify-between bg-bg-surface-2 px-3 py-2 rounded-inner border border-border text-xs">
-            <span className="text-text-muted">{t('cli.sertakanKunciKeSkrip')}</span>
-            <Checkbox
-              checked={includeKeyInModal}
-              onChange={(e) => setIncludeKeyInModal(e.target.checked)}
-              label={
-                <span className="text-text-primary font-mono">
-                  Inject OPENAI_API_KEY &amp; ANTHROPIC_API_KEY
-                </span>
-              }
-            />
-          </div>
+          <Checkbox
+            checked={includeKeyInModal}
+            onChange={(e) => setIncludeKeyInModal(e.target.checked)}
+            label={<span className="text-xs text-text-primary">{t('cli.sertakanKunciKeSkrip')}</span>}
+          />
         )}
 
         <div className="relative">
@@ -173,7 +165,7 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
         <div className="bg-bg-surface-2 p-3 rounded-inner border border-border text-xs text-text-muted">
           <strong className="text-text-primary block mb-1">{t('cli.tipsIntegrasiShell')}</strong>
           {konteks === 'klien' ? t('cli.muatOtomatisLaptop') : t('cli.muatOtomatisMesin')}
-          <code className="block mt-1 bg-bg-base p-1.5 rounded-inner font-mono text-accent-text">
+          <code className="block mt-1 bg-bg-base p-1.5 rounded-inner font-mono text-text-primary">
             echo 'source ~/.routex/cli-env.sh' &gt;&gt; ~/.bashrc
           </code>
         </div>

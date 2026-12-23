@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { Client } from './pages/Client';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
 import type { APIKey, CLITool, Model, Provider, User } from './types';
@@ -106,10 +107,8 @@ vi.mock('./context/ToastContext', async () => {
 
 const bukaModalUbah = async () => {
   render(<Client />);
-  const judul = await screen.findByRole('heading', { name: 'Laptop Uji' });
-  const kartu = judul.closest('article');
-  if (!kartu) throw new Error('kartu tidak ditemukan');
-  fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Ubah/ }));
+  const detail = await bukaDetailKunci('Laptop Uji');
+  fireEvent.click(detail.getByRole('button', { name: /Ubah/ }));
   const dialog = await screen.findByRole('dialog');
   return within(dialog);
 };

@@ -292,7 +292,7 @@ describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas
     expect(src).not.toContain('Hapus Aturan Limit');
     expect(src).not.toContain('Hapus limit');
     expect(src).toContain("content={t('anggaran.hapusAturanBatas')}"); expect(kamusId['anggaran.hapusAturanBatas']).toBe('Hapus Aturan Batas Laju');
-    expect(src).toContain("aria-label={t('anggaran.hapusBatasAria')}"); expect(kamusId['anggaran.hapusBatasAria']).toBe('Hapus batas');
+    expect(src).toContain("aria-label={t('anggaran.hapusBatasAria', { target: scopeDisplay.label })}"); expect(kamusId['anggaran.hapusBatasAria']).toBe('Hapus batas {target}');
   });
 
   it('render: RateLimitCard menampilkan tombol hapus ber-aria-label "Hapus batas"', () => {
@@ -303,7 +303,7 @@ describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas
         onDelete={() => {}}
       />,
     );
-    expect(screen.getByLabelText('Hapus batas')).toBeInTheDocument();
+    expect(screen.getByLabelText('Hapus batas Global')).toBeInTheDocument();
     expect(screen.queryByLabelText('Hapus limit')).not.toBeInTheDocument();
   });
 

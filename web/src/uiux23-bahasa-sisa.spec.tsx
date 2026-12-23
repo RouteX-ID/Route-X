@@ -1,6 +1,6 @@
 import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ToastProvider } from './context/ToastContext';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
@@ -235,10 +235,10 @@ describe('B-1183: "IP publik default" menjadi "IP publik bawaan"', () => {
 });
 
 describe('B-1184: "(test token)" menjadi "(token uji)"', () => {
-  it('tooltip uji sambungan CLI memakai "(token uji)"', () => {
+  it('keterangan uji sambungan CLI memakai "(token uji)"', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('Uji sambungan inferensi nyata (test token) ke endpoint Route-X');
-    expect(src).toContain("title={t('cli.ujiSambunganTitle')}"); expect(kamusId['cli.ujiSambunganTitle']).toBe('Uji sambungan inferensi nyata (token uji) ke endpoint Route-X');
+    expect(src).toContain("{t('cli.ujiSambunganTitle')}"); expect(kamusId['cli.ujiSambunganTitle']).toContain('(token uji) ke endpoint Route-X');
   });
 });
 
@@ -280,6 +280,7 @@ describe('B-1186: "Putar rotasi" menjadi "Rotasi kunci API"', () => {
         />
       </ToastProvider>,
     );
+    fireEvent.click(screen.getByRole('button', { name: /^Detail kunci/ }));
     expect(
       screen.getByLabelText('Rotasi kunci API untuk Kunci Uji'),
     ).toBeInTheDocument();

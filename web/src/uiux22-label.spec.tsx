@@ -279,8 +279,6 @@ describe('B-1125: label kategori filter CLI Inggris menjadi Indonesia, nilai tet
       <CLIFilterToolbar
         mainTab="installed"
         setMainTab={vi.fn()}
-        installedCount={5}
-        totalCount={11}
         searchQuery=""
         setSearchQuery={vi.fn()}
         selectedCategory="all"
@@ -343,23 +341,22 @@ describe('B-1129: label "Target Rule Routing:" menjadi "Target Aturan Perutean:"
 });
 
 describe('B-1132: varian "Kaskade Combo Cerdas" diselaraskan ke "Failover & Kaskade Combo Cerdas"', () => {
-  it('sumber: tooltip + label target memakai prefix kanonis "Failover &"', () => {
+  it('sumber: keterangan mode + label target memakai prefix kanonis "Failover &"', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('title="Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"');
-    expect(src).toContain("title={t('cli.modeComboTitle')}"); expect(kamusId['cli.modeComboTitle']).toBe('Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)');
+    expect(src).toContain("combo: t('cli.modeComboTitle')"); expect(kamusId['cli.modeComboTitle']).toBe('Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)');
     expect(src).not.toContain("'Target Kaskade Combo Cerdas:'");
     expect(src).toContain("{config.mode === 'combo' && t('cli.targetCombo')}"); expect(kamusId['cli.targetCombo']).toBe('Target Failover & Kaskade Combo Cerdas:');
   });
 
-  it('render: kartu combo menampilkan tooltip + label target selaras', () => {
+  it('render: kartu combo menampilkan keterangan mode + label target selaras', () => {
     renderKartu('combo', []);
     bukaKonfigurasi();
     expect(screen.getByText('Target Failover & Kaskade Combo Cerdas:')).toBeInTheDocument();
     expect(screen.queryByText('Target Kaskade Combo Cerdas:')).not.toBeInTheDocument();
-    const tombolCombo = screen.getByRole('button', { name: '3. Combo' });
-    expect(tombolCombo.getAttribute('title')).toBe(
-      'Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)',
-    );
+    expect(
+      screen.getByText('Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)'),
+    ).toBeInTheDocument();
   });
 
   it('penjaga: fallback combo B-1088 di types.ts kini kunci kamus PR-I5 (nilai id identik)', () => {
@@ -491,7 +488,7 @@ const renderKartu = (
   );
 
 const bukaKonfigurasi = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Buka konfigurasi target' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Ubah target/ }));
 };
 
 const PROVIDER: Provider = {

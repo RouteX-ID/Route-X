@@ -1,7 +1,9 @@
-import React from 'react';
-import { KeyRound, Copy, Check, ExternalLink, ShieldAlert, FileCode } from 'lucide-react';
+import React, { useState } from 'react';
+import { KeyRound, Copy, Check, ExternalLink, ShieldAlert } from 'lucide-react';
 import { Button } from '../common/Button';
 import { Checkbox } from '../common/Checkbox';
+import { Drawer } from '../common/Drawer';
+import { kelasSegmen, kelasTrekSegmen } from '../common/kelasSegmen';
 import { Select } from '../common/Select';
 import { formatTanggal } from '../../lib/formatWaktu';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -19,8 +21,10 @@ export interface KunciTerpilih {
 }
 
 export interface SeksiHubungkanPerangkatProps {
+  isOpen: boolean;
+  onClose: () => void;
   modeKunci: 'baru' | 'lama';
-  setModeKunci: (v: 'baru' | 'lama') => void;
+  gantiModeKunci: (v: 'baru' | 'lama') => void;
   namaPerangkat: string;
   setNamaPerangkat: (v: string) => void;
   membuatKunci: boolean;
@@ -46,8 +50,10 @@ export interface SeksiHubungkanPerangkatProps {
 }
 
 export const SeksiHubungkanPerangkat: React.FC<SeksiHubungkanPerangkatProps> = ({
+  isOpen,
+  onClose,
   modeKunci,
-  setModeKunci,
+  gantiModeKunci,
   namaPerangkat,
   setNamaPerangkat,
   membuatKunci,
@@ -72,21 +78,65 @@ export const SeksiHubungkanPerangkat: React.FC<SeksiHubungkanPerangkatProps> = (
   rawDipakai,
 }) => {
   const { t } = useBahasa();
-  // Lipatan wizard "Hubungkan Perangkat Baru" (B-1640): alur
-  // B-1639 utuh: kunci khusus perangkat + peringatan + paket
-  // setup, kini hanya tampil saat dibuka.
+  // Satu cuplikan sekaligus: seluruh katalog perkakas dulu dirender
+  // berderet. Pilihan yang hilang dari katalog jatuh ke perkakas pertama.
+  const [idPerkakas, setIdPerkakas] = useState('');
+  const perkakas = tools.find((x) => x.id === idPerkakas) ?? tools[0] ?? null;
+  const cuplikanPerkakas = perkakas
+    ? getToolCompleteSnippet(
+        perkakas,
+        {
+          mode: 'model_only',
+          target: models[0]?.model_id || perkakas.active_target || '',
+          apiKey: rawDipakai,
+        },
+        models,
+        rawDipakai,
+        publicBaseURL,
+      )
+    : null;
+  const tombolSalin = (teks: string, kunci: string, label: string) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="shrink-0"
+      onClick={() => void handleCopy(teks, kunci)}
+      icon={
+        copiedKey === kunci ? (
+          <Check className="w-3.5 h-3.5 text-emerald-400" />
+        ) : (
+          <Copy className="w-3.5 h-3.5" />
+        )
+      }
+    >
+      {copiedKey === kunci ? t('client.tersalin') : label}
+    </Button>
+  );
+  const LANGKAH = [
+    { id: 'baru', label: t('client.buatKunciBaruDisarankan') },
+    { id: 'lama', label: t('client.pakaiKunciSudahAda') },
+  ] as const;
+
+  // Alur "Hubungkan Perangkat Baru" (B-1639/B-1640): kunci khusus
+  // perangkat + peringatan + paket penyiapan. Tahap 4: hidup di drawer,
+  // jadi daftar kunci tidak lagi terdorong ke bawah.
   return (
-    <div id="wizard-klien" className="space-y-6 scroll-mt-20">
-      {/* Seksi kunci khusus perangkat + peringatan */}
-      <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
-        <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-accent-text" aria-hidden="true" />
-          {t('client.kunciKhususPerangkat')}
-        </h2>
+    <Drawer
+      isOpen={isOpen}
+      // Selama kunci dibuat drawer tidak ditutup: nilai mentahnya hanya
+      // tampil sekali, di sini.
+      onClose={() => {
+        if (!membuatKunci) onClose();
+      }}
+      title={t('client.hubungkanPerangkatBaru')}
+      lebar="lebar"
+    >
+      <section className="space-y-4">
+        <h3 className="text-sm font-semibold text-text-primary">{t('client.kunciKhususPerangkat')}</h3>
 
         <div
-          role="alert"
-          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-start gap-2"
+          role="note"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3 flex items-start gap-2"
         >
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span className="space-y-1">
@@ -97,51 +147,23 @@ export const SeksiHubungkanPerangkat: React.FC<SeksiHubungkanPerangkatProps> = (
             </span>
             <span className="block">
               {t('client.bilaKunciBocor')}
-              {/* B-1673: target sentuh kelas permukaan data
-                  >= 28px (DS-10 A) — dulu tautan sebaris 16px.
-                  Konsolidasi Client: tujuannya kini daftar di
-                  halaman ini sendiri (menu Kunci API dilebur). */}
-              <button
-                type="button"
-                className="underline font-semibold text-amber-200 hover:text-amber-100 inline-flex items-center min-h-[28px] px-1 -my-1 align-middle"
-                onClick={() => {
-                  document
-                    .getElementById('daftar-klien')
-                    ?.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                {t('client.daftarKlienDiBawah')}
-              </button>
-              .
+              {t('client.daftarKlien')}.
             </span>
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={modeKunci === 'baru'}
-            onClick={() => setModeKunci('baru')}
-            className={`text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg font-medium border transition-all ${
-              modeKunci === 'baru'
-                ? 'bg-accent text-white font-bold border-accent'
-                : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
-            }`}
-          >
-            {t('client.buatKunciBaruDisarankan')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={modeKunci === 'lama'}
-            onClick={() => setModeKunci('lama')}
-            className={`text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg font-medium border transition-all ${
-              modeKunci === 'lama'
-                ? 'bg-accent text-white font-bold border-accent'
-                : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
-            }`}
-          >
-            {t('client.pakaiKunciSudahAda')}
-          </button>
+        <div className={`${kelasTrekSegmen} flex-wrap w-fit`} role="group" aria-label={t('client.kunciKhususPerangkat')}>
+          {LANGKAH.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              aria-pressed={modeKunci === l.id}
+              onClick={() => gantiModeKunci(l.id)}
+              className={kelasSegmen(modeKunci === l.id, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
+            >
+              {l.label}
+            </button>
+          ))}
         </div>
 
         {modeKunci === 'baru' ? (
@@ -155,16 +177,15 @@ export const SeksiHubungkanPerangkat: React.FC<SeksiHubungkanPerangkatProps> = (
                   onChange={(e) => setNamaPerangkat(e.target.value)}
                   placeholder={t('client.labelPerangkatPlaceholder')}
                   autoComplete="off"
-                  className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                  className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                 />
               </label>
               <Button
                 variant="primary"
                 onClick={() => void handleBuatKunci()}
                 disabled={membuatKunci || !namaPerangkat.trim()}
-                className="gap-1.5"
+                icon={<KeyRound className="w-3.5 h-3.5" />}
               >
-                <KeyRound className="w-3.5 h-3.5" />
                 {membuatKunci ? t('client.membuat') : t('client.buatKunciPerangkat')}
               </Button>
             </div>
@@ -229,7 +250,7 @@ export const SeksiHubungkanPerangkat: React.FC<SeksiHubungkanPerangkatProps> = (
                   autoComplete="off"
                   onChange={(e) => ubahTempelRaw(e.target.value)}
                   placeholder="sk_..."
-                  className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                  className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
                 />
               </label>
             )}
@@ -240,60 +261,48 @@ export const SeksiHubungkanPerangkat: React.FC<SeksiHubungkanPerangkatProps> = (
         )}
 
         {kunciTerpilih && (
-          <p role="status" className="text-xs text-text-secondary">
-            {t('client.kunciTerpilihPaket')}
-            <strong>{kunciTerpilih.name}</strong>
-            {kunciTerpilih.raw
-              ? t('client.nilaiMentahSiapDisalin')
-              : t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="text-xs text-text-secondary min-w-0">
+              {t('client.kunciTerpilihPaket')}
+              <strong>{kunciTerpilih.name}</strong>
+              {kunciTerpilih.raw
+                ? t('client.nilaiMentahSiapDisalin')
+                : t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })}
+            </p>
+            {kunciTerpilih.raw && tombolSalin(kunciTerpilih.raw, 'kunci-mentah', t('client.salinKunci'))}
+          </div>
         )}
       </section>
 
-      {/* Seksi paket penyiapan — hanya sesudah kunci dipilih/dibuat */}
+      {/* Paket penyiapan — hanya sesudah kunci dipilih/dibuat */}
       {kunciTerpilih && (
-        <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
+        <section className="space-y-4 border-t border-border/60 pt-4 sm:pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2 min-w-0">
-              <FileCode className="w-4 h-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-text-primary min-w-0 break-words">
               {t('client.paketPenyiapanUntuk', { nama: kunciTerpilih.name })}
-            </h2>
+            </h3>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setIsExportModalOpen(true)}
-              className="text-xs gap-1 whitespace-nowrap shrink-0 text-text-muted hover:text-white"
+              icon={<ExternalLink className="w-3.5 h-3.5" />}
+              className="shrink-0"
             >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               {t('client.lihatSkripPenuh')}
             </Button>
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              {t('client.eksporCepatTerminalLaptop')}
-            </h3>
-            <p className="text-xs text-text-secondary">
-              {t('client.jalankanPerintahTerminal')}
-            </p>
-            <div className="flex items-start gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
-              <pre className="text-label font-mono text-accent-text flex-1 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
-                {perintahSatuBaris}
-              </pre>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
-                onClick={() => void handleCopy(perintahSatuBaris, 'laptop-snippet')}
-              >
-                {copiedKey === 'laptop-snippet' ? (
-                  <Check className="w-3.5 h-3.5 text-accent-text" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-                {copiedKey === 'laptop-snippet' ? t('client.tersalin') : t('client.salin')}
-              </Button>
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-label font-medium text-text-muted uppercase tracking-wider">
+                {t('client.eksporCepatTerminalLaptop')}
+              </h4>
+              {tombolSalin(perintahSatuBaris, 'laptop-snippet', t('client.salin'))}
             </div>
+            <p className="text-xs text-text-secondary">{t('client.jalankanPerintahTerminal')}</p>
+            <pre className="text-label font-mono text-text-primary bg-bg-surface-2 rounded-lg p-3 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
+              {perintahSatuBaris}
+            </pre>
             {/* P1 Codex (temuan peninjau PR #55, 6 Des 2026):
                 Codex TIDAK membaca variabel OPENAI_API_BASE —
                 endpoint-nya diatur lewat config.toml (openai_base_url
@@ -331,85 +340,59 @@ export const SeksiHubungkanPerangkat: React.FC<SeksiHubungkanPerangkatProps> = (
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+            <h4 className="text-label font-medium text-text-muted uppercase tracking-wider">
               {t('client.cuplikanPerPerkakas')}
-            </h3>
+            </h4>
             {toolsLoading && <p className="text-xs text-text-muted">{t('client.memuatKatalogPerkakas')}</p>}
-            {!toolsLoading && tools.length === 0 && (
-              <p className="text-xs text-text-muted">
-                {t('client.katalogPerkakasTidakTermuat')}
-              </p>
+            {!toolsLoading && !perkakas && (
+              <p className="text-xs text-text-muted">{t('client.katalogPerkakasTidakTermuat')}</p>
             )}
-            <div className="divide-y divide-border/60">
-              {tools.map((tool) => {
-                const snippet = getToolCompleteSnippet(
-                  tool,
-                  {
-                    mode: 'model_only',
-                    target: models[0]?.model_id || tool.active_target || '',
-                    apiKey: rawDipakai,
-                  },
-                  models,
-                  rawDipakai,
-                  publicBaseURL,
-                );
-                return (
-                  <div key={tool.id} className="py-3 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-xs font-semibold text-text-primary">{tool.name}</h4>
-                      {snippet && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
-                          onClick={() => void handleCopy(snippet, `snippet-${tool.id}`)}
-                        >
-                          {copiedKey === `snippet-${tool.id}` ? (
-                            <Check className="w-3.5 h-3.5 text-accent-text" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                          {copiedKey === `snippet-${tool.id}` ? t('client.tersalin') : t('client.salinCuplikan')}
-                        </Button>
-                      )}
-                    </div>
-                    {snippet ? (
-                      <>
-                        <code className="block text-label font-mono text-accent-text whitespace-nowrap overflow-x-auto select-all">
-                          {snippet.split('\n')[0]}
-                        </code>
-                        {/* Ronde 2 PR #55 temuan #2: perkakas tanpa
-                            permukaan env (env_vars kosong) tetapi
-                            dengan var kunci sendiri — codex,
-                            grok-build — hanya mengekspor kuncinya;
-                            endpoint-nya hidup di berkas konfigurasi
-                            perkakas. Tanpa catatan ini, pengguna
-                            menyalin satu baris kunci dan mengira
-                            perkakas sudah terarah ke gateway,
-                            padahal kunci itu terkirim ke endpoint
-                            bawaan perkakas. */}
-                        {Object.keys(tool.env_vars || {}).length === 0 && tool.env_var_api_key && (
-                          <p className="text-label leading-relaxed text-amber-300/90">
-                            {t('client.perkakasBerkasKonfigurasi')}
-                            {publicBaseURL}/v1
-                            {t('client.perkakasBerkasKonfigurasi2')}
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <p className="text-label text-text-muted">
-                        {t('client.perkakasTanpaVariabelLingkungan')}
+            {perkakas && (
+              <>
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Select
+                      value={perkakas.id}
+                      onChange={setIdPerkakas}
+                      searchable={tools.length > 8}
+                      aria-label={t('client.pilihPerkakasAria')}
+                      options={tools.map((x) => ({ value: x.id, label: x.name }))}
+                    />
+                  </div>
+                  {cuplikanPerkakas &&
+                    tombolSalin(cuplikanPerkakas, `snippet-${perkakas.id}`, t('client.salinCuplikan'))}
+                </div>
+                {cuplikanPerkakas ? (
+                  <>
+                    <pre className="text-label font-mono text-text-primary bg-bg-surface-2 rounded-lg p-3 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
+                      {cuplikanPerkakas}
+                    </pre>
+                    {/* Ronde 2 PR #55 temuan #2: perkakas tanpa
+                        permukaan env tetapi dengan var kunci sendiri
+                        (codex, grok-build) hanya mengekspor kuncinya;
+                        endpoint-nya hidup di berkas konfigurasi. Tanpa
+                        catatan ini kunci terkirim ke endpoint bawaan
+                        perkakas. */}
+                    {Object.keys(perkakas.env_vars || {}).length === 0 && perkakas.env_var_api_key && (
+                      <p className="text-label leading-relaxed text-amber-300/90">
+                        {t('client.perkakasBerkasKonfigurasi')}
                         {publicBaseURL}/v1
-                        {t('client.perkakasTanpaVariabelLingkungan2')}
+                        {t('client.perkakasBerkasKonfigurasi2')}
                       </p>
                     )}
-                  </div>
-                );
-              })}
-            </div>
+                  </>
+                ) : (
+                  <p className="text-label text-text-muted">
+                    {t('client.perkakasTanpaVariabelLingkungan')}
+                    {publicBaseURL}/v1
+                    {t('client.perkakasTanpaVariabelLingkungan2')}
+                  </p>
+                )}
+              </>
+            )}
           </div>
         </section>
       )}
-    </div>
+    </Drawer>
   );
 };

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ToastProvider } from './context/ToastContext';
 import { APIKeyScopeDrawer } from './components/apikeys/APIKeyScopeDrawer';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
@@ -392,6 +392,7 @@ describe('B-1166: "scope" di aria-label kartu kunci API', () => {
         />
       </ToastProvider>,
     );
+    fireEvent.click(screen.getByRole('button', { name: /^Detail kunci/ }));
     expect(
       screen.getByRole('button', {
         name: 'Konfigurasi cakupan model untuk Kunci Uji',

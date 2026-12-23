@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { CLIEnvBanner } from './components/cli/CLIEnvBanner';
+import { PanduanShellCli } from './components/cli/PanduanShellCli';
 import { CLIToolCard } from './components/cli/CLIToolCard';
 import { aturBahasaAktif } from './lib/bahasa/inti';
 import type { CLITool } from './types';
@@ -28,13 +28,13 @@ const TOOL: CLITool = {
 
 const renderBanner = () =>
   render(
-    <CLIEnvBanner
-      installedCount={1}
-      totalCount={2}
-      publicBaseURL="https://gateway.example.test"
+    <PanduanShellCli
+      isOpen
+      onClose={vi.fn()}
+      publicBaseURL="https://contoh.invalid"
       copiedKey={null}
       onCopy={vi.fn()}
-      onOpenExportModal={vi.fn()}
+      onBukaSkrip={vi.fn()}
     />,
   );
 
@@ -76,8 +76,8 @@ afterEach(() => {
 describe('CL05 (B-1952) — banner pemuatan-otomatis bersyarat', () => {
   it('ID: status belum diperiksa + aktivasi manual, tanpa klaim sudah terpasang', () => {
     aturBahasaAktif('id');
-    const { container } = renderBanner();
-    const teks = container.textContent ?? '';
+    renderBanner();
+    const teks = screen.getByRole('dialog').textContent ?? '';
     expect(teks).toContain('belum diperiksa');
     expect(teks).toContain('Jika');
     expect(teks).toContain('aktifkan manual');
@@ -88,8 +88,8 @@ describe('CL05 (B-1952) — banner pemuatan-otomatis bersyarat', () => {
 
   it('EN: not checked + manual activation, no already-installed claim', () => {
     aturBahasaAktif('en');
-    const { container } = renderBanner();
-    const teks = container.textContent ?? '';
+    renderBanner();
+    const teks = screen.getByRole('dialog').textContent ?? '';
     expect(teks).toContain('has not been checked');
     expect(teks).toContain('If');
     expect(teks).toContain('activate it manually');

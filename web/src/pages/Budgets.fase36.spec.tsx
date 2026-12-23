@@ -69,7 +69,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: vi.fn(async () => ({ id: 'b-baru' })),
         reset: (id: string) => mockResetBudget(id),
         toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
@@ -136,7 +136,7 @@ async function jadikanSumberBasi(sumber: 'budgets' | 'limits') {
   } else {
     mockListRateLimits.mockRejectedValue(new Error('daftar limits 502'));
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan anggaran' }));
+  fireEvent.click(screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ }));
   expect(mockToggleBudget).toHaveBeenCalledTimes(1);
   // Reload sesudah toggle wajib benar-benar sudah dicoba (panggilan
   // daftar ke-2) sebelum keadaan basi dinilai — sinkronisasi pada
@@ -177,12 +177,13 @@ describe('Budgets — sensus gerbang aksi destruktif per sumber (B-713)', () => 
     // Keadaan basi menetap sesudah banner tampil (ref penanda
     // "pernah ada" diisi effect) — tunggu menetapnya, jangan
     // berlomba dengan flush effect di mesin lambat.
+    fireEvent.click(screen.getAllByRole('button', { name: /^Detail anggaran/ })[0]);
     const reset = screen.getByRole('button', { name: /Setel Ulang Periode/ });
     await waitFor(() => expect(reset).toBeDisabled(), { timeout: TUNGGU_MENETAP_MS });
     fireEvent.click(reset);
     expect(mockResetBudget).not.toHaveBeenCalled();
 
-    const hapus = screen.getByRole('button', { name: 'Hapus anggaran' });
+    const hapus = screen.getByRole('button', { name: 'Hapus Anggaran' });
     await waitFor(() => expect(hapus).toBeDisabled(), { timeout: TUNGGU_MENETAP_MS });
     fireEvent.click(hapus);
     expect(mockDeleteBudget).not.toHaveBeenCalled();
@@ -192,19 +193,20 @@ describe('Budgets — sensus gerbang aksi destruktif per sumber (B-713)', () => 
     await jadikanSumberBasi('budgets');
 
     fireEvent.click(screen.getByRole('tab', { name: /Batas Laju Trafik/ }));
-    const hapusLimit = await screen.findByRole('button', { name: 'Hapus batas' });
+    const hapusLimit = await screen.findByRole('button', { name: /^Hapus batas/ });
     expect(hapusLimit).not.toBeDisabled();
   });
 
   it('limits basi → Hapus batas TERKUNCI dan tidak menulis; Reset/Hapus anggaran tetap aktif', async () => {
     await jadikanSumberBasi('limits');
 
+    fireEvent.click(screen.getAllByRole('button', { name: /^Detail anggaran/ })[0]);
     const reset = screen.getByRole('button', { name: /Setel Ulang Periode/ });
     expect(reset).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Hapus anggaran' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hapus Anggaran' })).not.toBeDisabled();
 
     fireEvent.click(screen.getByRole('tab', { name: /Batas Laju Trafik/ }));
-    const hapusLimit = await screen.findByRole('button', { name: 'Hapus batas' });
+    const hapusLimit = await screen.findByRole('button', { name: /^Hapus batas/ });
     await waitFor(() => expect(hapusLimit).toBeDisabled(), { timeout: TUNGGU_MENETAP_MS });
     fireEvent.click(hapusLimit);
     expect(mockDeleteLimit).not.toHaveBeenCalled();
@@ -213,10 +215,11 @@ describe('Budgets — sensus gerbang aksi destruktif per sumber (B-713)', () => 
   it('semua sumber segar → Setel Ulang/Hapus anggaran dan Hapus batas aktif', async () => {
     renderHalaman();
     expect(await screen.findByText('Anggaran-W23')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Detail anggaran/ })[0]);
     expect(screen.getByRole('button', { name: /Setel Ulang Periode/ })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Hapus anggaran' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hapus Anggaran' })).not.toBeDisabled();
 
     fireEvent.click(screen.getByRole('tab', { name: /Batas Laju Trafik/ }));
-    expect(await screen.findByRole('button', { name: 'Hapus batas' })).not.toBeDisabled();
+    expect(await screen.findByRole('button', { name: /^Hapus batas/ })).not.toBeDisabled();
   });
 });

@@ -57,7 +57,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: vi.fn(async () => ({})),
         reset: vi.fn(async () => ({})),
         toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
@@ -102,7 +102,7 @@ describe('Budgets — penjaga pending toggle anggaran (B-984)', () => {
     mockToggleBudget.mockImplementation(() => promise);
     renderBudgets(<Budgets />);
 
-    const tombol = await screen.findByRole('button', { name: 'Nonaktifkan anggaran' });
+    const tombol = await screen.findByRole('switch', { name: /^Nonaktifkan anggaran/ });
     fireEvent.click(tombol);
     expect(mockToggleBudget).toHaveBeenCalledTimes(1);
     expect(mockToggleBudget).toHaveBeenCalledWith('b-1', false);
@@ -116,7 +116,7 @@ describe('Budgets — penjaga pending toggle anggaran (B-984)', () => {
     // mengangkat isLoading) — raih tombol segar, bukan referensi
     // lama yang sudah terlepas dari DOM.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Nonaktifkan anggaran' })).not.toBeDisabled();
+      expect(screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ })).not.toBeDisabled();
     });
   });
 });

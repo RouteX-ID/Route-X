@@ -138,7 +138,7 @@ vi.mock('../api/client', async () => {
           restore: vi.fn(async () => ({ status: 'ok' })),
         },
       },
-      budgets: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})), reset: vi.fn(), toggle: vi.fn(), delete: vi.fn() },
+      budgets: { listAll: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})), reset: vi.fn(), toggle: vi.fn(), delete: vi.fn() },
       rateLimits: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => null), delete: vi.fn() },
       apiKeys: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
       models: { listAll: vi.fn(async () => ({ items: MOCK_MODELS })), list: vi.fn(async () => ({ items: MOCK_MODELS })) },

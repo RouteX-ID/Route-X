@@ -78,7 +78,7 @@ const renderKartu = (mode: ToolConfig['mode'], dynamicComboOptions: Array<{ valu
   );
 
 const bukaKonfigurasi = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Buka konfigurasi target' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Ubah target/ }));
 };
 
 // Aturan combo tanpa pipeline/model dan tanpa deskripsi bersih:
@@ -159,7 +159,6 @@ describe('B-1086: "Tier 2 (Flagship)" + "model flagship" menjadi "Unggulan"', ()
     expect(src).not.toContain('Tier 2 (Flagship)');
     expect(src).not.toContain('Tier 2 (Unggulan)');
     expect(src).not.toContain('Tier 1 (Cepat)');
-    expect(src).toContain("config.target || t('cli.comboTerpilih')"); expect(kamusId['cli.comboTerpilih']).toBe('Combo terpilih');
   });
 
   it('QuickStartGuide: kedua "model flagship" hilang, "model unggulan" tampil', () => {
@@ -179,20 +178,12 @@ describe('B-1086: "Tier 2 (Flagship)" + "model flagship" menjadi "Unggulan"', ()
   });
 });
 
-describe('B-1087: "Alur Cascade:" menjadi "Alur Kaskade:" ("Auto-Failover" tetap)', () => {
-  it('sumber: label berubah, glos "Auto-Failover" di sampingnya tetap', () => {
-    const src = baca('components/cli/CLIToolCard.tsx');
-    expect(src).not.toContain('<span>Alur Cascade:</span>');
-    expect(src).toContain("<span>{t('cli.alurKaskade')}</span>"); expect(kamusId['cli.alurKaskade']).toBe('Alur Kaskade:');
-    expect(src).toContain('>Auto-Failover<');
-  });
-
-  it('render: diagram kaskade menampilkan "Alur Kaskade:" + "Auto-Failover"', () => {
+describe('B-1087: diagram "Alur Kaskade" dibuang (tahap 4)', () => {
+  it('drawer combo menampilkan pilihan aturan tanpa diagram hias', () => {
     renderKartu('combo', [{ value: 'hemat', label: 'Aturan Hemat (hemat)', description: 'Aturan Kaskade Combo Cerdas' }]);
     bukaKonfigurasi();
-    expect(screen.getByText('Alur Kaskade:')).toBeInTheDocument();
-    expect(screen.getByText('Auto-Failover')).toBeInTheDocument();
-    expect(screen.queryByText('Alur Cascade:')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Alur (Cascade|Kaskade):/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Auto-Failover')).not.toBeInTheDocument();
   });
 });
 

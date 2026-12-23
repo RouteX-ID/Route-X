@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { CLIIntegrations } from './CLIIntegrations';
 import type { CLIDetectedResponse, Model, RoutingRule } from '../types';
 
@@ -32,6 +32,9 @@ const MOCK_RULES: RoutingRule[] = [
   {
     id: 'r-w23',
     name: 'aturan-w23',
+    // Beralias agar juga menjadi pilihan mode combo: target kosong kini
+    // mengunci Terapkan dengan sendirinya (tahap 4).
+    virtual_alias: 'combo-w23',
     description: '',
     priority: 10,
     match_capabilities: [],
@@ -131,7 +134,7 @@ function klikPindaiUlang() {
 }
 
 async function bukaKonfigurasi() {
-  fireEvent.click(await screen.findByRole('button', { name: /Buka konfigurasi target/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Ubah target/ }));
 }
 
 // Tabel sensus: mode × sumber yang gagal → Terapkan terkunci?
@@ -180,7 +183,7 @@ describe('CLIIntegrations — sensus gerbang Terapkan per mode × sumber (B-712)
       if (baris.teksKartu) {
         expect(await screen.findByText(baris.teksKartu)).toBeInTheDocument();
       }
-      const terapkan = screen.getByRole('button', { name: /Terapkan ke CLI/ });
+      const terapkan = within(screen.getByRole('dialog')).getByRole('button', { name: /Terapkan ke CLI/ });
       if (baris.terkunci) {
         expect(terapkan).toBeDisabled();
         fireEvent.click(terapkan);

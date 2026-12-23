@@ -108,8 +108,6 @@ describe('B-1633 — input-ringkas pada bilah pencarian/filter daftar lain', () 
       <CLIFilterToolbar
         mainTab="all"
         setMainTab={vi.fn()}
-        installedCount={0}
-        totalCount={11}
         searchQuery=""
         setSearchQuery={vi.fn()}
         selectedCategory="semua"

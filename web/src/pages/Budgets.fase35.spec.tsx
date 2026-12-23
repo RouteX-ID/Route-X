@@ -65,7 +65,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: vi.fn(async () => ({ id: 'b-baru' })),
         reset: vi.fn(async () => ({ success: true })),
         toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
@@ -139,7 +139,7 @@ describe('Budgets — gerbang toggle atas sumber utama basi (B-691)', () => {
     // Toggle pertama berhasil → loadData ulang → daftar
     // anggaran gagal: kartu lama menjadi basi.
     mockListBudgets.mockRejectedValue(new Error('daftar anggaran 502'));
-    fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan anggaran' }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ }));
     expect(mockToggleBudget).toHaveBeenCalledTimes(1);
     // B-738: sinkronisasi pada MEKANISME muat ulang (panggilan
     // daftar ke-2 sudah dicoba), bukan pada banner — banner
@@ -150,7 +150,7 @@ describe('Budgets — gerbang toggle atas sumber utama basi (B-691)', () => {
       await screen.findByText(/data terakhir yang berhasil dimuat/, {}, { timeout: TUNGGU_MENETAP_MS }),
     ).toBeInTheDocument();
 
-    const toggle = screen.getByRole('button', { name: 'Nonaktifkan anggaran' });
+    const toggle = screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ });
     // Keadaan basi menetap sesudah banner tampil (ref penanda
     // diisi effect) — tunggu menetapnya, jangan berlomba.
     // B-760: timeout eksplisit (lihat TUNGGU_MENETAP_MS).
@@ -172,13 +172,19 @@ describe('Budgets — gerbang toggle atas sumber utama basi (B-691)', () => {
     // toggle anggaran TIDAK boleh membeku karena kegagalan
     // sumber lain — daftar anggarannya sendiri termuat segar.
     mockListRateLimits.mockRejectedValue(new Error('daftar limits 502'));
-    fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan anggaran' }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ }));
     expect(mockToggleBudget).toHaveBeenCalledTimes(1);
     // B-738: tunggu muat ulang benar-benar dicoba (panggilan
-    // daftar limits ke-2), lalu QueryError memuat pesan limits.
+    // daftar limits ke-2), lalu gerbang aksi anggaran lepas.
     await waitFor(() => expect(mockListRateLimits).toHaveBeenCalledTimes(2), { timeout: TUNGGU_MENETAP_MS });
-    expect(await screen.findByText(/daftar limits 502/, {}, { timeout: TUNGGU_MENETAP_MS })).toBeInTheDocument();
     expect(screen.getByText('Anggaran-W22')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nonaktifkan anggaran' })).not.toBeDisabled();
+    await waitFor(
+      () => expect(screen.getByRole('switch', { name: /^Nonaktifkan anggaran/ })).not.toBeDisabled(),
+      { timeout: TUNGGU_MENETAP_MS },
+    );
+    // Tahap 4: galat limits tampil di tab Batas Laju, bukan di sini.
+    expect(screen.queryByText(/daftar limits 502/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Batas Laju Trafik/ }));
+    expect(await screen.findByText(/daftar limits 502/, {}, { timeout: TUNGGU_MENETAP_MS })).toBeInTheDocument();
   });
 });

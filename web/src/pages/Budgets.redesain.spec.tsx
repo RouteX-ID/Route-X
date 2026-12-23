@@ -33,7 +33,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: vi.fn(),
         reset: vi.fn(),
         toggle: vi.fn(),
@@ -167,14 +167,17 @@ describe('Budgets — PenandaDataTerakhir terikat tab aktif (ronde 1 Neon PR #71
     // Picu muat ulang saat sumber limits gagal: toggle anggaran
     // memanggil loadData; daftar limits lama bertahan (basi).
     mockListRateLimits.mockRejectedValue(new Error('limits tidak terjangkau'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan anggaran' }));
-    await screen.findByText(/limits tidak terjangkau/);
+    fireEvent.click(await screen.findByRole('switch', { name: /^Nonaktifkan anggaran/ }));
+    await waitFor(() => expect(mockListRateLimits).toHaveBeenCalledTimes(2));
 
-    // Tab budgets segar: penanda tidak boleh tampil di atasnya.
+    // Tahap 4: galat tampil di tab pemilik sumbernya saja. Tab budgets
+    // segar: galat limits maupun penanda tidak boleh tampil di atasnya.
+    expect(screen.queryByText(/limits tidak terjangkau/)).not.toBeInTheDocument();
     expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
     // Daftar limits lama masih tampil + galat → penanda wajib ada.
+    expect(await screen.findByText(/limits tidak terjangkau/)).toBeInTheDocument();
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
   });
 
@@ -185,7 +188,7 @@ describe('Budgets — PenandaDataTerakhir terikat tab aktif (ronde 1 Neon PR #71
 
     await screen.findByText('Anggaran Uji');
     mockListBudgets.mockRejectedValue(new Error('anggaran tidak terjangkau'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan anggaran' }));
+    fireEvent.click(await screen.findByRole('switch', { name: /^Nonaktifkan anggaran/ }));
     await screen.findByText(/anggaran tidak terjangkau/);
 
     // Tab budgets basi: penanda wajib tampil di atas daftar lama.

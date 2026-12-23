@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Key, Eye, EyeOff } from 'lucide-react';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
@@ -6,6 +6,7 @@ import type { APIKey } from '../../types';
 import { useToast } from '../../context/ToastContext';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { statusKlien, type StatusKlien } from '../../lib/statusKunci';
 
 export interface CLIApiKeyToolbarProps {
   userApiKey: string;
@@ -14,6 +15,17 @@ export interface CLIApiKeyToolbarProps {
   setShowGlobalKey: (show: boolean) => void;
   registeredKeys: APIKey[];
 }
+
+// Kunci yang tampil sebelum operator meminta selebihnya: daftar kunci
+// bisa ratusan, dan bilah ini hanya jalan pintas.
+const BATAS_KUNCI_TAMPIL = 6;
+
+const LABEL_STATUS: Record<StatusKlien, KunciBahasa> = {
+  Aktif: 'cli.statusAktif',
+  Nonaktif: 'cli.statusNonaktif',
+  Dicabut: 'cli.statusDicabut',
+  Kedaluwarsa: 'cli.statusKedaluwarsa',
+};
 
 export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
   userApiKey,
@@ -24,6 +36,13 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
 }) => {
   const { toast } = useToast();
   const { t } = useBahasa();
+  const [semuaTampil, setSemuaTampil] = useState(false);
+  // Kunci aktif lebih dulu: hanya kunci aktif yang bisa dipakai di sini.
+  const kunciTerurut = [...registeredKeys].sort(
+    (a, b) => Number(statusKlien(b) === 'Aktif') - Number(statusKlien(a) === 'Aktif'),
+  );
+  const kunciTampil = semuaTampil ? kunciTerurut : kunciTerurut.slice(0, BATAS_KUNCI_TAMPIL);
+  const tersembunyi = kunciTerurut.length - kunciTampil.length;
 
   const handleKeyChange = (val: string) => {
     setUserApiKey(val);
@@ -40,25 +59,19 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
   };
 
   return (
-    <div className="bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60 space-y-3">
+    <div className="bg-bg-surface-1/40 p-3 sm:p-5 rounded-xl border border-border/60 space-y-3">
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-accent/10 text-accent-text flex-shrink-0">
-            <Key className="w-4 h-4" />
-          </div>
           <div>
             {/* B-880 (konvensi B-865): judul panel/kartu = h3. */}
-            <h3 className="text-xs font-bold text-text-primary flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-text-primary flex flex-wrap items-center gap-2">
               {t('cli.kunciApiUntukCli')}
-              <Badge variant={userApiKey ? 'lime' : 'neutral'}>
+              <Badge variant="neutral">
                 {userApiKey ? t('cli.kunciTerpasang') : t('cli.belumDiisi')}
               </Badge>
             </h3>
-            <p className="text-label text-text-muted">
-              {t('cli.kunciDipakaiUji')}
-            </p>
-            <p className="text-label text-text-muted">
-              {t('cli.kunciHanyaSesiTab')}
+            <p className="mt-1 text-label text-text-muted">
+              {t('cli.kunciDipakaiUji')} {t('cli.kunciHanyaSesiTab')}
             </p>
           </div>
         </div>
@@ -72,14 +85,13 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               placeholder="sk_..."
               value={userApiKey}
               onChange={(e) => handleKeyChange(e.target.value.trim())}
-              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-12 sm:pr-8"
+              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-12 sm:pointer-fine:pr-8"
             />
             <button
               type="button"
               onClick={() => setShowGlobalKey(!showGlobalKey)}
               aria-pressed={showGlobalKey}
-              className="absolute right-[1px] top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
-              title={showGlobalKey ? t('cli.sembunyikan') : t('cli.tampilkan')}
+              className="absolute right-[1px] top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 sm:pointer-fine:h-7 sm:pointer-fine:w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
               aria-label={showGlobalKey ? t('cli.sembunyikanKunciApi') : t('cli.tampilkanKunciApi')}
             >
               {showGlobalKey ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -90,8 +102,8 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               variant="ghost"
               size="sm"
               onClick={handleClearKey}
-              className="text-xs min-h-[44px] sm:min-h-[38px] text-text-muted hover:text-red-400"
-              title={t('cli.kosongkanKunciTersimpan')}
+              className="text-xs min-h-[44px] sm:pointer-fine:min-h-[38px] text-text-muted"
+              aria-label={t('cli.kosongkanKunciTersimpan')}
             >
               {t('cli.hapus')}
             </Button>
@@ -103,32 +115,14 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
       {registeredKeys.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border text-label">
           <span className="text-text-muted flex items-center gap-1 font-medium">
-            <Key className="w-3 h-3 text-accent-text" /> {t('cli.kunciTerdaftarDiSistem')}
+            <Key className="w-3 h-3" aria-hidden="true" /> {t('cli.kunciTerdaftarDiSistem')}
           </span>
-          {registeredKeys.map((k) => {
-            // B-1673: status kunci diturunkan PERSIS seperti
-            // statusKlien di halaman Client (status tersimpan
-            // active|disabled|revoked; "Kedaluwarsa" turunan dari
-            // expires_at lampau). Sebelumnya SEMUA kunci — termasuk
-            // yang sudah dicabut — tampil sebagai chip aktif dan
-            // toast mengklaimnya "berstatus aktif"; kini chip
-            // non-Aktif redup + berlabel status dan kliknya
-            // menjelaskan keadaan sebenarnya.
-            const statusChip: 'Aktif' | 'Nonaktif' | 'Dicabut' | 'Kedaluwarsa' =
-              k.status === 'revoked' || k.revoked_at
-                ? 'Dicabut'
-                : k.expires_at && new Date(k.expires_at).getTime() <= Date.now()
-                  ? 'Kedaluwarsa'
-                  : !k.enabled || k.status === 'disabled'
-                    ? 'Nonaktif'
-                    : 'Aktif';
-            const kunciStatusChip: Record<typeof statusChip, KunciBahasa> = {
-              Aktif: 'cli.statusAktif',
-              Nonaktif: 'cli.statusNonaktif',
-              Dicabut: 'cli.statusDicabut',
-              Kedaluwarsa: 'cli.statusKedaluwarsa',
-            };
-            const labelStatus = statusChip === 'Aktif' ? null : t(kunciStatusChip[statusChip]);
+          {kunciTampil.map((k) => {
+            // B-1673: chip non-Aktif redup + berlabel status, dan
+            // kliknya menjelaskan keadaan sebenarnya. Status dari
+            // lib/statusKunci — sumber yang sama dengan halaman Kunci API.
+            const statusChip = statusKlien(k);
+            const labelStatus = statusChip === 'Aktif' ? null : t(LABEL_STATUS[statusChip]);
             const dicabut = statusChip === 'Dicabut';
             const kedaluwarsa = statusChip === 'Kedaluwarsa';
             const nonaktif = statusChip === 'Nonaktif';
@@ -167,16 +161,11 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                     );
                   }
                 }}
-                className={`group px-2.5 py-0.5 min-h-[44px] sm:min-h-[28px] rounded text-label font-mono border transition-colors flex items-center gap-1 ${
+                className={`group px-2.5 py-0.5 min-h-[44px] sm:pointer-fine:min-h-[28px] rounded text-label font-mono border transition-colors flex items-center gap-1 ${
                   labelStatus
                     ? 'bg-bg-surface-2/50 text-text-muted border-border/60 hover:text-text-secondary'
                     : 'bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border-border'
                 }`}
-                title={
-                  labelStatus
-                    ? t('cli.kunciBerstatusTitle', { nama: k.name, status: labelStatus.toLowerCase() })
-                    : t('cli.gunakanKunciTitle', { nama: k.name })
-                }
               >
                 <span className={`font-medium ${labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-primary group-hover:text-white'}`}>{k.name}</span>
                 <span className={labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-secondary group-hover:text-white'}>({k.masked_key})</span>
@@ -196,6 +185,16 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               </button>
             );
           })}
+          {(tersembunyi > 0 || semuaTampil) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={semuaTampil}
+              onClick={() => setSemuaTampil((v) => !v)}
+            >
+              {semuaTampil ? t('cli.ringkasKunci') : t('cli.kunciLainnya', { jumlah: tersembunyi })}
+            </Button>
+          )}
         </div>
       )}
     </div>

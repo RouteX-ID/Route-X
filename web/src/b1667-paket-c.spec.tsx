@@ -16,20 +16,11 @@ describe('B-1667: CTA Tambah Parameter tidak ganda (pola B-1665)', () => {
 });
 
 describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
-  it('CLIToolCard: salin perintah, Ubah, mode, dan input kunci berlantai 28px', () => {
+  it('CLIToolCard: tombol aksi, segmen mode, dan input kunci berlantai 44px sentuh (tahap 4)', () => {
     const s = baca('components/cli/CLIToolCard.tsx');
-    // B-1673: tombol salin ikon di kotak perintah CLIToolCard
-    // DIHAPUS (satu kontrol salin per kartu) — asersi lantainya
-    // dicabut dari sini; penguncinya kini di b1673-paket-demo.spec.
-    expect(s).toContain('gap-1 min-h-[28px] text-label text-text-muted');
-    expect(s.match(/min-h-\[28px\] rounded font-medium/g)).toHaveLength(3);
-    // B-1833 (8 Des 2026, disposisi Neon ronde 1 PR #77): input kunci
-    // per-tool naik dari lantai 28px ke 44px ponsel / 38px desktop
-    // (kontrol formulir, Standar Tata Letak baris 12) agar tombol mata
-    // 44px tidak meluap keluar kotak input.
-    expect(s).toContain('py-1 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary');
-    // Blok pratinjau Alur Kaskade adalah teks penjelasan UI → 11px.
-    expect(s).toContain('border-border text-label font-mono space-y-1');
+    expect(s).not.toContain('min-h-[28px]');
+    expect(s).toContain("'min-h-[44px] sm:pointer-fine:min-h-[30px]'");
+    expect(s).toContain('py-1 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs text-text-primary');
   });
 
   it('CacheTab: input TTL berlantai 44px ponsel / 38px desktop (B-1686 menggantikan lantai 28px)', () => {
@@ -102,11 +93,7 @@ describe('B-1667: elipsis Log Audit + tab Pengaturan + Anggaran', () => {
     );
   });
 
-  it('tab Anggaran gap-2 semua lebar (B-1901 jarak antar-target 8px)', () => {
-    // Tahap 2 Pantau: Anggaran (Akses) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    expect(baca('pages/Budgets.tsx')).toContain(
-      'border-b border-border/80 gap-2" role="tablist"',
-    );
+  it('tab Anggaran memakai trek segmen bersama dan membungkus di layar sempit (tahap 4 Akses)', () => {
+    expect(baca('pages/Budgets.tsx')).toContain('${kelasTrekSegmen} flex-wrap w-fit`} role="tablist"');
   });
 });

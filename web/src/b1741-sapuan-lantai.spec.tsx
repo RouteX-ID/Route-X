@@ -26,16 +26,9 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
     expect(hitung(s, 'w-4 h-4 shrink-0 text-text-muted')).toBeGreaterThanOrEqual(2);
   });
 
-  it('B-1742: ikon CLIEnvBanner shrink-0 + baris header gap-2', () => {
-    const s = baca('components/cli/CLIEnvBanner.tsx');
-    expect(s).toContain('w-3.5 h-3.5 shrink-0 text-accent-text');
-    expect(s).toContain('w-3.5 h-3.5 shrink-0"');
-    expect(s).toContain('flex items-center justify-between gap-2 mb-2');
-  });
-
   it('B-1743: CLIApiKeyToolbar berlantai formulir desktop 38px', () => {
     const s = baca('components/cli/CLIApiKeyToolbar.tsx');
-    expect(hitung(s, 'min-h-[44px] sm:min-h-[38px]')).toBe(2);
+    expect(hitung(s, 'min-h-[44px] sm:pointer-fine:min-h-[38px]')).toBe(2);
     expect(s).not.toContain('sm:min-h-[36px]');
   });
 
@@ -118,9 +111,6 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
     );
     // InfoBanner: tombol Detail tidak melar setinggi isi detail.
     expect(baca('components/common/InfoBanner.tsx')).toContain('shrink-0 self-start inline-flex');
-    // CLIEnvBanner: h-7 kontradiktif dengan min-h Button size sm
-    // dibuang dari kedua tombol.
-    expect(baca('components/cli/CLIEnvBanner.tsx')).not.toContain('h-7');
   });
 
   it('Ronde 5 PR #56: ComboBuilder memakai InputBilangan, tanpa <input type="number"> mentah', () => {

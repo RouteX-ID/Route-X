@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { CLIToolCard } from './CLIToolCard';
 import { getToolCompleteSnippet } from './types';
 import type { CLITool, Model } from '../../types';
@@ -73,8 +73,9 @@ const renderKartu = (tool: CLITool) =>
     />,
   );
 
-const tombolSalinSnippetBawah = () =>
-  screen.queryByTitle('Salin variabel lingkungan terminal lengkap');
+const tombolSalinSnippet = () => screen.queryByRole('button', { name: /^Salin variabel lingkungan/ });
+// Tahap 4: cuplikan + tombol salinnya ada di drawer pengaturan.
+const bukaPengaturan = () => fireEvent.click(screen.getByRole('button', { name: /^Ubah target/ }));
 
 describe('B-1586 — getToolCompleteSnippet per kategori permukaan env', () => {
   it('opencode (env kosong, tanpa var kunci) menghasilkan snippet kosong', () => {
@@ -135,26 +136,27 @@ describe('B-1586 — kartu tool tanpa permukaan env', () => {
     ['cline', 'Cline CLI'],
   ])('%s: tanpa kotak snippet, tanpa tombol salin snippet, Terapkan tetap ada', (id, name) => {
     renderKartu(buatTool({ id, name }));
+    expect(screen.getByRole('button', { name: /Terapkan ke CLI/ })).toBeInTheDocument();
+    bukaPengaturan();
     // Kotak snippet 1-baris di muka kartu hilang (tombol salinnya
     // ber-aria-label "Salin perintah untuk <nama>").
     expect(screen.queryByRole('button', { name: `Salin perintah untuk ${name}` })).not.toBeInTheDocument();
     // Tombol "Salin" snippet di deret aksi bawah hilang.
-    expect(tombolSalinSnippetBawah()).not.toBeInTheDocument();
+    expect(tombolSalinSnippet()).not.toBeInTheDocument();
     // Tidak ada teks fallback OPENAI_API_KEY yang dirender kartu.
     expect(screen.queryByText(/export OPENAI_API_KEY/)).not.toBeInTheDocument();
-    // Jalur berkas tetap ditawarkan persis seperti sekarang.
-    expect(screen.getByRole('button', { name: /Terapkan ke CLI/ })).toBeInTheDocument();
   });
 
   it('codex: kotak snippet tetap tampil berisi var kuncinya; salin lewat tombol bar aksi', () => {
     renderKartu(buatTool({ id: 'codex', name: 'OpenAI Codex CLI', env_var_api_key: 'OPENAI_API_KEY' }));
+    bukaPengaturan();
     // B-1673: tombol salin ikon di dalam kotak DIHAPUS (dulu dua
     // kontrol salin per kartu); satu-satunya jalur salin adalah
     // tombol "Salin" bar aksi di bawah.
     expect(
       screen.queryByRole('button', { name: 'Salin perintah untuk OpenAI Codex CLI' }),
     ).not.toBeInTheDocument();
-    expect(tombolSalinSnippetBawah()).toBeInTheDocument();
+    expect(tombolSalinSnippet()).toBeInTheDocument();
     expect(screen.getByText(/export OPENAI_API_KEY=/)).toBeInTheDocument();
   });
 
@@ -167,10 +169,11 @@ describe('B-1586 — kartu tool tanpa permukaan env', () => {
         env_var_api_key: 'ANTHROPIC_API_KEY',
       }),
     );
+    bukaPengaturan();
     // B-1673: sama seperti codex — ikon salin kotak tiada, tombol
     // bar aksi adalah satu-satunya kontrol salin.
     expect(screen.queryByRole('button', { name: 'Salin perintah untuk Claude Code' })).not.toBeInTheDocument();
-    expect(tombolSalinSnippetBawah()).toBeInTheDocument();
-    expect(screen.getByText(`export ANTHROPIC_BASE_URL='${BASE_URL}'`)).toBeInTheDocument();
+    expect(tombolSalinSnippet()).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`export ANTHROPIC_BASE_URL='${BASE_URL}'`))).toBeInTheDocument();
   });
 });

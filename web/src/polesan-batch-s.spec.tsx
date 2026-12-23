@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -213,6 +214,7 @@ describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
   it('menonaktifkan meminta konfirmasi SEBELUM PUT; Ya -> PUT terkirim', async () => {
     mockKeysList.mockResolvedValue({ items: [buatKunci({})] });
     renderKunci();
+    await bukaDetailKunci();
     fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan kunci API Kunci Uji' }));
     expect(await screen.findByText('Nonaktifkan Klien?')).toBeTruthy();
     expect(mockToggle).not.toHaveBeenCalled();
@@ -224,6 +226,7 @@ describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
   it('membatalkan dialog tidak mengirim PUT', async () => {
     mockKeysList.mockResolvedValue({ items: [buatKunci({})] });
     renderKunci();
+    await bukaDetailKunci();
     fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan kunci API Kunci Uji' }));
     expect(await screen.findByText('Nonaktifkan Klien?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
@@ -236,6 +239,7 @@ describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
   it('mengaktifkan kembali tetap langsung tanpa dialog', async () => {
     mockKeysList.mockResolvedValue({ items: [buatKunci({ enabled: false })] });
     renderKunci();
+    await bukaDetailKunci();
     fireEvent.click(await screen.findByRole('button', { name: 'Aktifkan kunci API Kunci Uji' }));
     await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
     expect(mockToggle).toHaveBeenCalledWith('key-1', true);

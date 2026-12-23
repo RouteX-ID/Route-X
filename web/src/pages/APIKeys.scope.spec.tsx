@@ -101,6 +101,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     mockModelsList.mockRejectedValue(new Error('jaringan putus'));
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole("button", { name: /konfigurasi cakupan model/i }));
 
     expect((await screen.findAllByText(/Daftar model belum dapat dimuat/)).length).toBeGreaterThan(0);
@@ -134,6 +135,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-a'] });
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
 
     // Turunan khusus-penyedia: kedua model Provider A tercentang,
@@ -156,6 +158,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-a'] });
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
 
     // Tambahkan satu model Provider B di atas cakupan khusus-
@@ -180,6 +183,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-x'] });
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
 
     // prov-x tidak memiliki model terdaftar: tidak ada opsi
@@ -204,6 +208,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-a', 'prov-x'] });
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
     expect(await screen.findByRole('checkbox', { name: /Pilih model Model A1/ })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: /simpan hak akses/i }));
@@ -233,6 +238,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     mockGetAllowed.mockRejectedValue(new Error('server menolak'));
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole("button", { name: /konfigurasi cakupan model/i }));
 
     expect((await screen.findAllByText(/Daftar model belum dapat dimuat/)).length).toBeGreaterThan(0);
@@ -260,6 +266,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     );
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
 
     // Model selesai dimuat dulu; getAllowed masih menggantung (daftar
@@ -284,6 +291,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-x'] });
     renderHalaman();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Detail kunci/ }));
     fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
 
     // Selagi model memuat: catatan TIDAK boleh tampil.

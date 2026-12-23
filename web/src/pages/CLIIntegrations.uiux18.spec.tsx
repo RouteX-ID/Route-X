@@ -119,7 +119,7 @@ describe('CLIIntegrations — penjaga pending uji koneksi CLI (B-1027, preseden 
         expect(screen.getByText('Claude Code')).toBeInTheDocument();
       });
 
-      const tombol = screen.getByTitle(/Uji sambungan inferensi nyata/i);
+      const tombol = screen.getByRole('button', { name: 'Uji sambungan Claude Code' });
       fireEvent.click(tombol);
       expect(fetchFn).toHaveBeenCalledTimes(1);
       expect(tombol).toBeDisabled();

@@ -102,7 +102,7 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
     expect(kamusId['cli.salinVariabelAria']).toBe('Salin variabel lingkungan {nama}');
     expect(s).toContain("t('cli.variabelTersalinAria', { nama: tool.name })");
     expect(kamusId['cli.variabelTersalinAria']).toBe('Variabel lingkungan {nama} tersalin');
-    expect(s).toContain('min-w-[44px] sm:min-w-0');
+    expect(s).toContain('min-w-[44px]');
   });
 
   it('tidak ada kunci rentang mentah di teks terlihat TrafficChart/Observability', () => {
@@ -219,7 +219,8 @@ describe('B-1666 (render): kontrak klik rentang + nama aksesibel Salin', () => {
     };
     const { rerender } = render(<CLIToolCard {...dasar} copiedKey={null} />);
     // Label kategori kartu dirender dari peta bersama, bukan nilai mentah.
-    expect(screen.getByText('Agen Koding')).toBeInTheDocument();
+    expect(screen.getByText(/^Agen Koding · /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah target Claude Code' }));
     const tombol = screen.getByRole('button', {
       name: 'Salin variabel lingkungan Claude Code',
     });

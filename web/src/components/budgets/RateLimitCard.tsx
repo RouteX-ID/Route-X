@@ -1,13 +1,15 @@
 import React from 'react';
-import { Card } from '../common/Card';
 import { Badge } from '../common/Badge';
 import { Tooltip } from '../common/Tooltip';
-import { Gauge, Trash2, Shield } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import type { RateLimitCardProps } from './types';
 import { getScopeTypeLabel } from './utils';
 import { formatAngka } from '../../lib/formatToken';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
+// Tahap 4 refaktor UI/UX: aturan kini satu BARIS di dalam satu panel
+// daftar, tanpa kotak metrik bersarang dan tanpa klaim "Pelindung Token"
+// yang mengulang lencana status.
 export const RateLimitCard: React.FC<RateLimitCardProps> = ({
   limit,
   scopeDisplay,
@@ -24,94 +26,54 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
   // (120 RPM / 200rb TPM, dilantai 15%) dan tidak mengukur pemakaian apa
   // pun — API tidak menyediakan sisa kuota jendela berjalan per aturan.
   // Batangnya DIHAPUS (audit3 V-FJ-05): kartu ini hanya menampilkan angka
-  // konfigurasi nyata di grid di bawah.
+  // konfigurasi nyata.
+
+  const jenis = getScopeTypeLabel(limit.scope);
+  // Q-08 (pola P-09): subteks disembunyikan bila isinya menduplikasi
+  // jenis cakupan (kasusnya cakupan global).
+  const target = scopeDisplay.label.toLowerCase() !== jenis.toLowerCase() ? scopeDisplay.label : null;
+  const metrik = [
+    { kunci: 'rpm', label: t('anggaran.permintaanPerMenitSingkat'), nilai: rpm > 0 ? formatAngka(rpm) : '∞' },
+    { kunci: 'tpm', label: t('anggaran.tokenPerMenitSingkat'), nilai: tpm > 0 ? formatAngka(tpm) : '∞' },
+    { kunci: 'rps', label: t('anggaran.burstPerDetikSingkat'), nilai: rps > 0 ? t('anggaran.burstPerDetikNilai', { nilai: rps }) : '∞' },
+  ];
 
   return (
-    <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" data-testid={`rate-limit-card-${limit.id}`}>
-      <div>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-bg-surface-2 border border-border-hover/60 text-text-secondary flex items-center justify-center shrink-0">
-              <Gauge className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider">{getScopeTypeLabel(limit.scope)}</h3>
-              {/* Q-08 (pola P-09): subteks disembunyikan bila isinya
-                  menduplikasi judul jenis cakupan — kasusnya
-                  cakupan global ("Gateway Global" di bawah judul
-                  "GATEWAY GLOBAL"). Target spesifik (nama kunci /
-                  alamat IP) tidak pernah sama dengan label jenis,
-                  jadi tetap tampil. */}
-              {scopeDisplay.label.toLowerCase() !== getScopeTypeLabel(limit.scope).toLowerCase() && (
-                <span className="text-xs text-text-muted font-mono">
-                  {scopeDisplay.label}
-                </span>
-              )}
-            </div>
-          </div>
+    <li
+      data-testid={`rate-limit-card-${limit.id}`}
+      className="p-3 sm:px-5 sm:py-4 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 items-center lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] lg:gap-x-6"
+    >
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <h3 className="text-sm font-semibold text-text-primary leading-tight truncate min-w-0">{target ?? jenis}</h3>
           {/* W2-03: lencana mengikuti limit.enabled — aturan
               nonaktif tidak boleh tampil berstatus aktif. */}
-          {limit.enabled ? (
-            <Badge variant="info">{t('umum.statusAktif')}</Badge>
-          ) : (
-            <Badge variant="neutral">{t('umum.statusNonaktif')}</Badge>
-          )}
+          <Badge variant="neutral">{limit.enabled ? t('umum.statusAktif') : t('umum.statusNonaktif')}</Badge>
         </div>
-
-        {/* 3 Metrik Batas Laju */}
-        <div className="mt-5 grid grid-cols-3 gap-2 p-3 bg-bg-surface-2 rounded-lg border border-border/50 text-center">
-          <div>
-            <span className="block text-label text-text-muted uppercase">{t('anggaran.permintaanPerMenitSingkat')}</span>
-            <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
-              {rpm > 0 ? formatAngka(rpm) : '∞'}
-            </span>
-          </div>
-          <div>
-            <span className="block text-label text-text-muted uppercase">{t('anggaran.tokenPerMenitSingkat')}</span>
-            {/* Polesan Q-03+Q-04: nilai TOK/MNT dulu biru aksen +
-                berformat en-US ("100,000") — kini sewarna nilai
-                tetangganya dan berformat id-ID ("100.000"). */}
-            <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
-              {tpm > 0 ? formatAngka(tpm) : '∞'}
-            </span>
-          </div>
-          <div>
-            <span className="block text-label text-text-muted uppercase">{t('anggaran.burstPerDetikSingkat')}</span>
-            <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
-              {rps > 0 ? t('anggaran.burstPerDetikNilai', { nilai: rps }) : '∞'}
-            </span>
-          </div>
-        </div>
-
+        {target && <div className="text-label text-text-muted mt-1 truncate">{jenis}</div>}
       </div>
 
-      <div className="mt-5 pt-3 border-t border-border flex items-center justify-between">
-        {/* W2-03: klaim guard aktif hanya bila aturan memang aktif;
-            nonaktif tampil netral tanpa klaim perlindungan. */}
-        {limit.enabled ? (
-          <div className="flex items-center gap-1.5 text-label text-text-muted font-mono">
-            <Shield className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-            <span>{t('anggaran.pelindungTokenAktif')}</span>
+      <dl className="grid grid-cols-3 gap-x-4 max-lg:col-span-2 max-lg:row-start-2">
+        {metrik.map((m) => (
+          <div key={m.kunci} className="min-w-0">
+            <dt className="text-label text-text-muted truncate">{m.label}</dt>
+            <dd className="font-mono tabular-nums text-sm font-semibold text-text-primary mt-0.5 truncate">{m.nilai}</dd>
           </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-label text-text-muted font-mono">
-            <Shield className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-            <span>{t('anggaran.pelindungTokenNonaktif')}</span>
-          </div>
-        )}
-        <Tooltip content={t('anggaran.hapusAturanBatas')} position="left">
-          <button
-            type="button"
-            onClick={() => void onDelete(limit.id)}
-            disabled={hapusTerkunci || isDeleting}
-            aria-busy={isDeleting}
-            className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label={t('anggaran.hapusBatasAria')}
-          >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </Tooltip>
-      </div>
-    </Card>
+        ))}
+      </dl>
+
+      <Tooltip content={t('anggaran.hapusAturanBatas')} position="left" hideOnMobile>
+        <button
+          type="button"
+          onClick={() => void onDelete(limit.id)}
+          disabled={hapusTerkunci || isDeleting}
+          aria-busy={isDeleting}
+          className="min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-[32px] sm:pointer-fine:min-w-[32px] flex items-center justify-center rounded-nav text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          aria-label={t('anggaran.hapusBatasAria', { target: scopeDisplay.label })}
+        >
+          <Trash2 className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </Tooltip>
+    </li>
   );
 };

@@ -5,7 +5,7 @@
  * Yang dikunci:
  *  LAMA HILANG — Integrasi CLI murni Server Host: tidak ada state
  *    envContext, tidak ada sakelar/teks "Laptop/PC"/"Klien Remote"/
- *    "Ekspor Cepat" di CLIIntegrations.tsx maupun CLIEnvBanner.tsx.
+ *    "Ekspor Cepat" di CLIIntegrations.tsx maupun PanduanShellCli.tsx.
  *  BARU ADA — menu Client di grup "Penyedia AI & Perutean" tepat
  *    sesudah Integrasi CLI; rute + judul di App; halaman Client dengan
  *    alur kunci khusus perangkat (bawaan buat-baru scope inference,
@@ -19,6 +19,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { Client } from './pages/Client';
 import { api } from './api/client';
 import type { APIKey, CLITool, Model } from './types';
@@ -128,8 +129,8 @@ describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
     expect(src).toContain("t('cli.deskripsiHalaman')"); expect(kamusId['cli.deskripsiHalaman']).toContain('di server ini dan kelola konfigurasinya');
   });
 
-  it('CLIEnvBanner.tsx: murni server — tanpa sakelar, tanpa cabang remote', () => {
-    const src = baca('components/cli/CLIEnvBanner.tsx');
+  it('PanduanShellCli.tsx: murni server — tanpa sakelar, tanpa cabang remote', () => {
+    const src = baca('components/cli/PanduanShellCli.tsx');
     expect(src).not.toContain('envContext');
     expect(src).not.toContain('setEnvContext');
     expect(src).not.toContain('Laptop/PC');
@@ -186,15 +187,13 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
     // kini daftar di halaman ini sendiri (menu Kunci API dilebur),
     // bukan lagi rute #/access/api-keys.
     expect(anak).toContain("t('client.tersalinKeMesinLain')"); expect(kamusId['client.tersalinKeMesinLain']).toBe('tersalin ke mesin lain');
-    expect(anak).toContain("t('client.daftarKlienDiBawah')"); expect(kamusId['client.daftarKlienDiBawah']).toBe('daftar klien di bawah');
+    expect(anak).toContain("t('client.daftarKlien')"); expect(kamusId['client.daftarKlien']).toBe('daftar klien');
     expect(src + anak).not.toContain('#/access/api-keys');
     // Paket setup: perintah satu-baris yang dipindah dari banner lama,
     // modal konteks klien, cuplikan per tool.
     expect(anak).toContain("t('client.eksporCepatTerminalLaptop')"); expect(kamusId['client.eksporCepatTerminalLaptop']).toBe('Ekspor Cepat Terminal Laptop');
     expect(anak).toContain("'laptop-snippet'");
     expect(src).toContain('konteks="klien"');
-    // Tahap 2 Pantau: Kunci API (Akses) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
     expect(anak).toContain("t('client.salinCuplikan')"); expect(kamusId['client.salinCuplikan']).toBe('Salin Cuplikan');
     expect(anak).toContain('getToolCompleteSnippet');
     // Pagar keamanan & kejujuran.
@@ -282,6 +281,7 @@ describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
     vi.mocked(api.apiKeys.listAll).mockResolvedValue({ items: [kunciCabut] });
     render(<Client />);
     expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    await bukaDetailKunci('Kunci Cabut Uji');
     // Konsolidasi Client: kartu kini APIKeyCard — tombol hapusnya
     // berlabel "Hapus" (aria-label lengkap di bawah); aksi hidup
     // (Paket Penyiapan, Rotasi, Ubah, Cakupan) tetap disembunyikan
@@ -318,7 +318,7 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
       .mockResolvedValueOnce({ items: [kunciCabut] })
       .mockResolvedValue({ items: [] });
     render(<Client />);
-    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    await bukaDetailKunci('Kunci Cabut Uji');
     fireEvent.click(screen.getByRole('button', { name: 'Hapus kunci API Kunci Cabut Uji secara permanen' }));
     await waitFor(() => {
       expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
@@ -343,7 +343,7 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
     vi.mocked(api.apiKeys.listAll).mockResolvedValue({ items: [kunciCabut] });
     vi.mocked(api.apiKeys.remove).mockRejectedValueOnce(new Error('server sibuk'));
     render(<Client />);
-    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    await bukaDetailKunci('Kunci Cabut Uji');
     fireEvent.click(screen.getByRole('button', { name: 'Hapus kunci API Kunci Cabut Uji secara permanen' }));
     await waitFor(() => {
       expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
@@ -353,7 +353,7 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
       'Gagal menghapus catatan kunci: server sibuk',
       'Gagal Menghapus',
     );
-    expect(screen.getByText('Kunci Cabut Uji')).toBeInTheDocument();
+    expect(screen.getAllByText('Kunci Cabut Uji').length).toBeGreaterThan(0);
     expect(
       screen.getByRole('button', { name: 'Hapus kunci API Kunci Cabut Uji secara permanen' }),
     ).toBeInTheDocument();

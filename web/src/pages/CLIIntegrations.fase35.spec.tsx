@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { CLIIntegrations } from './CLIIntegrations';
 import type { CLIDetectedResponse, Model, RoutingRule } from '../types';
 
@@ -156,12 +156,12 @@ describe('CLIIntegrations — gerbang Terapkan per mode atas models gagal (B-692
     klikPindaiUlang();
 
     // Kotak galat sumber model tampil di panel konfigurasi.
-    fireEvent.click(await screen.findByRole('button', { name: /Buka konfigurasi target/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Ubah target/ }));
     expect(
       await screen.findByText(/Daftar model gagal dimuat — katalog belum dapat dipastikan kosong/),
     ).toBeInTheDocument();
 
-    const terapkan = screen.getByRole('button', { name: /Terapkan ke CLI/ });
+    const terapkan = within(screen.getByRole('dialog')).getByRole('button', { name: /Terapkan ke CLI/ });
     expect(terapkan).toBeDisabled();
     fireEvent.click(terapkan);
     expect(mockConfigure).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe('CLIIntegrations — gerbang Terapkan per mode atas models gagal (B-692
 
     mockModelsListAll.mockRejectedValue(new Error('daftar model 502'));
     klikPindaiUlang();
-    fireEvent.click(await screen.findByRole('button', { name: /Buka konfigurasi target/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Ubah target/ }));
     expect(
       await screen.findByText(/Daftar model gagal dimuat — katalog belum dapat dipastikan kosong/),
     ).toBeInTheDocument();
@@ -180,6 +180,6 @@ describe('CLIIntegrations — gerbang Terapkan per mode atas models gagal (B-692
     // Alihkan ke mode routing: targetnya nama aturan dari
     // sumber routing yang SEGAR — tidak ikut dibekukan.
     fireEvent.click(screen.getByRole('button', { name: '2. Perutean' }));
-    expect(screen.getByRole('button', { name: /Terapkan ke CLI/ })).not.toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Terapkan ke CLI/ })).not.toBeDisabled();
   });
 });

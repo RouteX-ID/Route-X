@@ -30,8 +30,9 @@ const HOOK = readFileSync(
 );
 
 describe('Client — sapuan backlog 7 Des 2026', () => {
-  it('B-1793: #wizard-klien memakai scroll-mt-20; #daftar-klien mempertahankannya', () => {
-    expect(ANAK_WIZARD).toContain('<div id="wizard-klien" className="space-y-6 scroll-mt-20">');
+  it('B-1793: wizard hidup di drawer (tahap 4); #daftar-klien mempertahankan scroll-mt-20', () => {
+    expect(ANAK_WIZARD).toContain('<Drawer');
+    expect(ANAK_WIZARD).not.toContain('wizard-klien');
     expect(ANAK_DAFTAR).toContain(
       '<section id="daftar-klien" aria-label={t(\'client.daftarKlienAria\')} className="space-y-4 scroll-mt-20">'
     );
@@ -40,7 +41,7 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
 
   it('B-1794: header Paket Penyiapan membungkus; tombol satu baris tanpa susut', () => {
     expect(ANAK_WIZARD).toContain('flex flex-wrap items-center justify-between gap-2');
-    expect(ANAK_WIZARD).toContain('whitespace-nowrap shrink-0 text-text-muted hover:text-white');
+    expect(ANAK_WIZARD).toContain('className="shrink-0"');
   });
 
   it('B-1795: opsi Select kunci membawa "Terakhir dipakai" sebagai description', () => {
@@ -70,23 +71,23 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
     expect(kamusEn['cli.placeholderKunciApiRoutex']).toBe('<YOUR_ROUTEX_API_KEY>');
   });
 
-  it('B-1799: banner Kunci Khusus Perangkat selaras padding panel (p-3 sm:p-5)', () => {
+  it('B-1799: banner Kunci Khusus Perangkat memakai banner baku (rounded-lg p-3)', () => {
     expect(ANAK_WIZARD).toContain(
-      'bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-start gap-2'
+      'bg-amber-500/10 rounded-lg p-3 flex items-start gap-2'
     );
   });
 
   it('B-1800: tombol Segarkan memenuhi lantai desktop 38px', () => {
-    expect(SUMBER).toContain('min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px]');
+    expect(SUMBER).toContain('min-h-[44px] sm:pointer-fine:min-h-[38px] min-w-[44px] sm:pointer-fine:min-w-[38px]');
   });
 
   it('Neon R1 #63 (3): tombol Lihat Skrip Penuh tanpa kelas mati h-7', () => {
     expect(SUMBER + HOOK + ANAK_WIZARD).not.toContain('text-xs h-7 gap-1 whitespace-nowrap shrink-0');
   });
 
-  it('Neon R1 #63 (6): banner sumberGagal selaras p-3 sm:p-5', () => {
+  it('Neon R1 #63 (6): banner sumberGagal memakai banner baku', () => {
     expect(SUMBER).toContain(
-      'bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-center gap-2'
+      'bg-amber-500/10 rounded-lg p-3 flex items-center gap-2'
     );
   });
 

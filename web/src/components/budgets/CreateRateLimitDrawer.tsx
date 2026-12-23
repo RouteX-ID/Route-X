@@ -5,7 +5,7 @@ import { Select } from '../common/Select';
 import { GalatField } from '../common/GalatField';
 import { InputBilangan } from '../common/InputBilangan';
 import { BannerSumberGagal } from '../routing/BannerSumberGagal';
-import { Sparkles, Gauge, Activity, Zap } from 'lucide-react';
+import { Gauge, Activity, Zap } from 'lucide-react';
 import type { CreateRateLimitDrawerProps, RateLimitFormData } from './types';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
@@ -137,6 +137,9 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
   useDaftarkanPemeriksaKotor(isOpen, formKotor);
   const handleClose = () => {
+    // Selama kirim berjalan drawer tidak boleh ditutup: sukses yang
+    // terlambat akan menutup drawer yang sudah dibuka ulang.
+    if (mengirim) return;
     void mintaTutup(onClose);
   };
 
@@ -147,10 +150,10 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
       title={t('anggaran.drawerBatasJudul')}
       footer={
         <>
-          <Button variant="ghost" type="button" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
+          <Button variant="ghost" type="button" onClick={handleClose} disabled={mengirim} className="min-h-[44px] sm:pointer-fine:min-h-[38px]">
             {t('umum.batal')}
           </Button>
-          <Button variant="primary" type="submit" form="create-rate-limit-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[38px]">
+          <Button variant="primary" type="submit" form="create-rate-limit-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:pointer-fine:min-h-[38px]">
             {t('anggaran.simpanBatas')}
           </Button>
         </>
@@ -170,9 +173,8 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           sumberKosong={apiKeysGagal && apiKeys.length === 0 ? t('anggaran.sumberKunciApi') : null}
         />
         {/* Presets 1-Klik Rate Limit */}
-        <div className="p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 space-y-2">
-          <span className="text-label font-semibold text-accent-text flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+        <div className="space-y-2">
+          <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             <span>{t('anggaran.presetBatasJudul')}</span>
           </span>
           <div className="grid grid-cols-2 gap-2">
@@ -185,9 +187,9 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
                   requests_per_second: 5,
                 })
               }
-              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-emerald-500/50 hover:bg-emerald-500/10 text-center transition-all cursor-pointer group"
+              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-border-hover hover:bg-bg-surface-3 text-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-emerald-300">30 RPM</span>
+              <span className="block text-xs font-bold text-text-primary">{t('anggaran.nilaiRpm', { nilai: 30 })}</span>
               <span className="block text-label text-text-muted mt-0.5">{t('anggaran.presetRingan')}</span>
             </button>
             <button
@@ -199,9 +201,9 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
                   requests_per_second: 10,
                 })
               }
-              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-sky-500/50 hover:bg-sky-500/10 text-center transition-all cursor-pointer group"
+              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-border-hover hover:bg-bg-surface-3 text-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-sky-300">60 RPM</span>
+              <span className="block text-xs font-bold text-text-primary">{t('anggaran.nilaiRpm', { nilai: 60 })}</span>
               <span className="block text-label text-text-muted mt-0.5">{t('anggaran.presetStandar')}</span>
             </button>
             <button
@@ -213,9 +215,9 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
                   requests_per_second: 20,
                 })
               }
-              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-status-info/50 hover:bg-status-info/10 text-center transition-all cursor-pointer group"
+              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-border-hover hover:bg-bg-surface-3 text-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-status-info">120 RPM</span>
+              <span className="block text-xs font-bold text-text-primary">{t('anggaran.nilaiRpm', { nilai: 120 })}</span>
               <span className="block text-label text-text-muted mt-0.5">{t('anggaran.presetTinggi')}</span>
             </button>
             <button
@@ -227,9 +229,9 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
                   requests_per_second: 10,
                 })
               }
-              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-center transition-all cursor-pointer group"
+              className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-border-hover hover:bg-bg-surface-3 text-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-amber-300">10 RPS</span>
+              <span className="block text-xs font-bold text-text-primary">{t('anggaran.nilaiRps', { nilai: 10 })}</span>
               <span className="block text-label text-text-muted mt-0.5">{t('anggaran.pelindungLonjakan')}</span>
             </button>
           </div>
@@ -283,7 +285,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
                 onChange={(e) => setFormData({ ...formData, scope_id: e.target.value })}
                 aria-invalid={galatTarget ? true : undefined}
                 aria-describedby={galatTarget ? 'rate-limit-target-galat' : undefined}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                className="w-full min-h-[44px] sm:pointer-fine:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
               />
               {galatTarget && (
                 <GalatField id="rate-limit-target-galat" className="text-label text-status-error mt-1">
@@ -310,7 +312,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               onChange={(e) => setFormData({ ...formData, scope_id: e.target.value })}
               aria-invalid={galatTarget ? true : undefined}
               aria-describedby={galatTarget ? 'rate-limit-target-galat' : undefined}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+              className="w-full min-h-[44px] sm:pointer-fine:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
             {galatTarget && (
               <GalatField id="rate-limit-target-galat" className="text-label text-status-error mt-1">
@@ -324,7 +326,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label htmlFor="rate-limit-rpm" className="text-label font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <Gauge className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <Gauge className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />
               <span>{t('anggaran.permintaanPerMenitLabel')}</span>
             </label>
             {/* B-1846: RPM lewat InputBilangan — type="text" +
@@ -340,7 +342,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               onValidityChange={catatValiditas('rpm')}
               ariaInvalidTambahan={galatBatas ? true : undefined}
               ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+              className="w-full min-h-[44px] sm:pointer-fine:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
             {/* Disposisi Neon ronde 1 PR #81 (temuan 4): 0 berarti
                 dimensi itu tanpa batas — dulu kolom kosong diam-diam
@@ -351,7 +353,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           </div>
           <div>
             <label htmlFor="rate-limit-tpm" className="text-label font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+              <Activity className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />
               <span>{t('anggaran.tokenPerMenitLabel')}</span>
             </label>
             {/* B-1846: TPM lewat InputBilangan (pola B-1843) — lihat
@@ -365,13 +367,13 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               onValidityChange={catatValiditas('tpm')}
               ariaInvalidTambahan={galatBatas ? true : undefined}
               ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+              className="w-full min-h-[44px] sm:pointer-fine:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
             <span className="text-label text-text-muted block mt-0.5">{t('anggaran.nolTanpaBatas')}</span>
           </div>
           <div>
             <label htmlFor="rate-limit-rps" className="text-label font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <Zap className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+              <Zap className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />
               <span>{t('anggaran.permintaanPerDetikLabel')}</span>
             </label>
             {/* B-1846: RPS lewat InputBilangan (pola B-1843) — lihat
@@ -385,7 +387,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               onValidityChange={catatValiditas('rps')}
               ariaInvalidTambahan={galatBatas ? true : undefined}
               ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+              className="w-full min-h-[44px] sm:pointer-fine:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
             <span className="text-label text-text-muted block mt-0.5">{t('anggaran.nolTanpaBatas')}</span>
           </div>

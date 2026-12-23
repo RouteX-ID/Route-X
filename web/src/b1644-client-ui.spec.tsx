@@ -18,6 +18,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { Client } from './pages/Client';
 import { api } from './api/client';
 import type { APIKey, CLITool, Model, Provider, User } from './types';
@@ -183,7 +184,7 @@ describe('B-1644 (sumber): ukuran, pemisahan destruktif, siklus hidup', () => {
     // Perangkat Baru turun ke lantai formulir 44px/38px (DS-10);
     // aksi destruktif tetap terpisah di ujung kanan (grup aksi
     // kartu rata kanan, APIKeyCard).
-    expect(src).toContain('min-h-[44px] sm:min-h-[38px]');
+    expect(src).toContain('min-h-[44px] sm:pointer-fine:min-h-[38px]');
     expect(src).toContain('Putar Kunci');
     expect(src).not.toContain("from '../components/common/Toggle'");
     expect(src).toContain('APIKeyCard');
@@ -192,7 +193,8 @@ describe('B-1644 (sumber): ukuran, pemisahan destruktif, siklus hidup', () => {
     const lib = baca('lib/statusKunci.ts');
     expect(lib).toContain('catatanDorman');
     const kartu = baca('components/apikeys/APIKeyCard.tsx');
-    expect(kartu).toContain('justify-end');
+    // Tahap 4: Hapus dipisah ke ujung kanan kaki drawer Detail.
+    expect(kartu).toContain('className="ml-auto"');
     // Peringatan kedaluwarsa dini B-1644 dalam bentuk lencana kartu.
     expect(kartu).toContain("tJamak('kunciApi.sisaHariSatu', 'kunciApi.sisaHariLain', diffDays)");
   });
@@ -245,14 +247,14 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     // tombol Aktifkan/Nonaktif APIKeyCard — semantik konfirmasi
     // handleSakelar tidak berubah.
     render(<Client />);
-    const dorman = await kartuDariNama('Laptop Dorman');
+    const dorman = await bukaDetailKunci('Laptop Dorman');
     fireEvent.click(dorman.getByRole('button', { name: 'Nonaktifkan kunci API Laptop Dorman' }));
     await waitFor(() => expect(confirmModalMock).toHaveBeenCalled());
     await waitFor(() => expect(toggleMock).toHaveBeenCalledWith('k-dorman', false));
 
     confirmModalMock.mockClear();
     toggleMock.mockClear();
-    const nonaktif = await kartuDariNama('Laptop Nonaktif');
+    const nonaktif = await bukaDetailKunci('Laptop Nonaktif');
     fireEvent.click(nonaktif.getByRole('button', { name: 'Aktifkan kunci API Laptop Nonaktif' }));
     await waitFor(() => expect(toggleMock).toHaveBeenCalledWith('k-nonaktif', true));
     expect(confirmModalMock).not.toHaveBeenCalled();
@@ -263,7 +265,7 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     // grup aksi APIKeyCard — Hapus adalah tombol terakhir baris
     // aksi (sesudah Ubah), bukan lagi kelas ml-auto kartu Client.
     render(<Client />);
-    const dorman = await kartuDariNama('Laptop Dorman');
+    const dorman = await bukaDetailKunci('Laptop Dorman');
     const hapus = dorman.getByRole('button', { name: /Hapus kunci API/ });
     const ubah = dorman.getByRole('button', { name: /Ubah/ });
     expect(ubah.compareDocumentPosition(hapus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -271,23 +273,74 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
 
   it('putar kunci: konfirmasi → rotate → paket penyiapan membawa nilai baru', async () => {
     render(<Client />);
-    const dorman = await kartuDariNama('Laptop Dorman');
+    const dorman = await bukaDetailKunci('Laptop Dorman');
     fireEvent.click(dorman.getByRole('button', { name: /Rotasi/ }));
     await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-dorman'));
     expect(
       await screen.findByText(/Kunci terpilih untuk paket penyiapan/),
     ).toBeTruthy();
     expect(
-      screen.getByText((teks) => teks.includes('sk_test_RAWPUTAR456')),
-    ).toBeTruthy();
+      screen.getAllByText((teks) => teks.includes('sk_test_RAWPUTAR456')).length,
+    ).toBeGreaterThan(0);
+    // Tahap 4: isian nilai mentah ikut terisi, tidak tampak kosong.
+    expect(screen.getByDisplayValue('sk_test_RAWPUTAR456')).toBeTruthy();
     expect(api.apiKeys.rotate).toBeDefined();
   });
 
   it('footer modal Ubah rata kanan', async () => {
     render(<Client />);
-    const dorman = await kartuDariNama('Laptop Dorman');
+    const dorman = await bukaDetailKunci('Laptop Dorman');
     fireEvent.click(dorman.getByRole('button', { name: /Ubah/ }));
     const simpan = await screen.findByRole('button', { name: /Simpan Perubahan/ });
     expect(simpan.parentElement?.className).toContain('justify-end');
+  });
+});
+
+describe('Kunci API — tahap 4 Akses', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    confirmModalMock.mockResolvedValue(true);
+  });
+
+  it('strip KPI menghitung status dan yang perlu perhatian', async () => {
+    render(<Client />);
+    await kartuDariNama('Laptop Dorman');
+    const strip = within(screen.getByTestId('ringkasan-kunci'));
+    const nilai = (label: string) => strip.getByText(label).parentElement?.textContent?.replace(label, '');
+    expect(nilai('Perlu diperpanjang')).toBe('1');
+    expect(nilai('Tidak dipakai >30 hari')).toBe('1');
+  });
+
+  it('cuplikan memakai URL Gateway dari API, bukan origin dasbor', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce({
+      tools: [], total_detected: 0, total_available: 0,
+      gateway_url: 'https://gerbang.uji/v1', default_env_file: '',
+    } as never);
+    render(<Client />);
+    const dorman = await bukaDetailKunci('Laptop Dorman');
+    fireEvent.click(dorman.getByRole('button', { name: /Paket penyiapan/ }));
+    expect(await screen.findByText(/ANTHROPIC_BASE_URL="https:\/\/gerbang\.uji"/)).toBeTruthy();
+  });
+
+  it('muat ulang gagal: daftar lama tetap tampil berpenanda, KPI "—", aksi terkunci', async () => {
+    render(<Client />);
+    await kartuDariNama('Laptop Dorman');
+    vi.mocked(api.apiKeys.listAll).mockRejectedValueOnce(new Error('kunci 502'));
+    fireEvent.click(screen.getByRole('button', { name: /Segarkan daftar/i }));
+    expect(await screen.findByText(/kunci 502/)).toBeTruthy();
+    expect(screen.getByText(/data terakhir yang berhasil dimuat/)).toBeTruthy();
+    expect(screen.getByTestId('ringkasan-kunci').textContent).toContain('—');
+    const dorman = await bukaDetailKunci('Laptop Dorman');
+    expect(dorman.getByRole('button', { name: /Hapus kunci API/ })).toBeDisabled();
+  });
+
+  it('nama kosong di Ubah ditolak sebelum PUT', async () => {
+    render(<Client />);
+    const dorman = await bukaDetailKunci('Laptop Dorman');
+    fireEvent.click(dorman.getByRole('button', { name: /Ubah/ }));
+    fireEvent.change(await screen.findByLabelText(/Nama Klien/i), { target: { value: '  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/ }));
+    expect(screen.getByRole('button', { name: /Simpan Perubahan/ })).toBeTruthy();
+    expect(vi.mocked(api.apiKeys.update)).not.toHaveBeenCalled();
   });
 });

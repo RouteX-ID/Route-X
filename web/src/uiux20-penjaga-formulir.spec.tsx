@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { bukaDetailKunci } from './test/detail-kunci';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Client } from './pages/Client';
 import { Budgets } from './pages/Budgets';
@@ -481,6 +482,7 @@ describe('B-1072 — APIKeys: dua klik hapus kunci dalam satu batch', () => {
     const d = tangguh<Record<string, never>>();
     mockApiKeysRemove.mockImplementation(() => d.promise);
     renderDenganQuery(<Client />);
+    await bukaDetailKunci();
     const tombol = await screen.findByRole('button', {
       name: 'Hapus kunci API Kunci Uji secara permanen',
     });
@@ -500,7 +502,8 @@ describe('B-1072 — Budgets: dua klik hapus anggaran dalam satu batch', () => {
     const d = tangguh<Record<string, never>>();
     mockBudgetsDelete.mockImplementation(() => d.promise);
     renderDenganQuery(<Budgets />);
-    const tombol = await screen.findByRole('button', { name: 'Hapus anggaran' });
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Detail anggaran/ }))[0]);
+    const tombol = await screen.findByRole('button', { name: 'Hapus Anggaran' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockBudgetsDelete).toHaveBeenCalled());
     expect(mockBudgetsDelete).toHaveBeenCalledTimes(1);
@@ -508,7 +511,7 @@ describe('B-1072 — Budgets: dua klik hapus anggaran dalam satu batch', () => {
     await act(async () => {
       d.resolve({});
     });
-    await tombolAktifLagi('Hapus anggaran');
+    await tombolAktifLagi('Hapus Anggaran');
   });
 });
 
@@ -518,7 +521,7 @@ describe('B-1072 — Budgets: dua klik hapus limit dalam satu batch', () => {
     mockRateLimitsDelete.mockImplementation(() => d.promise);
     renderDenganQuery(<Budgets />);
     fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
-    const tombol = await screen.findByRole('button', { name: 'Hapus batas' });
+    const tombol = await screen.findByRole('button', { name: /^Hapus batas/ });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockRateLimitsDelete).toHaveBeenCalled());
     expect(mockRateLimitsDelete).toHaveBeenCalledTimes(1);
@@ -526,7 +529,7 @@ describe('B-1072 — Budgets: dua klik hapus limit dalam satu batch', () => {
     await act(async () => {
       d.resolve({});
     });
-    await tombolAktifLagi('Hapus batas');
+    await tombolAktifLagi(/^Hapus batas/);
   });
 });
 

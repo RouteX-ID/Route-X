@@ -53,10 +53,12 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
   // mengikuti pola panel preset (p-3 sm:p-5 + permukaan samar /40).
   it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3 (panel preset anggaran B-1706 dan batas laju B-1716: p-3 sm:p-5)', () => {
     expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40');
-    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
-    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).not.toContain('bg-accent/5');
+    // Tahap 4 Akses: panel preset CreateBudgetDrawer tanpa kotak beraksen — warna hanya untuk status dan aksi.
+    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('bg-accent/5');
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('p-4 rounded-xl bg-accent/5');
-    expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
+    // Tahap 4 Akses: panel preset CreateRateLimitDrawer tanpa kotak beraksen — warna hanya untuk status dan aksi.
+    expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).not.toContain('bg-accent/5');
     expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).not.toContain('p-4 rounded-xl bg-accent/5');
     expect(baca('components/apikeys/APIKeyRevealModal.tsx')).toContain('p-4 bg-bg-surface-2 rounded-inner');
     expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('justify-between p-3 hover:bg');
@@ -134,11 +136,10 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   it('istilah Inggris lain yang jelas padanannya sudah terganti', () => {
     expect(baca('pages/Egress.tsx')).toContain('egress.tambahPoolSekarang'); expect(kamusId['egress.tambahPoolSekarang']).toContain('Tambah Pool Egress Sekarang');
     expect(baca('pages/Egress.tsx')).toContain('egress.belumAdaPool'); expect(kamusId['egress.belumAdaPool']).toContain('Belum Ada Pool Proksi Egress');
-    expect(baca('pages/Budgets.tsx')).toContain("t('anggaran.templatDev')"); expect(kamusId['anggaran.templatDev']).toContain('Templat Dev');
     // Refaktor UI/UX Des 2026: pil "Pemantauan Berkala Aktif/Nonaktif" menjadi Toggle berlabel tetap.
     expect(baca('pages/Requests.tsx')).toContain("t('permintaan.segarkanOtomatis')"); expect(kamusId['permintaan.segarkanOtomatis']).toBe('Segarkan otomatis');
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('berkas konfigurasi');
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.urlGateway')"); expect(kamusId['cli.urlGateway']).toBe('URL Gateway:');
+    expect(baca('components/cli/PanduanShellCli.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('berkas konfigurasi');
+    expect(baca('components/cli/PanduanShellCli.tsx')).toContain("t('cli.urlGateway')"); expect(kamusId['cli.urlGateway']).toBe('URL Gateway:');
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointOpenAi')");
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointAnthropic')");
     expect(baca('components/settings/AdvancedSettingsTab.tsx')).toContain("t('pengaturan.parameterKosongDeskripsi')"); expect(kamusId['pengaturan.parameterKosongDeskripsi']).toContain('penanda fitur dan batas waktu');
@@ -154,7 +155,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
   });
 
   it('keluarga berkas yang sama tidak menyisakan istilah lama', () => {
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('menjaga berkas');
+    expect(baca('components/cli/PanduanShellCli.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('menjaga berkas');
     expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain("t('pengaturan.targetBasisDataLabel')"); expect(kamusId['pengaturan.targetBasisDataLabel']).toBe('Target Basis Data:');
     expect(baca('pages/Egress.tsx')).toContain('egress.hapusPoolJudul'); expect(kamusId['egress.hapusPoolJudul']).toContain('Hapus Pool Egress?');
     expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('egress.tambahPoolJudul'); expect(kamusId['egress.tambahPoolJudul']).toContain('Tambah Pool Proksi Egress');
@@ -188,7 +189,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     // Neon R1 PR #63 (temuan 4): min-w desktop tombol Segarkan
     // diselaraskan 30px → 38px mengikuti min-h desktop 38px (B-1800);
     // lantai sentuh ponsel 44px tidak berubah.
-    expect(baca('pages/Client.tsx')).toContain('min-w-[44px] sm:min-w-[38px]');
+    expect(baca('pages/Client.tsx')).toContain('min-w-[44px] sm:pointer-fine:min-w-[38px]');
     // Refaktor UI/UX Des 2026: tombol muat ulang ikon-saja Kesehatan
     // Sistem kini tombol "Segarkan" berlabel di kepala halaman; tombol
     // ikon-saja yang tersisa di sana adalah "Jalankan" per baris pekerja

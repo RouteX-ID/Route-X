@@ -89,10 +89,10 @@ describe('B-1636 batch deviasi sensus simetri', () => {
     // (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7); rata tengah vertikal
     // (top-1/2 -translate-y-1/2) dipertahankan.
     expect(baca('components/cli/CLIApiKeyToolbar.tsx')).toContain(
-      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center',
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 sm:pointer-fine:h-7 sm:pointer-fine:w-7 inline-flex items-center justify-center',
     );
     expect(baca('components/cli/CLIToolCard.tsx')).toContain(
-      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center',
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 sm:pointer-fine:h-7 sm:pointer-fine:w-7 inline-flex items-center justify-center',
     );
     expect(baca('components/cli/CLIApiKeyToolbar.tsx')).not.toContain(
       'top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center',

@@ -140,7 +140,7 @@ vi.mock('../api/client', async () => {
     getCsrfToken: vi.fn(() => ''),
     api: {
       budgets: {
-        list: () => mockListBudgets(),
+        listAll: () => mockListBudgets(),
         create: (data: unknown) => mockCreateBudget(data),
         reset: (id: string) => mockResetBudget(id),
         toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
@@ -305,7 +305,7 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
     });
 
     // Klik tombol toggle aktif pada b-1 (enabled: true -> false)
-    const toggleButton = screen.getByLabelText('Nonaktifkan anggaran');
+    const toggleButton = screen.getByLabelText(/^Nonaktifkan anggaran/);
     fireEvent.click(toggleButton);
 
     await waitFor(() => {
@@ -324,6 +324,7 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
       expect(screen.getByText('Budget Tim Internal')).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getAllByRole('button', { name: /^Detail anggaran/ })[0]);
     const resetButtons = screen.getAllByRole('button', { name: /Setel Ulang Periode/i });
     fireEvent.click(resetButtons[0]);
 
@@ -464,7 +465,8 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
     });
 
     // 1. Hapus anggaran
-    const deleteBudgetBtns = screen.getAllByLabelText('Hapus anggaran');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Detail anggaran/ })[0]);
+    const deleteBudgetBtns = screen.getAllByRole('button', { name: 'Hapus Anggaran' });
     fireEvent.click(deleteBudgetBtns[0]);
 
     await waitFor(() => {
@@ -489,7 +491,7 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
       expect(screen.getByText('IP: 192.168.1.1')).toBeInTheDocument();
     });
 
-    const deleteLimitBtns = screen.getAllByLabelText('Hapus batas');
+    const deleteLimitBtns = screen.getAllByLabelText(/^Hapus batas/);
     fireEvent.click(deleteLimitBtns[0]);
 
     await waitFor(() => {
@@ -532,7 +534,7 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
 
     // Simulasi kegagalan toggle
     mockToggleBudget.mockRejectedValueOnce(new Error('Sinkronisasi Redis gagal'));
-    const toggleButton = screen.getByLabelText('Nonaktifkan anggaran');
+    const toggleButton = screen.getByLabelText(/^Nonaktifkan anggaran/);
     fireEvent.click(toggleButton);
 
     await waitFor(() => {
@@ -555,7 +557,8 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
       expect(screen.getByText('Budget Tim Internal')).toBeInTheDocument();
     });
 
-    const deleteBudgetBtns = screen.getAllByLabelText('Hapus anggaran');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Detail anggaran/ })[0]);
+    const deleteBudgetBtns = screen.getAllByRole('button', { name: 'Hapus Anggaran' });
     fireEvent.click(deleteBudgetBtns[0]);
 
     await waitFor(() => {
@@ -612,6 +615,7 @@ describe('Budgets — kunci refresh sesudah reset (PR-8 ronde 2)', () => {
 
   it('respons daftar tertunda → tombol reset nonaktif, klik kedua tidak mereset lagi', async () => {
     renderBudgets(<Budgets />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Detail anggaran/ }))[0]);
     const tombolReset = await screen.findAllByRole('button', { name: 'Setel Ulang Periode' });
     expect(tombolReset[0]).not.toBeDisabled();
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { bukaDetailKunci } from '../test/detail-kunci';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CreateAPIKeyDrawer } from '../components/apikeys/CreateAPIKeyDrawer';
 import { CreateRateLimitDrawer } from '../components/budgets/CreateRateLimitDrawer';
@@ -385,6 +386,7 @@ describe('B-1235 — APIKeyScopeDrawer (state di halaman APIKeys)', () => {
   };
 
   const bukaDrawerCakupan = async () => {
+    await bukaDetailKunci();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Konfigurasi cakupan model untuk Kunci Uji' }),
     );

@@ -118,7 +118,7 @@ async function renderHalaman() {
 }
 
 function klikUji() {
-  fireEvent.click(screen.getByTitle(/Uji sambungan inferensi nyata/i));
+  fireEvent.click(screen.getByRole('button', { name: 'Uji sambungan Claude Code' }));
 }
 
 describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
@@ -134,7 +134,7 @@ describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
       await renderHalaman();
       klikUji();
       expect(await screen.findByText(/jaringan putus/)).toBeInTheDocument();
-      expect(screen.queryByText('0ms')).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ ?ms$/)).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -152,7 +152,7 @@ describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
       expect(
         await screen.findByText(/melewati batas waktu 20 detik/),
       ).toBeInTheDocument();
-      expect(screen.queryByText('0ms')).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ ?ms$/)).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -173,7 +173,7 @@ describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
       expect(
         await screen.findByText(/belum ada model terdaftar di katalog untuk diuji/i),
       ).toBeInTheDocument();
-      expect(screen.queryByText('0ms')).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ ?ms$/)).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -191,7 +191,7 @@ describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
       await renderHalaman();
       klikUji();
       expect(await screen.findByText(/200 OK • Terhubung/)).toBeInTheDocument();
-      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
+      expect(screen.getByText(/^Latensi \d+ ms$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

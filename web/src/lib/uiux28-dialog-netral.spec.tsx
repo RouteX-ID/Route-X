@@ -150,7 +150,7 @@ vi.mock('../api/client', async () => {
         domain: { get: vi.fn(async () => ({})), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
         backup: { status: vi.fn(async () => ({})), download: vi.fn(async () => {}), restore: vi.fn(async () => ({})) },
       },
-      budgets: { list: vi.fn(async () => ({ items: [] })) },
+      budgets: { listAll: vi.fn(async () => ({ items: [] })) },
       rateLimits: { list: vi.fn(async () => ({ items: [] })) },
       apiKeys: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
       models: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },

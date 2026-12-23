@@ -13,23 +13,24 @@ describe('B-1668: kontrol utama ponsel', () => {
     const s = baca('components/cli/CLIApiKeyToolbar.tsx');
     // B-1743 (6 Des 2026): input ini kontrol formulir — lantai
     // desktopnya 38px per Penyimpangan Sadar #5 (bukan 36px).
-    expect(s).toContain('min-h-[44px] sm:min-h-[38px] text-xs text-text-primary');
+    expect(s).toContain('min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs text-text-primary');
     // B-1833 (8 Des 2026): tombol mata berlantai 44px di ponsel,
     // kembali 28px di desktop; rata tengah vertikal dipertahankan.
     expect(s).toContain(
-      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex',
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 sm:pointer-fine:h-7 sm:pointer-fine:w-7 inline-flex',
     );
     expect(s).not.toContain('top-[1px] p-[7px]');
   });
 
-  it('tombol mata CLIToolCard rata tengah + wadah mode gap-2', () => {
+  it('tombol mata CLIToolCard rata tengah + segmen mode baku', () => {
     const s = baca('components/cli/CLIToolCard.tsx');
     // B-1833 (8 Des 2026): tombol mata berlantai 44px di ponsel,
     // kembali 28px di desktop; rata tengah vertikal dipertahankan.
     expect(s).toContain(
-      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex',
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 sm:pointer-fine:h-7 sm:pointer-fine:w-7 inline-flex',
     );
-    expect(s).toContain('grid grid-cols-3 gap-2 p-1');
+    // Tahap 4: segmen mode memakai resep segmen bersama.
+    expect(s).toContain('className={kelasTrekSegmen}');
   });
 
   it('aksi lebar penuh: footer LiveRequestsFeed + banner SHS + akordeon telemetri', () => {
@@ -54,8 +55,8 @@ describe('B-1668: permukaan', () => {
     expect(s).not.toContain('bg-bg-surface-2/60 border border-border/40');
   });
 
-  it('kotak perintah shell CLIEnvBanner berlatar samar', () => {
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain(
+  it('kotak perintah shell PanduanShellCli berlatar samar', () => {
+    expect(baca('components/cli/PanduanShellCli.tsx')).toContain(
       // B-1674: padding kotak perintah p-2.5 (10px) -> p-3 (12px, grid 4px);
       // latar samar dari B-1668 tetap yang dikunci di sini.
       'bg-bg-surface-2/50 border border-border/60 p-3 rounded-lg',

@@ -202,14 +202,11 @@ describe('R-03 — bilah filter katalog CLI membungkus pada desktop sempit', () 
       <CLIFilterToolbar
         mainTab="all"
         setMainTab={vi.fn()}
-        installedCount={3}
-        totalCount={11}
         searchQuery=""
         setSearchQuery={vi.fn()}
         selectedCategory="all"
         setSelectedCategory={vi.fn()}
         categories={['all', 'ai']}
-        statusCounts={undefined}
       />,
     );
     expect(kelas(container.firstElementChild!)).toContain('flex-wrap');

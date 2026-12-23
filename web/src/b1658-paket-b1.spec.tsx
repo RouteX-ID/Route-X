@@ -47,14 +47,16 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     // p-3 sm:p-5) dipecah ke panel Kesehatan Sistem tanpa Card — padding
     // baku 12/20px kini pada satu kelas panel bersama.
     ['components/health/kelas.ts', "'rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5'"],
-    // Tahap 2 Pantau: Integrasi CLI (Akses) belum migrasi.
-    ['components/cli/CLIEnvBanner.tsx', 'bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between"'],
-    ['components/budgets/BudgetCard.tsx', 'bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between"'],
-    ['components/budgets/RateLimitCard.tsx', 'bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between"'],
+    // Tahap 4 Akses: perkakas CLI = baris dalam satu panel daftar.
+    ['components/cli/CLIToolCard.tsx', 'className="p-3 sm:px-5 sm:py-4 grid'],
+    // Tahap 4 Akses: anggaran & batas laju = baris dalam satu panel
+    // daftar (tanpa Card per item); padding baku ada pada barisnya.
+    ['components/budgets/BudgetCard.tsx', 'className="p-3 sm:px-5 sm:py-4 grid'],
+    ['components/budgets/RateLimitCard.tsx', 'className="p-3 sm:px-5 sm:py-4 grid'],
     ['components/users/TabelPengguna.tsx', 'bodyClassName="p-3 sm:p-5 space-y-3"'],
-    ['pages/Budgets.tsx', 'bodyClassName="p-3 sm:p-5 space-y-4"'],
+    ['pages/Budgets.tsx', 'className="p-3 sm:px-5 sm:py-4 grid'],
     ['pages/Egress.tsx', 'bodyClassName="p-3 sm:p-5 text-center"'], // B-1901: ritme panel standar
-    ['components/client/DaftarKunciKlien.tsx', 'bodyClassName="p-3 sm:p-5 text-center text-xs text-text-muted"'], // B-1901
+    ['components/client/DaftarKunciKlien.tsx', 'rounded-xl p-3 sm:p-5 text-center text-xs text-text-muted'], // B-1901
   ];
 
   it.each(berkasBadan)('%s memakai bodyClassName baku', (rel, pola) => {
@@ -126,14 +128,11 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     expect(baca('components/settings/DomainTab.tsx')).toContain('self-start md:self-auto');
   });
 
-  it('bilah filter & kunci CLI samar + padding baku', () => {
-    // Tahap 2 Pantau: Integrasi CLI (Akses) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
-    expect(baca('components/cli/CLIFilterToolbar.tsx')).toContain(
-      'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
-    );
+  it('panel kunci CLI samar + padding baku', () => {
+    // Tahap 4 Akses: bilah filter CLI tanpa kartu sendiri.
+    expect(baca('components/cli/CLIFilterToolbar.tsx')).not.toContain('bg-bg-surface-1/40');
     expect(baca('components/cli/CLIApiKeyToolbar.tsx')).toContain(
-      'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
+      'bg-bg-surface-1/40 p-3 sm:p-5 rounded-xl border border-border/60',
     );
   });
 });

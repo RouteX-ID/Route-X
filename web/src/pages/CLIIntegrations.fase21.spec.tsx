@@ -152,7 +152,7 @@ describe('CLIIntegrations — gerbang galat kartu & konsumsi palet (Fase 21 PR-E
       expect(screen.getByText(/Sebagian data gagal dimuat/)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Buka konfigurasi target' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ubah target/ }));
 
     await waitFor(() => {
       expect(screen.getByText(/Daftar model gagal dimuat/)).toBeInTheDocument();

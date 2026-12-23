@@ -1,14 +1,18 @@
-import React from 'react';
-import { Card } from '../common/Card';
+import React, { useState } from 'react';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
-import { Tooltip } from '../common/Tooltip';
-import { Coins, RotateCcw, Power, Trash2, CalendarClock } from 'lucide-react';
-import { formatUSD, percentageOfDecimal, persenMentahMencapai, selisihAnggaranUsd } from '../../utils/money';
+import { Drawer } from '../common/Drawer';
+import { Toggle } from '../common/Toggle';
+import { RotateCcw, Trash2 } from 'lucide-react';
+import { formatUSD, percentageOfDecimal, persenMentahMencapai, persenTanpaBatasAtas, selisihAnggaranUsd } from '../../utils/money';
 import { labelAksiAnggaran } from '../../lib/labelStatus';
 import type { BudgetCardProps } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
+// Tahap 4 refaktor UI/UX: anggaran kini satu BARIS di dalam satu panel
+// daftar (bukan kartu grid). Baris memuat yang dipindai sehari-hari —
+// nama, cakupan, pemakaian, sakelar; ambang, tindakan, siklus, Setel
+// Ulang, dan Hapus hidup di drawer Detail.
 export const BudgetCard: React.FC<BudgetCardProps> = ({
   budget,
   scopeDisplay,
@@ -22,7 +26,10 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   isResetting = false,
 }) => {
   const { t } = useBahasa();
+  const [detailTerbuka, setDetailTerbuka] = useState(false);
   const pct = percentageOfDecimal(budget.spent_usd || '0', budget.max_spend_usd || '0');
+  // Batang berhenti di 100%, tetapi angkanya jujur: 250% tampil 250%.
+  const pctTampil = persenTanpaBatasAtas(budget.spent_usd || '0', budget.max_spend_usd || '0');
   const threshold = budget.alert_threshold ?? budget.alert_threshold_pct ?? 80;
   // PR-8 (Blacksmith P2): warna/lencana dinilai dari nilai MENTAH
   // seperti backend, bukan persen tampilan yang terbulat — 79,6%
@@ -90,140 +97,135 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
     }
   };
 
+  // Anggaran nonaktif tidak menegakkan apa pun: persennya netral, bukan
+  // vonis sehat/bermasalah.
+  const varianPersen = !budget.enabled
+    ? 'neutral'
+    : terlampaui
+      ? 'error'
+      : mencapaiAmbang
+        ? 'warn'
+        : 'success';
+  const teksSelisih = selisih
+    ? t(selisih.jenis === 'melebihi' ? 'anggaran.melebihiBatas' : 'anggaran.sisa', {
+        nilai: formatUSD(selisih.nilai, 6),
+      })
+    : null;
+
   return (
-    <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" data-testid={`budget-card-${budget.id}`}>
-      <div>
-        {/* B-1673: lencana pindah ke baris sendiri di bawah judul.
-            Pola Q-02 lama (lencana sebaris judul) menekan judul
-            hingga 98px ("Anggaran D...") dan target hingga 30px
-            sehingga kartu-kartu tak dapat dibedakan; kini judul +
-            cakupan memakai lebar penuh kartu. */}
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-            <Coins className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-bold text-text-primary leading-tight truncate">{budget.name}</h3>
-            <div className="flex items-center gap-1.5 text-label text-text-muted font-mono mt-0.5">
-              {/* Polesan Q-03: cakupan adalah nilai pasif, bukan
-                  tautan — warna teks sekunder, bukan aksen. */}
-              <span className="text-text-secondary font-semibold truncate">{scopeDisplay.label}</span>
-              <span className="shrink-0">•</span>
-              <span className="whitespace-nowrap shrink-0">{getPeriodLabel(budget.period)}</span>
-            </div>
-          </div>
+    <li
+      data-testid={`budget-card-${budget.id}`}
+      className="p-3 sm:px-5 sm:py-4 grid gap-x-6 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] lg:items-center"
+    >
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <h3 className="text-sm font-semibold text-text-primary leading-tight truncate min-w-0">{budget.name}</h3>
+          <Badge variant="neutral">{budget.enabled ? t('umum.statusAktif') : t('umum.statusNonaktif')}</Badge>
         </div>
-        <div className="flex items-center gap-1.5 mt-3">
-          <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label font-mono font-medium bg-bg-surface-3/80 text-text-secondary border border-border/60 whitespace-nowrap shrink-0"
-            // Ronde 1 Neon PR #71 (5): untuk 'total' tidak ada siklus —
-            // "Frekuensi siklus setel ulang: Total" bertentangan dengan
-            // lencana "Tanpa Setel Ulang Otomatis".
-            title={
-              budget.period?.toLowerCase() === 'total'
-                ? t('anggaran.tanpaSiklusSetelUlang')
-                : t('anggaran.frekuensiSiklus', { periode: getPeriodLabel(budget.period) })
-            }
-          >
-            <CalendarClock className="w-3 h-3 text-accent-text" aria-hidden="true" />
-            <span>{getResetLabel(budget.period)}</span>
-          </span>
-          <Badge variant={terlampaui ? 'error' : mencapaiAmbang ? 'warn' : 'success'}>
-            {pct}%
-          </Badge>
-        </div>
-
-        {/* Progress Bar Kuota Visual dengan Gradien Dinamis */}
-        <div className="mt-4">
-          <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-text-muted">{t('anggaran.terpakai')}</span>
-            <span className="font-mono text-text-primary font-semibold">
-              {formatUSD(budget.spent_usd, 4)} / {formatUSD(budget.max_spend_usd, 2)}
-            </span>
-          </div>
-          {/* W2-17: semantik progressbar — nilai yang sama juga
-              tersedia sebagai teks di atas batang ini. */}
-          <div
-            role="progressbar"
-            aria-label={t('anggaran.pemakaianAria', { nama: budget.name })}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(Math.min(pct, 100))}
-            className="w-full h-2.5 bg-bg-surface-2 rounded-full overflow-hidden border border-border/40 p-0.5"
-          >
-            <div
-              className={`h-full transition-all duration-500 rounded-full ${getProgressFill()}`}
-              style={{ width: `${Math.min(pct, 100)}%` }}
-            />
-          </div>
-          {selisih && (
-            <div
-              className={`mt-1.5 text-xs font-mono tabular-nums ${
-                selisih.jenis === 'melebihi' ? 'text-status-error' : 'text-text-muted'
-              }`}
-            >
-              {t(selisih.jenis === 'melebihi' ? 'anggaran.melebihiBatas' : 'anggaran.sisa', {
-                nilai: formatUSD(selisih.nilai, 6),
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-3 flex items-center justify-between text-xs text-text-muted font-mono pt-2 border-t border-border/40">
-          <div className="flex items-center gap-1.5">
-            <span>{t('anggaran.ambangLabel')}</span>
-            <span className="text-text-primary font-medium">{threshold}%</span>
-          </div>
-          <span className="text-border">•</span>
-          <div className="flex items-center gap-1.5">
-            <span>{t('anggaran.aksiLabel')}</span>
-            <span className="text-text-primary font-semibold uppercase">{labelAksiAnggaran(budget.action || budget.action_on_exceed || 'block')}</span>
-          </div>
+        <div className="flex items-center gap-1.5 text-label text-text-muted mt-1 min-w-0">
+          <span className="text-text-secondary truncate">{scopeDisplay.label}</span>
+          <span className="shrink-0" aria-hidden="true">•</span>
+          <span className="whitespace-nowrap shrink-0">{getPeriodLabel(budget.period)}</span>
         </div>
       </div>
 
-      <div className="mt-5 pt-3 border-t border-border flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => void onToggle(budget)}
-          disabled={toggleTerkunci || isToggling}
-          className={`min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-            budget.enabled
-              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20'
-              : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
-          }`}
-          title={budget.enabled ? t('anggaran.klikNonaktifkan') : t('anggaran.klikAktifkan')}
-          aria-label={budget.enabled ? t('anggaran.nonaktifkanAria') : t('anggaran.aktifkanAria')}
+      <div className="min-w-0">
+        <div className="flex items-center justify-between gap-3 text-xs mb-1.5">
+          <span className="font-mono tabular-nums text-text-primary truncate">
+            {formatUSD(budget.spent_usd, 4)} / {formatUSD(budget.max_spend_usd, 2)}
+          </span>
+          <Badge variant={varianPersen}>{pctTampil}%</Badge>
+        </div>
+        {/* W2-17: semantik progressbar — nilai yang sama juga
+            tersedia sebagai teks di atas batang ini. */}
+        <div
+          role="progressbar"
+          aria-label={t('anggaran.pemakaianAria', { nama: budget.name })}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(Math.min(pct, 100))}
+          aria-valuetext={`${pctTampil}%`}
+          className="w-full h-1.5 bg-bg-surface-3 rounded-full overflow-hidden"
         >
-          <Power className="w-3 h-3" aria-hidden="true" />
-          <span>{budget.enabled ? t('umum.statusAktif') : t('umum.statusNonaktif')}</span>
-        </button>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void onReset(budget.id)}
-            disabled={aksiTerkunci || isResetting}
-            aria-busy={isResetting}
-            icon={<RotateCcw className="w-3 h-3 text-text-muted" aria-hidden="true" />}
-            className="text-xs text-text-secondary hover:text-white"
+          <div
+            className={`h-full transition-all duration-500 rounded-full ${budget.enabled ? getProgressFill() : 'bg-text-muted'}`}
+            style={{ width: `${Math.min(pct, 100)}%` }}
+          />
+        </div>
+        {selisih && (
+          <div
+            className={`mt-1.5 text-label font-mono tabular-nums ${
+              selisih.jenis === 'melebihi' ? 'text-status-error' : 'text-text-muted'
+            }`}
           >
-            {t('anggaran.setelUlangPeriode')}
-          </Button>
-          <Tooltip content={t('anggaran.hapusAnggaran')} position="top">
-            <button
-              type="button"
+            {teksSelisih}
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between lg:justify-end gap-3">
+        <Toggle
+          checked={budget.enabled}
+          onToggle={() => onToggle(budget)}
+          disabled={toggleTerkunci || isToggling}
+          ariaLabel={t(budget.enabled ? 'anggaran.nonaktifkanAria' : 'anggaran.aktifkanAria', { nama: budget.name })}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setDetailTerbuka(true)}
+          aria-label={t('anggaran.detailAria', { nama: budget.name })}
+        >
+          {t('umum.detail')}
+        </Button>
+      </div>
+
+      <Drawer
+        isOpen={detailTerbuka}
+        onClose={() => setDetailTerbuka(false)}
+        title={budget.name}
+        subtitle={scopeDisplay.label}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => void onReset(budget.id)}
+              disabled={aksiTerkunci || isResetting}
+              isLoading={isResetting}
+              icon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
+            >
+              {t('anggaran.setelUlangPeriode')}
+            </Button>
+            <Button
+              variant="danger"
               onClick={() => void onDelete(budget.id)}
               disabled={aksiTerkunci || isDeleting}
-              aria-busy={isDeleting}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label={t('anggaran.hapusAnggaranAria')}
+              isLoading={isDeleting}
+              icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+              className="ml-auto"
             >
-              <Trash2 className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </Tooltip>
-        </div>
-      </div>
-    </Card>
+              {t('anggaran.hapusAnggaran')}
+            </Button>
+          </>
+        }
+      >
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-xs">
+          <dt className="text-text-muted">{t('anggaran.detailTerpakai')}</dt>
+          <dd className="text-text-primary font-mono tabular-nums break-words">
+            {formatUSD(budget.spent_usd, 6)} ({pctTampil}%)
+          </dd>
+          <dt className="text-text-muted">{t('anggaran.detailPlafon')}</dt>
+          <dd className="text-text-primary font-mono tabular-nums break-words">{formatUSD(budget.max_spend_usd, 2)}</dd>
+          <dt className="text-text-muted">{t('anggaran.detailSelisih')}</dt>
+          <dd className="text-text-primary font-mono tabular-nums break-words">{teksSelisih ?? '—'}</dd>
+          <dt className="text-text-muted">{t('anggaran.detailAmbang')}</dt>
+          <dd className="text-text-primary font-mono tabular-nums">{threshold}%</dd>
+          <dt className="text-text-muted">{t('anggaran.tindakanPelanggaranLabel')}</dt>
+          <dd className="text-text-primary">{labelAksiAnggaran(budget.action || budget.action_on_exceed || 'block')}</dd>
+          <dt className="text-text-muted">{t('anggaran.detailSiklus')}</dt>
+          <dd className="text-text-primary">{getResetLabel(budget.period)}</dd>
+        </dl>
+      </Drawer>
+    </li>
   );
 };

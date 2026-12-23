@@ -6,10 +6,8 @@
 // mobile tanpa jalur baca penuh — pola B-997/B-890 yang sudah ada di
 // berkas yang sama (title pada nilai yatim / deskripsi opsi) belum
 // diterapkan ke label opsi itu sendiri.
-// B-1207: pesan diagnostik CLI (CLIToolCard) terpotong tanpa title —
-// kotak pembungkusnya bukan elemen interaktif dan tidak ada tampilan
-// lain yang menggema pesan galat itu, jadi span-nya wajib membawa
-// title == pesan penuh (pola B-890).
+// B-1207: pesan diagnostik CLI (CLIToolCard) wajib terbaca penuh —
+// sejak tahap 4 pesannya membungkus utuh, bukan dipotong.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -154,25 +152,16 @@ function renderKartuDiag(diag: React.ComponentProps<typeof CLIToolCard>['diag'])
   );
 }
 
-describe('CLIToolCard — title pesan diagnostik (B-1207)', () => {
-  it('B-1207: span pesan diagnostik gagal membawa title == pesan penuh', () => {
-    renderKartuDiag({ testing: false, ok: false, message: PESAN_GALAT_PANJANG });
-    const span = screen.getByText(PESAN_GALAT_PANJANG);
-    expect(span.tagName).toBe('SPAN');
-    expect(span.getAttribute('title')).toBe(PESAN_GALAT_PANJANG);
-    // Visual tidak berubah: pesan tetap truncate satu baris.
-    expect(span.className).toContain('truncate');
-  });
-
-  it('B-1207: span pesan diagnostik sukses membawa title == pesan penuh', () => {
-    renderKartuDiag({ testing: false, ok: true, status: 200, latency: 42 });
-    const span = screen.getByText('200 OK • Terhubung');
-    expect(span.getAttribute('title')).toBe('200 OK • Terhubung');
-  });
-
-  it('B-1207: saat testing, span tidak membawa title pesan lama', () => {
-    renderKartuDiag({ testing: true });
-    const span = screen.getByText('Menguji sambungan inferensi…');
-    expect(span.getAttribute('title')).toBeNull();
+describe('CLIToolCard — pesan diagnostik tampil utuh (B-1207, tahap 4)', () => {
+  it.each([
+    [{ testing: false, ok: false, message: PESAN_GALAT_PANJANG }, PESAN_GALAT_PANJANG],
+    [{ testing: false, ok: true, status: 200, latency: 42 }, '200 OK • Terhubung'],
+    [{ testing: true }, 'Menguji sambungan inferensi…'],
+  ])('membungkus, tidak dipotong dan tanpa tooltip bawaan browser', (diag, teks) => {
+    renderKartuDiag(diag);
+    const span = screen.getByText(teks);
+    expect(span.className).toContain('break-words');
+    expect(span.className).not.toContain('truncate');
+    expect(span).not.toHaveAttribute('title');
   });
 });

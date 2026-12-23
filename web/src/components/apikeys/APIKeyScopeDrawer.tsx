@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Search, CheckSquare, Square } from 'lucide-react';
+import { Search, CheckSquare, Square } from 'lucide-react';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { Checkbox } from '../common/Checkbox';
@@ -63,14 +63,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent-text flex items-center justify-center">
-            <Layers className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <span>{t('kunciApi.cakupanJudul')}</span>
-        </div>
-      }
+      title={t('kunciApi.cakupanJudul')}
       subtitle={
         selectedKey
           ? t('kunciApi.cakupanSubjudul', { nama: selectedKey.name })
@@ -94,7 +87,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                   : tJamak('kunciApi.targetDipilihSatu', 'kunciApi.targetDipilihLain', selectedScopeIds.length)}
           </span>
           <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-            <Button variant="ghost" onClick={onClose} className="min-h-[44px]">
+            <Button variant="ghost" onClick={onClose} disabled={isLoading} className="min-h-[44px]">
               {t('kunciApi.batal')}
             </Button>
             <Button
@@ -121,7 +114,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               placeholder={t('kunciApi.placeholderCariModelPenyedia')}
               value={scopeSearch}
               onChange={(e) => setScopeSearch(e.target.value)}
-              className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+              className="input-ringkas min-h-[44px] sm:pointer-fine:min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -203,7 +196,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs text-text-primary group-hover:text-accent-text transition-colors truncate">
+                        <span className="font-semibold text-xs text-text-primary truncate">
                           {opt.modelDisplayName}
                         </span>
                         {opt.family && (

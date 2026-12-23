@@ -130,11 +130,15 @@ vi.mock('../api/client', async () => {
           restore: vi.fn(async () => ({ status: 'ok' })),
         },
       },
-      budgets: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})), reset: vi.fn(), toggle: vi.fn(), delete: vi.fn() },
+      budgets: { listAll: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})), reset: vi.fn(), toggle: vi.fn(), delete: vi.fn() },
       rateLimits: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => null), delete: vi.fn() },
       apiKeys: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
       models: { listAll: vi.fn(async () => ({ items: MOCK_MODELS })), list: vi.fn(async () => ({ items: MOCK_MODELS })) },
-      routing: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      routing: {
+        // Satu aturan: mode perutean butuh target agar Terapkan aktif.
+        listAll: vi.fn(async () => ({ items: [{ id: 'r-1', name: 'aturan-uji', strategy: 'priority', enabled: true }] })),
+        list: vi.fn(async () => ({ items: [] })),
+      },
       cli: {
         detected: vi.fn(async () => MOCK_CLI_DATA),
         configure: vi.fn(async () => ({ success: true })),
@@ -213,7 +217,7 @@ async function bukaCli() {
       <App />
     </QueryClientProvider>,
   );
-  return screen.findByRole('button', { name: /Ciutkan konfigurasi target|Buka konfigurasi target/i });
+  return screen.findByRole('button', { name: /^Ubah target/ });
 }
 
 async function buatToolKotor() {
@@ -222,6 +226,10 @@ async function buatToolKotor() {
   const tombolRouting = await screen.findByRole('button', { name: '2. Perutean' });
   fireEvent.click(tombolRouting);
   expect(tombolRouting.getAttribute('aria-pressed')).toBe('true');
+  // Tahap 4: pengaturan ada di drawer; tutup dulu — drafnya bertahan di
+  // halaman dan baris menandainya.
+  fireEvent.click(screen.getByText('Tutup'));
+  expect(await screen.findByText('Perubahan belum diterapkan')).toBeInTheDocument();
 }
 
 describe('B-1232 — draf Tambah Parameter (newSetting) terdaftar di penjaga global', () => {

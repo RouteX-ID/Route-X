@@ -4,7 +4,7 @@ import { BudgetCard } from './components/budgets/BudgetCard';
 import { CreateBudgetDrawer } from './components/budgets/CreateBudgetDrawer';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
-import { CLIEnvBanner, type CLIEnvBannerProps } from './components/cli/CLIEnvBanner';
+import { PanduanShellCli, type PanduanShellCliProps } from './components/cli/PanduanShellCli';
 import { ToastProvider } from './context/ToastContext';
 import type { Budget } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
@@ -74,7 +74,6 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).toContain("t('anggaran.setelUlangMingguan')"); expect(kamusId['anggaran.setelUlangMingguan']).toBe('Setel Ulang Mingguan');
     expect(src).toContain("t('anggaran.setelUlangBulanan')"); expect(kamusId['anggaran.setelUlangBulanan']).toBe('Setel Ulang Bulanan');
     expect(src).toContain("{t('anggaran.setelUlangPeriode')}"); expect(kamusId['anggaran.setelUlangPeriode']).toBe('Setel Ulang Periode');
-    expect(src).toContain("t('anggaran.frekuensiSiklus'"); expect(kamusId['anggaran.frekuensiSiklus']).toBe('Frekuensi siklus setel ulang: {periode}');
   });
 
   it('CreateBudgetDrawer: label + deskripsi opsi memakai "Setel Ulang"', () => {
@@ -310,13 +309,13 @@ describe('B-1124: nama pemeriksa kesehatan memakai padanan Indonesia', () => {
 });
 
 describe('B-1130: "Mode Server Host" / "Mode Remote Client" / "Auto-Loader Shell Host"', () => {
-  it('CLIEnvBanner: nama mode server memakai padanan Indonesia', () => {
-    const src = baca('components/cli/CLIEnvBanner.tsx');
+  it('PanduanShellCli: nama mode server memakai padanan Indonesia', () => {
+    const src = baca('components/cli/PanduanShellCli.tsx');
     expect(src).not.toContain('Mode Server Host:');
     expect(src).not.toContain('Mode Remote Client:');
     expect(src).not.toContain('Auto-Loader');
     expect(src).toContain("<strong>{t('cli.modeHostServerLabel')}</strong>"); expect(kamusId['cli.modeHostServerLabel']).toBe('Mode Host Server:');
-    expect(src).toContain("{t('cli.pemuatanOtomatisShellHost')}"); expect(kamusId['cli.pemuatanOtomatisShellHost']).toBe('Pemuatan-Otomatis Shell Host');
+    expect(src).toContain("title={t('cli.pemuatanOtomatisShellHost')}"); expect(kamusId['cli.pemuatanOtomatisShellHost']).toBe('Pemuatan-Otomatis Shell Host');
     // CL05 (B-1952): klaim "sudah dilengkapi" diganti bahasa bersyarat.
     expect(src).toContain("{t('cli.pemuatanBersyarat')}"); expect(kamusId['cli.pemuatanBersyarat']).toContain('belum diperiksa');
     expect(src).toContain("<strong>{t('cli.pemuatanOtomatis')}</strong>"); expect(kamusId['cli.pemuatanOtomatis']).toBe('Pemuatan-Otomatis');
@@ -330,8 +329,8 @@ describe('B-1130: "Mode Server Host" / "Mode Remote Client" / "Auto-Loader Shell
 });
 
 describe('B-1131: "Salin Snippet" menjadi "Salin Cuplikan"', () => {
-  it('CLIEnvBanner + Client: rujukan prosa memakai "Salin Cuplikan"', () => {
-    const src = baca('components/cli/CLIEnvBanner.tsx');
+  it('PanduanShellCli + Client: rujukan prosa memakai "Salin Cuplikan"', () => {
+    const src = baca('components/cli/PanduanShellCli.tsx');
     expect(src).not.toContain('Salin Snippet');
     // B-1639: rujukan "Salin Cuplikan" konteks remote kini hidup di
     // halaman Client (di banner lama ia berada di cabang remote).
@@ -397,9 +396,9 @@ describe('B-1118 (render): BudgetCard menampilkan "Setel Ulang Bulanan" + "Setel
         onDelete={noop}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: /^Detail anggaran/ }));
     expect(screen.getByText('Setel Ulang Bulanan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Setel Ulang Periode' })).toBeInTheDocument();
-    expect(screen.getByTitle('Frekuensi siklus setel ulang: Bulanan')).toBeInTheDocument();
     expect(screen.queryByText(/Reset Harian|Reset Bulanan|Reset Periode/)).not.toBeInTheDocument();
   });
 });
@@ -483,18 +482,18 @@ describe('B-1120 + B-1131 (render): QuickStartGuide memakai "cadangan cerdas" + 
 
 // Anotasi tipe eksplisit (arahan review otomatis PR #14): kontrak
 // prop yang berubah tertangkap tsc, bukan lolos lewat spread.
-const propsBannerDasar: CLIEnvBannerProps = {
-  installedCount: 1,
-  totalCount: 3,
+const propsBannerDasar: PanduanShellCliProps = {
+  isOpen: true,
+  onClose: vi.fn(),
   publicBaseURL: 'https://contoh.internal',
   copiedKey: null,
   onCopy: vi.fn(),
-  onOpenExportModal: vi.fn(),
+  onBukaSkrip: vi.fn(),
 };
 
-describe('B-1130 + B-1131 (render): CLIEnvBanner memakai nama mode Indonesia', () => {
+describe('B-1130 + B-1131 (render): PanduanShellCli memakai nama mode Indonesia', () => {
   it('banner server: "Mode Host Server:" + "Pemuatan-Otomatis Shell Host"', () => {
-    render(<CLIEnvBanner {...propsBannerDasar} />);
+    render(<PanduanShellCli {...propsBannerDasar} />);
     expect(screen.getByText('Mode Host Server:')).toBeInTheDocument();
     expect(screen.getByText('Pemuatan-Otomatis Shell Host')).toBeInTheDocument();
     // "dilengkapi" + <strong>Pemuatan-Otomatis</strong> adalah dua simpul

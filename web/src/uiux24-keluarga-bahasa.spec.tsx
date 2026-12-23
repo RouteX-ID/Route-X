@@ -110,7 +110,7 @@ describe('B-1192: judul kartu batas laju memakai label terjemahan cakupan (K-02)
     expect(src).toContain('getScopeTypeLabel(limit.scope)');
   });
 
-  it('render: scope api_key → judul "Per Kunci API", target kunci tetap tampil', () => {
+  it('render: scope api_key → judul = nama kunci, jenis "Per Kunci API" tetap tampil', () => {
     render(
       <RateLimitCard
         limit={buatLimit('api_key', 'key-1')}
@@ -119,13 +119,13 @@ describe('B-1192: judul kartu batas laju memakai label terjemahan cakupan (K-02)
       />,
     );
     expect(
-      screen.getByRole('heading', { name: 'Per Kunci API' }),
+      screen.getByRole('heading', { name: 'Kunci Demo' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Kunci Demo')).toBeInTheDocument();
+    expect(screen.getByText('Per Kunci API')).toBeInTheDocument();
     expect(screen.queryByText('API_KEY')).not.toBeInTheDocument();
   });
 
-  it('render: scope ip → judul "Per Alamat IP Klien", target IP tetap tampil', () => {
+  it('render: scope ip → judul = alamat IP, jenis "Per Alamat IP Klien" tetap tampil', () => {
     render(
       <RateLimitCard
         limit={buatLimit('ip', '192.0.2.34')}
@@ -134,9 +134,9 @@ describe('B-1192: judul kartu batas laju memakai label terjemahan cakupan (K-02)
       />,
     );
     expect(
-      screen.getByRole('heading', { name: 'Per Alamat IP Klien' }),
+      screen.getByRole('heading', { name: 'IP: 192.0.2.34' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('IP: 192.0.2.34')).toBeInTheDocument();
+    expect(screen.getByText('Per Alamat IP Klien')).toBeInTheDocument();
     expect(screen.queryByText('IP')).not.toBeInTheDocument();
   });
 
