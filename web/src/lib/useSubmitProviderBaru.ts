@@ -4,6 +4,7 @@ import type { EgressPool, Provider } from '../types';
 import type { api as apiClient } from '../api/client';
 import {
   mendukungGoogleOAuth,
+  normalisasiHostUrl,
   type KnownProviderPreset,
 } from '../components/providers/ProviderIcons';
 import { matchExistingProvider, slugNamaProvider, galatProviderBaru, galatUrlDasar, pesanHasilSinkron, type GalatProviderBaru } from '../components/providers/providerMatching';
@@ -1455,7 +1456,7 @@ export function useSubmitProviderBaru({
           ...newProv,
           name: slugNamaProvider(newProv.name),
           display_name: newProv.display_name.trim(),
-          base_url: newProv.base_url.trim(),
+          base_url: normalisasiHostUrl(newProv.base_url),
           egress_pool_id: poolPilihanId || undefined,
         });
         if (!sesiSama()) return;
@@ -1516,6 +1517,12 @@ export function useSubmitProviderBaru({
               sesiAsalSubmit,
               async () => {
                 if (authTab === 'oauth') {
+                  // Ronde 14 temuan 2: URL aktual hasil
+                  // simpan wajib memenuhi kontrak backend
+                  // sebelum exchange.
+                  if (!mendukungGoogleOAuth(created.kind, created.base_url)) {
+                    throw new Error(t('penyedia.oauthGoogleDitolak'));
+                  }
                   return api.providers.oauthExchange(created.id, {
                     code: effectiveApiKey,
                     // FE-04 (issue #49): teruskan pool egress

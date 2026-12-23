@@ -500,3 +500,16 @@ describe('SettingsTab — koreksi angka ke nilai awal tidak ditimpa (ronde 9)', 
     },
   );
 });
+
+// Blacksmith Homebody-z ronde 14 temuan 5.
+describe('SettingsTab — reklasifikasi manual ke preset selagi draf kotor (ronde 14)', () => {
+  it('draf nama kotor: formulir + Simpan tetap tampil sesudah isManualProvider false', () => {
+    const props = propsDasar();
+    const { rerender } = render(<SettingsTab {...props} isManualProvider />);
+    const nama = screen.getByLabelText(/Nama Tampilan/);
+    fireEvent.change(nama, { target: { value: 'Draf Belum Simpan' } });
+    rerender(<SettingsTab {...props} isManualProvider={false} />);
+    expect(screen.getByLabelText(/Nama Tampilan/)).toHaveValue('Draf Belum Simpan');
+    expect(screen.getByRole('button', { name: /Simpan Konfigurasi/ })).toBeInTheDocument();
+  });
+});

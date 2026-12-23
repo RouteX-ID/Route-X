@@ -23,6 +23,7 @@ import { CreateProviderModal } from '../components/providers/CreateProviderModal
 import { AddModelModal } from '../components/providers/AddModelModal';
 import { ProviderCard } from '../components/providers/ProviderCard';
 import { RingkasanPenyedia } from '../components/providers/RingkasanPenyedia';
+import { catatPenyediaTerhapusDeskripsi } from '../components/routing/types';
 import { useModelKanonik } from '../components/models/useKatalogModel';
 import {
   kuotaBerjalanModul,
@@ -65,6 +66,8 @@ import {
 import { labelKesehatan } from '../lib/labelStatus';
 import {
   bersihkanPenandaKesehatan,
+  catatPerubahanKonfigurasiKesehatan,
+  generasiKesehatan,
   statusKesehatanEfektif,
   tandaiKesehatanBelumTerverifikasi,
   usePenandaKesehatanBelumTerverifikasi,
@@ -251,17 +254,7 @@ const IsiProviders: React.FC = () => {
     // tidak boleh tampil sebagai kesehatan konfigurasi
     // baru (kartu/drawer/KPI/Dasbor unknown sampai probe
     // segar terpasang selesai).
-    if (
-      pendingOperasiBerjalan(
-        kunciPendingOperasi(
-          'probePenyedia',
-          identitasSesiKini(),
-          providerId,
-        ),
-      )
-    ) {
-      tandaiKesehatanBelumTerverifikasi(identitasSesiKini(), providerId);
-    }
+    catatPerubahanKonfigurasiKesehatan(identitasSesiKini(), providerId);
     generasiKonfigurasiRef.current.set(
       providerId,
       generasiKini(providerId) + 1,
@@ -323,10 +316,42 @@ const IsiProviders: React.FC = () => {
     jalurTeramatiRef.current.delete(kunci);
     modelTeramatiRef.current.get(providerId)?.delete(modelId);
     setModelTestResults((prev) => {
+      // Ronde 14 temuan 8: invalidasi ambigu (DELETE
+      // gagal mungkin terapan) mempertahankan catatan
+      // historis berlabel; pembersihan definitif lewat
+      // pengumuman entitas terhapus di bawah.
+      if (prev[providerId]?.[modelId]?.hasilKonfigurasiLama) return prev;
       if (!(modelId in (prev[providerId] ?? {}))) return prev;
       const perModel = { ...prev[providerId] };
       delete perModel[modelId];
       return { ...prev, [providerId]: perModel };
+    });
+  };
+  // Ronde 14 temuan 8: DELETE definitif membersihkan
+  // seluruh hasil terkait termasuk historis.
+  const bersihkanHasilUjiDefinitif = (
+    providerId: string | null,
+    modelId?: string,
+  ) => {
+    setModelTestResults((prev) => {
+      if (providerId !== null && !modelId) {
+        if (!(providerId in prev)) return prev;
+        const berikut = { ...prev };
+        delete berikut[providerId];
+        return berikut;
+      }
+      let berubah = false;
+      const berikut = { ...prev };
+      for (const [pid, perModel] of Object.entries(prev)) {
+        if (providerId !== null && pid !== providerId) continue;
+        if (modelId && modelId in perModel) {
+          const salin = { ...perModel };
+          delete salin[modelId];
+          berikut[pid] = salin;
+          berubah = true;
+        }
+      }
+      return berubah ? berikut : prev;
     });
   };
   // Sapuan pola sama: kuota sesi OAuth hasil muat-atas-permintaan
@@ -400,7 +425,7 @@ const IsiProviders: React.FC = () => {
         }
         berubah = true;
         if (dataSah) {
-          berikut[sessionId] = { memuat: false, data: dataSah, providerId };
+          berikut[sessionId] = { memuat: false, data: dataSah, providerId, egressPoolId: entri.egressPoolId ?? null };
         } else {
           delete berikut[sessionId];
         }
@@ -485,9 +510,15 @@ const IsiProviders: React.FC = () => {
     // terbuka; hapus A yang selesai sesudah operator membuka B
     // tidak boleh menutup laci B.
     onProviderDihapus: (providerId, masihAktif) => {
+      catatPenyediaTerhapusDeskripsi(
+        identitasSesiKini(),
+        providerId,
+        providers.find((p) => p.id === providerId)?.name ?? '',
+      );
       // Generasi ikut naik: uji/probe provider terhapus yang baru
       // selesai sesudahnya tidak mengumumkan hasil yatim.
       invalidasiHasilUjiProvider(providerId);
+      bersihkanHasilUjiDefinitif(providerId);
       bersihkanPenandaKesehatan(identitasSesiKini(), providerId);
       if (masihAktif) {
         setIsDrawerOpen(false);
@@ -542,6 +573,12 @@ const IsiProviders: React.FC = () => {
   // tombol kembali ke pool terhapus tidak hidup lagi
   // pada mode create_new. Wisaya tidak ditutup di sini.
   useEntitasTerhapus('penyedia', (providerId) => {
+    catatPenyediaTerhapusDeskripsi(
+      identitasSesiKini(),
+      providerId,
+      providers.find((p) => p.id === providerId)?.name ?? '',
+    );
+    bersihkanHasilUjiDefinitif(providerId);
     bersihkanPenandaKesehatan(identitasSesiKini(), providerId);
     setCreateModalTargetOverride((prev) =>
       prev?.id === providerId ? null : prev,
@@ -581,6 +618,9 @@ const IsiProviders: React.FC = () => {
   };
   // Ronde 7 temuan 5: sesi OAuth terhapus
   // menginvalidasi panel kuotanya di halaman aktif.
+  useEntitasTerhapus('pemetaanModel', (modelId) => {
+    bersihkanHasilUjiDefinitif(null, modelId);
+  });
   useEntitasTerhapus('sesiOAuth', (sessionId) => {
     invalidasiKuotaSesiSendiri(sessionId);
   });
@@ -588,10 +628,18 @@ const IsiProviders: React.FC = () => {
   // kuota sesi OAuth yang assignment-nya dilepas —
   // angka kuota jalur pool lama bukan keadaan kini.
   useEntitasTerhapus('poolEgress', (poolId) => {
+    // Ronde 14 temuan 7: seluruh entri kuota terkait
+    // pool ini (snapshot + muatan berjalan, drawer mana
+    // pun yang tampil), bukan hanya sesi rincian aktif.
+    const terdampak = new Set<string>();
+    for (const [sessionId, entri] of Object.entries(kuotaPerSesi)) {
+      if (entri.egressPoolId === poolId) terdampak.add(sessionId);
+    }
     for (const sesi of oauthSessions) {
-      if (sesi.egress_pool_id === poolId) {
-        invalidasiKuotaSesiSendiri(sesi.id);
-      }
+      if (sesi.egress_pool_id === poolId) terdampak.add(sesi.id);
+    }
+    for (const sessionId of terdampak) {
+      invalidasiKuotaSesiSendiri(sessionId);
     }
   });
   usePenerimaRekonsiliasiPenyedia(selectedProvider?.id, {
@@ -1342,7 +1390,7 @@ const IsiProviders: React.FC = () => {
     // sudah terkirim, jadi hasilnya tetap dilaporkan operator
     // berlabel konfigurasi lama — bukan dibuang senyap dan bukan
     // bukti konfigurasi kini.
-    const generasiProbe = generasiKini(prov.id);
+    const generasiProbe = generasiKesehatan(sesiAsalProbe, prov.id);
     try {
       const res = await api.providers.probe(prov.id);
       // Ronde 6 temuan 5: hasil sesi lama tidak
@@ -1359,13 +1407,13 @@ const IsiProviders: React.FC = () => {
       // unknown; generasi sama + terpasang = pengukuran
       // kini sah membersihkan penanda. Remount saja
       // (konfigurasi sama) tidak memasang/membersihkan.
-      if (generasiKini(prov.id) !== generasiProbe) {
+      const generasiBerubah =
+        generasiKesehatan(sesiAsalProbe, prov.id) !== generasiProbe;
+      if (generasiBerubah) {
         tandaiKesehatanBelumTerverifikasi(sesiAsalProbe, prov.id);
-      } else if (terpasangRef.current) {
-        bersihkanPenandaKesehatan(sesiAsalProbe, prov.id);
       }
       const labelLama =
-        !terpasangRef.current || generasiKini(prov.id) !== generasiProbe
+        !terpasangRef.current || generasiBerubah
           ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
           : '';
       if (res.status === 'healthy') {
@@ -1389,6 +1437,20 @@ const IsiProviders: React.FC = () => {
         // B) tetap menyegarkan status/latensi/ringkasan.
         await segarkanDaftarProvider(queryClient);
       }
+      // Ronde 14 temuan 3: penanda hanya bersih oleh
+      // respons pengukuran sah (healthy/degraded/
+      // unhealthy) SESUDAH rekonsiliasi daftar selesai
+      // dan generasi modul masih sama. Respons tanpa
+      // pengukuran tidak membersihkan.
+      if (
+        !generasiBerubah &&
+        generasiKesehatan(sesiAsalProbe, prov.id) === generasiProbe &&
+        (res.status === 'healthy' ||
+          res.status === 'degraded' ||
+          res.status === 'unhealthy')
+      ) {
+        bersihkanPenandaKesehatan(sesiAsalProbe, prov.id);
+      }
     } catch (err: unknown) {
       if (identitasSesiKini() !== sesiAsalProbe) return;
       const errMsg = pesanGalatMentah(err);
@@ -1396,13 +1458,16 @@ const IsiProviders: React.FC = () => {
       // unknown; generasi sama + terpasang = pengukuran
       // kini sah membersihkan penanda. Remount saja
       // (konfigurasi sama) tidak memasang/membersihkan.
-      if (generasiKini(prov.id) !== generasiProbe) {
+      // Ronde 14 temuan 3: galat transport/pra-pengukuran
+      // tidak menghasilkan kesehatan baru — penanda
+      // tidak pernah dibersihkan di cabang ini.
+      const generasiBerubah =
+        generasiKesehatan(sesiAsalProbe, prov.id) !== generasiProbe;
+      if (generasiBerubah) {
         tandaiKesehatanBelumTerverifikasi(sesiAsalProbe, prov.id);
-      } else if (terpasangRef.current) {
-        bersihkanPenandaKesehatan(sesiAsalProbe, prov.id);
       }
       const labelLama =
-        !terpasangRef.current || generasiKini(prov.id) !== generasiProbe
+        !terpasangRef.current || generasiBerubah
           ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
           : '';
       toast.error(t('penyedia.probeGalat', { pesan: errMsg }) + labelLama);

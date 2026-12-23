@@ -10798,3 +10798,269 @@ describe('Blacksmith ronde 13 — pool terhapus, perutean segar, kuota remount',
     expect(await screen.findByText('Tidak ada grup kuota pada respons ini.')).toBeInTheDocument();
   });
 });
+
+// Blacksmith Homebody-z ronde 14 temuan 2, 3, 8.
+describe('Blacksmith ronde 14 — probe gagal, historis ambigu, hostname uppercase', () => {
+  const modelAlpha: ProviderModel = {
+    id: 'pm-a', model_id: 'model-alpha', provider_id: 'prov-a',
+    upstream_model_name: 'model-alpha', enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [modelAlpha] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockRoutingListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockUpdateProvider.mockResolvedValue({});
+  });
+  afterEach(async () => {
+    const { catatIdentitasSesi } = await import('../lib/identitasSesi');
+    catatIdentitasSesi(null);
+  });
+
+  it('temuan 3: probe gagal transport tidak membersihkan penanda kesehatan lama', async () => {
+    const provSehat = {
+      ...PROV_A, last_health_status: 'healthy', last_latency_ms: 10,
+    } as Provider;
+    mockListAll.mockResolvedValue({ items: [provSehat, PROV_B] });
+    render(bungkus(<Providers />));
+    await screen.findByTestId('provider-card-Provider Alpha');
+    const { umumkanKonfigurasiAktif } = await import(
+      '../lib/penerimaKonfigurasiPenyedia'
+    );
+    const { identitasSesiKini } = await import('../lib/identitasSesi');
+    act(() => {
+      umumkanKonfigurasiAktif(identitasSesiKini(), 'prov-a', {
+        base_url: 'https://api-baru.example.com/v2',
+      });
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByTestId('provider-card-Provider Alpha').textContent,
+      ).not.toContain('Sehat'),
+    );
+    mockProbe.mockRejectedValue(new Error('jaringan putus'));
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Uji latensi koneksi Provider Alpha',
+        }),
+      );
+    });
+    expect(mockProbe).toHaveBeenCalledWith('prov-a');
+    expect(
+      screen.getByTestId('provider-card-Provider Alpha').textContent,
+    ).not.toContain('Sehat');
+    // Kontrol positif: pengukuran sah unhealthy membersihkan
+    // penanda (status tampil apa adanya, bukan unknown).
+    mockProbe.mockResolvedValue({ status: 'unhealthy', latency_ms: 99 });
+    mockListAll.mockResolvedValue({
+      items: [
+        { ...provSehat, last_health_status: 'unhealthy', last_latency_ms: 99 },
+        PROV_B,
+      ],
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Uji latensi koneksi Provider Alpha',
+        }),
+      );
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByTestId('provider-card-Provider Alpha').textContent,
+      ).toContain('Terganggu'),
+    );
+  });
+
+  it('temuan 8: DELETE pemetaan gagal mempertahankan hasil historis berlabel', async () => {
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
+    mockTestModel.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanUji = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Uji inferensi model model-alpha',
+      }),
+    );
+    const provBaru = { ...PROV_A, base_url: 'https://api-baru.example.com/v2' };
+    mockListAll.mockResolvedValue({ items: [provBaru, PROV_B] });
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: 'https://api-baru.example.com/v2' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Konfigurasi' }),
+      );
+    });
+    await act(async () => {
+      selesaikanUji({ status: 'healthy', latency_ms: 10 });
+    });
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Model Upstream/ }),
+    );
+    expect(
+      await screen.findByText(/hasil konfigurasi lama/),
+    ).toBeInTheDocument();
+    mockDeleteModel.mockRejectedValue(new Error('respons hilang'));
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hapus model model-alpha' }),
+      );
+    });
+    expect(mockDeleteModel).toHaveBeenCalledWith('prov-a', 'pm-a');
+    expect(screen.getByText(/hasil konfigurasi lama/)).toBeInTheDocument();
+  });
+
+  it('temuan 2: wisaya menormalisasi hostname uppercase sebelum simpan', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const create = vi.fn(async (data: { base_url: string }) => ({
+      ...PROV_A, id: 'prov-r14', kind: 'google', base_url: data.base_url,
+    }));
+    const apiStub = {
+      providers: {
+        create,
+        syncModels: vi.fn(async () => ({ count: 0 })),
+        oauthExchange: vi.fn(async () => ({ account_email: 'a@example.com' })),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    const { result } = renderHook(
+      () =>
+        useSubmitProviderBaru({
+          isOpen: true,
+          onClose: vi.fn(),
+          initialPreset: null,
+          providers: [],
+          isProvidersError: false,
+          isPoolsError: false,
+          loadData: vi.fn(async () => {}),
+          handleOpenDrawer: vi.fn(),
+          toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn() },
+          api: apiStub as never,
+          t: ((kunci: string) => kunci) as never,
+          tJamak: ((_satu: string, lain: string) => lain) as never,
+          confirmModal: vi.fn(async () => true) as never,
+        }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    act(() => {
+      result.current.setNewProv({
+        name: 'google-gemini-r14',
+        display_name: 'Gemini R14',
+        kind: 'google',
+        base_url: 'https://GENERATIVELANGUAGE.GOOGLEAPIS.COM',
+        priority: 100,
+        weight: 100,
+        timeout_ms: 30000,
+        egress_pool_id: undefined,
+      });
+      result.current.setQuickApiKey('kunci-uji-r14');
+    });
+    await act(async () => {
+      await result.current.handleSubmit({
+        preventDefault: vi.fn(),
+      } as unknown as React.FormEvent);
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        base_url: 'https://generativelanguage.googleapis.com',
+      }),
+    );
+  });
+});
+
+// Blacksmith Homebody-z ronde 14 temuan 7.
+describe('Blacksmith ronde 14 — kuota pool terhapus lintas drawer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    mockEgressDelete.mockResolvedValue({});
+    mockModels.mockResolvedValue({ items: [] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockRoutingListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+  });
+  afterEach(async () => {
+    const { catatIdentitasSesi } = await import('../lib/identitasSesi');
+    catatIdentitasSesi(null);
+  });
+
+  it('snapshot kuota A hilang sesudah DELETE pool saat drawer B tampil', async () => {
+    const sesi = {
+      id: 'sesi-r14-kuota', provider_id: 'prov-a',
+      credential_id: 'cred-r14-oauth',
+      account_email: 'kuota-r14@example.com', client_id: 'c',
+      redirect_uri: 'https://example.com/cb', scopes: [],
+      enabled: true, egress_pool_id: 'pool-a',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as OAuthSession;
+    mockListOAuthSessions.mockImplementation(async (id: string) => ({
+      items: id === 'prov-a' ? [sesi] : [],
+    }));
+    mockOAuthSessionQuota.mockResolvedValue({
+      session_id: 'sesi-r14-kuota',
+      account_email: 'kuota-r14@example.com',
+      status: 'ok', diambil_pada: new Date().toISOString(),
+      dari_cache: false, groups: [],
+    } as KuotaSesi);
+    render(bungkus(<><Providers /><Egress /></>));
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Kelola model dan akun penyedia Provider Alpha',
+    }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Muat kuota akun kuota-r14@example.com (boleh dari cache)',
+    }));
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+    // Pindah drawer B: rincian aktif bukan A lagi.
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Kelola model dan akun penyedia Provider Beta',
+    }));
+    await act(async () => {});
+    mockEgressList.mockResolvedValue({ items: [] });
+    const hapus = screen.getAllByRole('button').find(
+      (b) => b.textContent?.trim() === 'Hapus',
+    )!;
+    await act(async () => { fireEvent.click(hapus); });
+    expect(mockEgressDelete).toHaveBeenCalledWith('pool-a');
+    // Kembali A: snapshot jalur pool terhapus tidak tampil lagi.
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Kelola model dan akun penyedia Provider Alpha',
+    }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    await screen.findByRole('button', {
+      name: 'Muat kuota akun kuota-r14@example.com (boleh dari cache)',
+    });
+    expect(
+      screen.queryByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeNull();
+  });
+});

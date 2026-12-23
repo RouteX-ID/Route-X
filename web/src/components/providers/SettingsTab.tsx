@@ -21,6 +21,7 @@ import {
   umumkanKonfigurasiAktif,
 } from '../../lib/penerimaKonfigurasiPenyedia';
 import { galatUrlDasar } from './providerMatching';
+import { normalisasiHostUrl } from './ProviderIcons';
 
 export interface SettingsTabProps {
   selectedProvider: Provider | null;
@@ -362,7 +363,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     const payload = {
       ...configForm,
       display_name: namaTampilan,
-      base_url: baseUrl,
+      base_url: normalisasiHostUrl(baseUrl),
     };
     const kunciSimpan = kunciPendingOperasi(
       'simpanKonfigurasiPenyedia',
@@ -573,7 +574,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
   return (
     <div className="space-y-4">
-      {isManualProvider && (
+      {/* Ronde 14 temuan 5: reklasifikasi manual->preset
+          selagi draf kotor tidak menyembunyikan formulir;
+          klasifikasi baru berlaku sesudah simpan/batal
+          (formKotor kembali false). */}
+      {(isManualProvider || formKotor) && (
         <form noValidate onSubmit={handleSaveConfig} className="space-y-3">
           {/* Ronde 11 temuan 8: kontrol pembentuk payload
               beku selama simpan instance ini — koreksi

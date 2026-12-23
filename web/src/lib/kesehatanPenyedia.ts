@@ -41,6 +41,31 @@ export function tandaiKesehatanBelumTerverifikasi(
   umumkan();
 }
 
+// Ronde 14 temuan 3+4: generasi konfigurasi kesehatan
+// tingkat modul per sesi+penyedia. Mutasi terkonfirmasi/
+// ambigu yang memengaruhi pengukuran menaikkannya dan
+// memasang penanda unknown — termasuk saat tidak ada
+// halaman Penyedia terpasang (penerbit mutasi yang
+// mencatat, bukan instance halaman) dan termasuk
+// perubahan yang tiba sesudah probe lama selesai.
+const generasiPerKunci = new Map<string, number>();
+
+export function generasiKesehatan(
+  sesi: string | null,
+  providerId: string,
+): number {
+  return generasiPerKunci.get(kunciPenanda(sesi, providerId)) ?? 0;
+}
+
+export function catatPerubahanKonfigurasiKesehatan(
+  sesi: string | null,
+  providerId: string,
+): void {
+  const kunci = kunciPenanda(sesi, providerId);
+  generasiPerKunci.set(kunci, (generasiPerKunci.get(kunci) ?? 0) + 1);
+  tandaiKesehatanBelumTerverifikasi(sesi, providerId);
+}
+
 export function bersihkanPenandaKesehatan(
   sesi: string | null,
   providerId: string,

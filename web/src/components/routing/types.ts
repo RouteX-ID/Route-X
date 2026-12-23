@@ -137,3 +137,31 @@ export const getRuleMode = (r: RoutingRule, models: Model[]): RuleModeInfo => {
   }
   return { mode: 'routing', label: t('perutean.modePeruteanCerdas'), badgeVariant: 'warn', detail: t('perutean.detailPercobaanFailover', { jumlah: r.max_attempts }) };
 };
+
+// Ronde 14 temuan 9: identitas+nama penyedia yang
+// DELETE-nya terkonfirmasi, tingkat modul per sesi —
+// deskripsi otomatis aturan yang menyebutnya dapat
+// direkonsiliasi saat drawer dibuka SESUDAH penghapusan
+// (daftar/ikatan sudah disaring, nama lama hilang).
+const penyediaTerhapusDeskripsi = new Map<string, string>();
+
+export function catatPenyediaTerhapusDeskripsi(
+  sesi: string | null,
+  providerId: string,
+  nama: string,
+): void {
+  if (nama) {
+    penyediaTerhapusDeskripsi.set(JSON.stringify([sesi, providerId]), nama);
+  }
+}
+
+export function daftarPenyediaTerhapusDeskripsi(
+  sesi: string | null,
+): Array<{ id: string; nama: string }> {
+  const hasil: Array<{ id: string; nama: string }> = [];
+  for (const [kunci, nama] of penyediaTerhapusDeskripsi) {
+    const [sesiKunci, id] = JSON.parse(kunci) as [string | null, string];
+    if (sesiKunci === sesi) hasil.push({ id, nama });
+  }
+  return hasil;
+}

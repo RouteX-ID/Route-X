@@ -32,6 +32,10 @@ export interface KeadaanKuotaSesi {
   data?: KuotaSesi;
   galat?: boolean;
   providerId?: string;
+  // Ronde 14 temuan 7: pool egress sesi saat kuota
+  // dimuat — DELETE pool itu menginvalidasi entri ini
+  // walau drawer pemiliknya tidak sedang tampil.
+  egressPoolId?: string | null;
   // Review 6458630649: status percobaan terakhir yang gagal di
   // DALAM DTO (HTTP 200 berstatus selain ok/tidak_ada_data),
   // terpisah dari snapshot usable di data. Kegagalan upstream

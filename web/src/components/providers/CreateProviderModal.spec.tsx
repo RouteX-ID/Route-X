@@ -265,7 +265,7 @@ describe('CreateProviderModal — live region hasil uji socket (B-1001)', () => 
 describe('CreateProviderModal — penentu jalur submit mengikuti tab aktif (FE-03/FE-04)', () => {
   const apiTiruan = () => ({
     providers: {
-      create: vi.fn(async () => ({ id: 'prov-baru', name: 'antigravity-deepmind' })),
+      create: vi.fn(async () => ({ id: 'prov-baru', name: 'antigravity-deepmind', kind: 'google', base_url: 'https://daily-cloudcode-pa.googleapis.com' })),
       oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
       syncModels: vi.fn(async () => ({ count: 0 })),
     },

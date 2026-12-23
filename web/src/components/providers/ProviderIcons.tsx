@@ -43,11 +43,30 @@ export const mendukungGoogleOAuth = (
   baseUrl: string | null | undefined,
 ): boolean => {
   if (kind !== 'google' || !baseUrl) return false;
+  // Ronde 14 temuan 2: kontrak backend memeriksa
+  // substring 'googleapis.com' case-SENSITIVE pada URL
+  // tersimpan — hostname uppercase lolos parse frontend
+  // tetapi backend mengonversi endpointnya ke Gemini.
+  // URL mentah wajib memenuhi kontrak itu juga.
+  if (!baseUrl.includes('googleapis.com')) return false;
   try {
     const host = new URL(baseUrl.trim()).hostname.toLowerCase();
     return host === 'googleapis.com' || host.endsWith('.googleapis.com');
   } catch {
     return false;
+  }
+};
+
+// Normalisasi hostname URL sebelum simpan (host DNS
+// case-insensitive; path/query dipertahankan persis).
+export const normalisasiHostUrl = (url: string): string => {
+  const mentah = url.trim();
+  try {
+    const u = new URL(mentah);
+    u.hostname = u.hostname.toLowerCase();
+    return u.toString().replace(/\/$/, mentah.endsWith('/') ? '/' : '');
+  } catch {
+    return mentah;
   }
 };
 

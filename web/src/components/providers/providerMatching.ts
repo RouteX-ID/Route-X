@@ -111,14 +111,22 @@ const normalisasiEndpoint = (url: string): string => {
 
 const endpointCocokPreset = (baseUrl: string, presetUrl: string): boolean => {
   const aktual = normalisasiEndpoint(baseUrl);
-  const preset = normalisasiEndpoint(presetUrl);
+  // Ronde 14 temuan 6: URL parser meng-encode {account_id}
+  // menjadi %7Baccount_id%7D — kembalikan token template
+  // sebelum pencocokan per segmen.
+  const preset = normalisasiEndpoint(presetUrl).replace(
+    /%7B([^%]+)%7D/gi,
+    '{$1}',
+  );
   if (!aktual || !preset) return false;
   if (!preset.includes('{')) return aktual === preset;
   const pola = preset
     .split(/\{[^}]+\}/)
     .map((bagian) => bagian.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('[^/]+');
-  return new RegExp(`^${pola}$`).test(aktual);
+    // Segmen pengganti wajib ID konkret: tidak kosong,
+    // bukan placeholder mentah/encoded yang belum diisi.
+    .join('(?![^/]*(?:\\{|%7B))[^/]+');
+  return new RegExp(`^${pola}$`, 'i').test(aktual);
 };
 
 export const apakahPenyediaManual = (
@@ -281,6 +289,12 @@ export function galatUrlDasar(baseUrlMentah: string): GalatProviderBaru | null {
   // permintaan pertama justru ke dashboard sendiri.
   // Hanya bentuk absolut //host yang sah.
   if (!/^https?:\/\/[^/\\\s]/i.test(baseUrl)) {
+    return buatGalat('base_url', 'penyedia.urlDasarTidakValid', { url: baseUrl });
+  }
+  // Ronde 14 temuan 6: placeholder template yang belum
+  // diisi (mentah {account_id} / encoded %7B..%7D) bukan
+  // endpoint sah.
+  if (/\{[^}]+\}|%7B[^%]+%7D/i.test(baseUrl)) {
     return buatGalat('base_url', 'penyedia.urlDasarTidakValid', { url: baseUrl });
   }
   return null;

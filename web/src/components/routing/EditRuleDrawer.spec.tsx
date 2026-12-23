@@ -619,3 +619,31 @@ describe('EditRuleDrawer — deskripsi otomatis penyedia terhapus (ronde 13)', (
     });
   });
 });
+
+// Blacksmith Homebody-z ronde 14 temuan 9.
+describe('EditRuleDrawer — deskripsi otomatis penyedia terhapus sebelum drawer dibuka (ronde 14)', () => {
+  beforeEach(() => { payloadStore.update = null; });
+
+  it('hapus sebelum drawer dibuka: deskripsi dibangun ulang, bobot B utuh', async () => {
+    const { catatPenyediaTerhapusDeskripsi } = await import('./types');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    catatPenyediaTerhapusDeskripsi(identitasSesiKini(), 'prov-a', 'provider-a');
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-a',
+      providers: [{ provider_id: 'prov-b', position: 0, weight: 7 }],
+    };
+    render(
+      <EditRuleDrawer isOpen onClose={vi.fn()} rule={rule}
+        models={[MODEL]} providers={[PROVIDERS[1]]} onReconcile={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => expect(payloadStore.update).not.toBeNull());
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji',
+      provider_ids: ['prov-b'],
+      weights: { 'prov-b': 7 },
+    });
+  });
+});

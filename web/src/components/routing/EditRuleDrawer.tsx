@@ -29,7 +29,7 @@ import {
   validasiAlias,
   type ComboPipeline,
 } from '../../lib/rulePipeline';
-import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly, adalahDeskripsiAutoModelOnly } from './types';
+import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly, adalahDeskripsiAutoModelOnly, daftarPenyediaTerhapusDeskripsi } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../../utils/error';
@@ -330,7 +330,27 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         : namaPenyediaTersimpan.find((nama) =>
             adalahDeskripsiAutoModelOnly(cleanDesc, modelTersimpan?.model_id, nama),
           );
-      const otomatis = tanpaPenyedia || penyediaCocok !== undefined;
+      // Ronde 14 temuan 9: deskripsi otomatis persis
+      // menyebut penyedia yang sudah terhapus sebelum
+      // drawer dibuka — bangun ulang tanpa via, bobot
+      // penyedia tersisa utuh, kustom persis tidak
+      // tersentuh (hanya template persis yang cocok).
+      const terhapusCocok =
+        !tanpaPenyedia && penyediaCocok === undefined
+          ? daftarPenyediaTerhapusDeskripsi(identitasSesiKini()).find(
+              (entri) =>
+                adalahDeskripsiAutoModelOnly(
+                  cleanDesc,
+                  modelTersimpan?.model_id,
+                  entri.nama,
+                ),
+            )
+          : undefined;
+      if (terhapusCocok && modelTersimpan) {
+        cleanDesc = bangunDeskripsiAutoModelOnly(modelTersimpan.model_id);
+      }
+      const otomatis =
+        tanpaPenyedia || penyediaCocok !== undefined || !!terhapusCocok;
       setDeskripsiOtomatis(otomatis);
       const rpCocok = penyediaCocok
         ? (rule.providers ?? []).find(
@@ -344,11 +364,13 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           ? { id: rpCocok.provider_id, nama: penyediaCocok }
           : null,
       );
-      cleanDesc = normalisasiDeskripsiAutoModelOnly(
-        cleanDesc,
-        modelTersimpan?.model_id,
-        penyediaCocok,
-      );
+      if (!terhapusCocok) {
+        cleanDesc = normalisasiDeskripsiAutoModelOnly(
+          cleanDesc,
+          modelTersimpan?.model_id,
+          penyediaCocok,
+        );
+      }
     } else {
       setDeskripsiOtomatis(false);
       setRujukanDeskripsiAuto(null);

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { slugNamaProvider, validasiProviderBaru, galatProviderBaru } from './providerMatching';
+import { slugNamaProvider, validasiProviderBaru, galatProviderBaru, apakahPenyediaManual, galatUrlDasar } from './providerMatching';
+import { mendukungGoogleOAuth, normalisasiHostUrl } from './ProviderIcons';
 import type { Provider } from '../../types';
 
 // Audit3 V-FF-09: slug dulu diterapkan senyap saat submit; validasi nama &
@@ -88,5 +89,32 @@ describe('galatProviderBaru (B-945)', () => {
         ada
       )
     ).toBeNull();
+  });
+});
+
+
+// Blacksmith ronde 14 temuan 2 + 6.
+describe('ronde 14 — hostname Google + template Cloudflare', () => {
+  it('hostname uppercase tidak memenuhi kontrak backend', () => {
+    expect(mendukungGoogleOAuth('google', 'https://daily-cloudcode-pa.googleapis.com')).toBe(true);
+    expect(mendukungGoogleOAuth('google', 'https://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM')).toBe(false);
+    expect(mendukungGoogleOAuth('google', 'https://Daily-Cloudcode-Pa.googleapis.com')).toBe(true);
+    expect(normalisasiHostUrl('https://DAILY-CLOUDCODE-PA.GOOGLEAPIS.COM')).toBe('https://daily-cloudcode-pa.googleapis.com');
+  });
+  const cf = (base_url: string) => ({
+    id: 'prov-cf', name: 'cloudflare-ai', display_name: 'Cloudflare AI',
+    kind: 'openai_compatible', base_url,
+  }) as unknown as Provider;
+  it('account ID nyata = preset asli; placeholder/relay = manual', () => {
+    expect(apakahPenyediaManual(cf('https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1'))).toBe(false);
+    expect(apakahPenyediaManual(cf('https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1'))).toBe(true);
+    expect(apakahPenyediaManual(cf('https://api.cloudflare.com/client/v4/accounts/%7Baccount_id%7D/ai/v1'))).toBe(true);
+    expect(apakahPenyediaManual(cf('https://api.cloudflare.com/client/v4/accounts//ai/v1'))).toBe(true);
+    expect(apakahPenyediaManual(cf('https://relay.example.com/client/v4/accounts/abc123/ai/v1'))).toBe(true);
+  });
+  it('placeholder ditolak validasi URL', () => {
+    expect(galatUrlDasar('https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1')).not.toBeNull();
+    expect(galatUrlDasar('https://api.cloudflare.com/client/v4/accounts/%7Baccount_id%7D/ai/v1')).not.toBeNull();
+    expect(galatUrlDasar('https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1')).toBeNull();
   });
 });

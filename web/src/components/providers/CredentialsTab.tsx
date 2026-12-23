@@ -876,14 +876,21 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // sesi OAuth lama pada penyedia non-Google tidak
   // cukup — backend mengonversi penyedia itu ke Gemini
   // saat exchange berhasil.
-  const isAntigravity = mendukungGoogleOAuth(
+  const bolehOAuthGoogle = mendukungGoogleOAuth(
     selectedProvider?.kind,
     selectedProvider?.base_url,
   );
+  // Ronde 14 temuan 1: kemampuan OAuth != metode bawaan.
+  // Hanya Antigravity aktual yang bawaan OAuth; Gemini
+  // biasa (console_token) bawaan API key, OAuth hanya
+  // bila operator memilihnya.
+  const isAntigravity =
+    bolehOAuthGoogle && matchedPreset?.id === 'antigravity';
   const isCustomProvider = !matchedPreset;
   const metodeBerubah =
     isAddingKeyInline &&
-    (modeDrafOAuth !== Boolean(isAntigravity) ||
+    ((modeDrafOAuth && !bolehOAuthGoogle) ||
+      (!modeDrafOAuth && isAntigravity) ||
       (pemilikDrafId !== null && pemilikDrafId !== selectedProvider.id));
   // Ronde 11 temuan 5: pool pilihan yang hilang dari
   // daftar terbaru (refetch sukses konsol lain) yatim —
@@ -2368,6 +2375,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         galat: undefined,
         percobaanGagal: undefined,
         providerId: provId,
+        egressPoolId:
+          oauthSessions.find((sesi) => sesi.id === sessionId)
+            ?.egress_pool_id ?? null,
       },
     }));
     // Review 6463615657: muat yang dibatalkan pergantian
@@ -2596,7 +2606,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         }
         return {
           ...prev,
-          [sessionId]: { memuat: false, data, providerId: provId },
+          [sessionId]: { memuat: false, data, providerId: provId, egressPoolId: lama?.egressPoolId ?? null },
         };
       });
     } catch {
@@ -2796,7 +2806,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     if (metodeBerubah || poolInlineYatim || poolInlineDihapus) return;
     // Ronde 13 temuan 1: draf OAuth tidak pernah
     // terkirim ke target non-Google aktual.
-    if (modeDrafOAuth && !isAntigravity) {
+    if (modeDrafOAuth && !bolehOAuthGoogle) {
       toast.error(t('penyedia.oauthGoogleDitolak'));
       return;
     }

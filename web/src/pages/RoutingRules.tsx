@@ -37,6 +37,7 @@ import {
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../lib/pendingOperasiModul';
+import { catatPenyediaTerhapusDeskripsi } from '../components/routing/types';
 import {
   penerimaMutasiHalamanAktif,
   usePenerimaMutasiHalaman,
@@ -341,6 +342,11 @@ const IsiRoutingRules: React.FC = () => {
   // di sini agar efek inisialisasi drawer tidak membuang
   // draf bobot penyedia lain.
   useEntitasTerhapus('penyedia', (providerId) => {
+    catatPenyediaTerhapusDeskripsi(
+      identitasSesiKini(),
+      providerId,
+      providers.find((p) => p.id === providerId)?.name ?? '',
+    );
     resetSimulasi();
     const batas = loadSeqRef.current;
     versiDataTampilRef.current = {

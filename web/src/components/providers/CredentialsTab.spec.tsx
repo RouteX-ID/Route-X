@@ -898,3 +898,70 @@ describe('CredentialsTab — visibilitas kunci direset saat formulir ditutup (B-
     expect(tombolMata).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+// Blacksmith Homebody-z ronde 14 temuan 1.
+describe('CredentialsTab — Gemini biasa bawaan API key (ronde 14)', () => {
+  const buatApi = () => ({
+    credentials: {
+      setEgressPool: vi.fn(async () => ({})),
+      create: vi.fn(async () => ({})),
+    },
+    providers: {
+      setCredentialStrategy: vi.fn(async () => ({})),
+      refreshOAuth: vi.fn(async () => ({})),
+      oauthSessionQuota: vi.fn(async () => ({})),
+      toggleOAuthSession: vi.fn(async () => ({})),
+      deleteOAuthSession: vi.fn(async () => ({})),
+      oauthExchange: vi.fn(async () => ({ account_email: 'a@example.com' })),
+    },
+  }) as unknown as typeof ApiClient;
+  const renderTab = (provider: Provider, api: typeof ApiClient) =>
+    render(
+      <CredentialsTab
+        selectedProvider={provider}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={api}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  it('Gemini endpoint resmi: tambah API key via credentials.create, bukan OAuth', async () => {
+    const api = buatApi();
+    const gemini = {
+      ...PROVIDER, id: 'prov-gemini-r14', name: 'google-gemini',
+      display_name: 'Google Gemini', kind: 'google',
+      base_url: 'https://generativelanguage.googleapis.com',
+    } as unknown as Provider;
+    renderTab(gemini, api);
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    const kunci = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(kunci, { target: { value: 'kunci-gemini-uji' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Simpan/ }));
+    await waitFor(() =>
+      expect(api.credentials.create).toHaveBeenCalledWith(
+        'prov-gemini-r14',
+        expect.objectContaining({ api_key: 'kunci-gemini-uji' }),
+      ),
+    );
+    expect(api.providers.oauthExchange).not.toHaveBeenCalled();
+  });
+
+  it('Antigravity tetap bawaan OAuth', () => {
+    const api = buatApi();
+    const antigravity = {
+      ...PROVIDER, id: 'prov-agy-r14', name: 'antigravity-deepmind',
+      display_name: 'Google Antigravity', kind: 'google',
+      base_url: 'https://daily-cloudcode-pa.googleapis.com',
+    } as unknown as Provider;
+    renderTab(antigravity, api);
+    expect(
+      screen.getByRole('button', { name: /Hubungkan Akun Google Pertama/ }),
+    ).toBeInTheDocument();
+  });
+});
