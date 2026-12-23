@@ -129,7 +129,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleKey(cred)}
-                    disabled={togglingKeyIds.has(cred.id)}
+                    disabled={togglingKeyIds.has(cred.id) || deletingKeyId === cred.id}
                     title={cred.enabled ? t('penyedia.alihkanSiaga') : t('penyedia.aktifkan')}
                     aria-label={cred.enabled ? t('penyedia.nonaktifkanKunciSiagaAria') : t('penyedia.aktifkanKunciApiAria')}
                     className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-label min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -159,7 +159,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                 </span>
                 <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingIds.has(cred.id)}>
                   <Select
-                    disabled={poolsTerkunci}
+                    disabled={poolsTerkunci || deletingKeyId === cred.id}
                     variant="compact"
                     className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                     aria-label={t('penyedia.jalurKeluarUntukKredensialAria', { label: cred.label })}

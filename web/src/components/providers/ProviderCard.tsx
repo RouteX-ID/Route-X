@@ -52,6 +52,12 @@ export interface ProviderCardProps {
   onToggle: (provider: Provider) => Promise<void> | void;
   isProbing?: boolean;
   isToggling?: boolean;
+  // Sapuan ronde 4 temuan 3: penyedia ini sedang dihapus
+  // (konfirmasi/DELETE berjalan instance halaman ini) —
+  // aksi tulis kartunya (toggle/probe/tambah kunci)
+  // nonaktif selama pending; Kelola tetap boleh dibuka
+  // dan drawer-nya ditutup penyelesaian DELETE.
+  isDeleting?: boolean;
 }
 
 // Fase 4 (Calm Console): kartu provider menjadi baris daftar polos —
@@ -79,6 +85,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
   onToggle,
   isProbing = false,
   isToggling = false,
+  isDeleting = false,
 }) => {
   const { t, tJamak } = useBahasa();
   const pool = poolSummary || { credentials: [], oauthSessions: [] };
@@ -227,8 +234,9 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onQuickAddAccount(p)}
+                  disabled={isDeleting}
                   aria-label={t('penyedia.tambahKunciAria', { nama: p.display_name || p.name })}
-                  className="text-label text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:pointer-fine:min-h-[32px] flex items-center"
+                  className="text-label text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:pointer-fine:min-h-[32px] flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {t('penyedia.tambahKunci')}
                 </button>
@@ -267,7 +275,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
       <div className="flex flex-wrap items-center justify-end gap-2 ml-auto max-w-full">
         <Toggle
           checked={p.enabled}
-          disabled={isToggling}
+          disabled={isToggling || isDeleting}
           onToggle={() => void onToggle(p)}
           title={p.enabled ? t('penyedia.nonaktifkanPenyedia') : t('penyedia.aktifkanPenyedia')}
           ariaLabel={
@@ -281,6 +289,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => void onProbe(p)}
+          disabled={isDeleting}
           isLoading={isProbing}
           icon={<FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />}
           className="min-h-[44px] sm:pointer-fine:min-h-[36px] text-xs"

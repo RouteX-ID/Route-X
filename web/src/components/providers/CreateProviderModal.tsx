@@ -14,6 +14,7 @@ import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { useSubmitProviderBaru } from '../../lib/useSubmitProviderBaru';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import {
   NavLangkahTambahProvider,
   SeksiLangkahTambahProvider,
@@ -137,6 +138,23 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   });
 
   const isAddToPoolMode = modalMode === 'add_to_pool' && !!targetExistingProvider;
+
+  // Sapuan review Blacksmith PR h-black01#1 ronde 4
+  // temuan 2: wisaya hubungkan akun yang target pool-nya
+  // penyedia yang DELETE-nya terkonfirmasi sukses ikut
+  // tertutup — lapisan anak entitas yang hilang tidak
+  // bertahan untuk mengirim kredensial ke pool yang
+  // sudah tidak ada. Draf dibersihkan efek buka modal
+  // useSubmitProviderBaru saat dibuka lagi.
+  useEntitasTerhapus('penyedia', (id) => {
+    if (!isOpen) return;
+    if (
+      (isAddToPoolMode && targetExistingProvider?.id === id) ||
+      targetProviderOverride?.id === id
+    ) {
+      onClose();
+    }
+  });
 
   // B-1235 (Putaran Bersih UI/UX #27): penjaga tutup keluarga
   // B-1053 — efek baruBuka di useSubmitProviderBaru membersihkan kunci + menimpa

@@ -134,6 +134,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   // berjalan) — seluruh ubin preset diam (klik + keyboard) sampai
   // pemilihan itu selesai; keadaan visual ubin tidak berubah.
   const presetSedangDipilih = selectingProxyPresetId != null;
+  // Sapuan ronde 4 temuan 3: penyedia ini sedang dihapus —
+  // seluruh aksi tulis tab ini (simpan form, sakelar
+  // system_as_user, ubin preset egress) terkunci selama
+  // DELETE berjalan, sejajar tombol Hapus penyedia.
+  const sedangDihapus =
+    selectedProvider != null &&
+    deletingProviderId === selectedProvider.id;
 
   // Form hanya diinisialisasi ulang saat provider yang DIPILIH berganti
   // (audit F7), bukan setiap identitas objek selectedProvider berubah
@@ -163,6 +170,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
     if (isSavingConfig) return;
     if (!selectedProvider) return;
+    if (sedangDihapus) return;
 
     // B-1043: validasi klien sebelum PUT — nama tampilan dan base URL
     // kosong/tidak sah ditolak di sini dan submit tidak sah tidak
@@ -249,7 +257,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   };
 
   const handleToggleSystemAsUser = async () => {
-    if (!selectedProvider || menyimpanSystemAsUser) return;
+    if (!selectedProvider || menyimpanSystemAsUser || sedangDihapus) return;
     const berikut = !(selectedProvider.system_as_user ?? false);
     const provId = selectedProvider.id;
     setMenyimpanSystemAsUser(true);
@@ -383,7 +391,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </GalatField>
           )}
           <div className="flex justify-end pt-1">
-            <Button type="submit" variant="primary" size="sm" isLoading={isSavingConfig} icon={<Check className="w-3.5 h-3.5" />}>
+            <Button type="submit" variant="primary" size="sm" isLoading={isSavingConfig} disabled={sedangDihapus} icon={<Check className="w-3.5 h-3.5" />}>
               {t('penyedia.simpanKonfigurasi')}
             </Button>
           </div>
@@ -403,7 +411,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <Toggle
               checked={selectedProvider.system_as_user ?? false}
               onToggle={handleToggleSystemAsUser}
-              disabled={menyimpanSystemAsUser}
+              disabled={menyimpanSystemAsUser || sedangDihapus}
               ariaLabel={t('penyedia.systemPromptAria')}
             />
           </div>
@@ -423,23 +431,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           <div
             role="button"
-            tabIndex={poolsTerkunci ? -1 : 0}
+            tabIndex={poolsTerkunci || sedangDihapus ? -1 : 0}
             aria-pressed={!selectedProvider?.egress_pool_id}
             onClick={() => {
-              if (!poolsTerkunci && !presetSedangDipilih) void handleSelectProxyPreset(null, t('penyedia.langsungTanpaProksi'));
+              if (!poolsTerkunci && !presetSedangDipilih && !sedangDihapus) void handleSelectProxyPreset(null, t('penyedia.langsungTanpaProksi'));
             }}
             onKeyDown={(e) => {
               // B-879: jalur keyboard memanggil handler yang sama
               // persis dengan klik; ubin terkunci tetap diam.
               // B-987: ubin yang sedang memilih preset juga diam —
               // Enter/Spasi tidak boleh mengirim PUT kedua.
-              if (poolsTerkunci || presetSedangDipilih) return;
+              if (poolsTerkunci || presetSedangDipilih || sedangDihapus) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 void handleSelectProxyPreset(null, t('penyedia.langsungTanpaProksi'));
               }
             }}
-            aria-disabled={poolsTerkunci || presetSedangDipilih || undefined}
+            aria-disabled={poolsTerkunci || presetSedangDipilih || sedangDihapus || undefined}
             className={`p-3 min-h-[44px] rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
               poolsTerkunci
                 ? 'cursor-not-allowed'
@@ -467,23 +475,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <div
                 key={pool.id}
                 role="button"
-                tabIndex={poolsTerkunci ? -1 : 0}
+                tabIndex={poolsTerkunci || sedangDihapus ? -1 : 0}
                 aria-pressed={isSelected}
                 onClick={() => {
-                  if (!poolsTerkunci && !presetSedangDipilih) void handleSelectProxyPreset(pool.id, pool.name);
+                  if (!poolsTerkunci && !presetSedangDipilih && !sedangDihapus) void handleSelectProxyPreset(pool.id, pool.name);
                 }}
                 onKeyDown={(e) => {
                   // B-879: jalur keyboard memanggil handler yang sama
                   // persis dengan klik; ubin terkunci tetap diam.
                   // B-987: ubin yang sedang memilih preset juga diam —
                   // Enter/Spasi tidak boleh mengirim PUT kedua.
-                  if (poolsTerkunci || presetSedangDipilih) return;
+                  if (poolsTerkunci || presetSedangDipilih || sedangDihapus) return;
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     void handleSelectProxyPreset(pool.id, pool.name);
                   }
                 }}
-                aria-disabled={poolsTerkunci || presetSedangDipilih || undefined}
+                aria-disabled={poolsTerkunci || presetSedangDipilih || sedangDihapus || undefined}
                 className={`p-3 min-h-[44px] rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   poolsTerkunci
                     ? 'cursor-not-allowed'

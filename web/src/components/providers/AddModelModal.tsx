@@ -13,6 +13,7 @@ import { pesanGalatMentah } from '../../utils/error';
 import { segarkanKatalogPemetaan } from '../models/useKatalogModel';
 import { identitasSesiKini } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 
 export interface AddModelModalProps {
   isOpen: boolean;
@@ -85,6 +86,24 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   // input modal ini adalah newModelName (galat + keadaan simpan bukan
   // draf), jadi kotor = nama model tak-kosong.
   useDaftarkanPemeriksaKotor(isOpen, newModelName !== '');
+
+  // Review Blacksmith PR h-black01#1 ronde 4 temuan 2:
+  // penyedia tujuan modal ini (selectedProvider di laci
+  // Penyedia, pilihan Select di katalog) yang DELETE-nya
+  // terkonfirmasi sukses menutup modal + membersihkan
+  // drafnya — modal tidak bertahan dengan tujuan null/
+  // basi dan draf penyedia terhapus tidak terbawa saat
+  // modal dibuka lagi untuk penyedia lain. Komponen ini
+  // tetap terpasang selagi tertutup, jadi pembersihan
+  // draf wajib eksplisit di sini.
+  useEntitasTerhapus('penyedia', (id) => {
+    if (selectedProvider?.id !== id && idPenyediaPilihan !== id) return;
+    setNewModelName('');
+    setIdPenyediaPilihan('');
+    setGalatNamaModel(false);
+    setGalatPenyedia(false);
+    if (isOpen) onClose();
+  });
 
   const handleAddModelManual = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

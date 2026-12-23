@@ -26,6 +26,11 @@ import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../utils/error';
 import { RUTE } from '../lib/navigasi';
+import { identitasSesiKini } from '../lib/identitasSesi';
+import {
+  umumkanEntitasTerhapus,
+  useEntitasTerhapus,
+} from '../lib/entitasTerhapus';
 
 export const RoutingRules: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -65,6 +70,34 @@ export const RoutingRules: React.FC = () => {
   // ulang; state-nya menonaktifkan tombol Hapus kartu.
   const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null);
   const deletingRuleIdRef = useRef<string | null>(null);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 4
+  // temuan 3 (pola pool egress): DELETE aturan yang
+  // terkonfirmasi sukses menutup drawer edit/penyedia
+  // aturan itu + membuang kartunya di halaman yang kini
+  // tampil, termasuk instance hasil remount yang membuka
+  // kembali drawer-nya selagi DELETE tertahan. Instance
+  // pemrakarsa melewati pembuangan kartu pengumumannya
+  // sendiri (reload sesudah hapusnya yang menerapkannya,
+  // pola Egress), tetapi drawer-nya tetap ditutup.
+  const pengumumanSendiriRef = useRef<Set<string>>(new Set());
+  const editingRuleRef = useRef<RoutingRule | null>(null);
+  editingRuleRef.current = editingRule;
+  const selectedRuleRef = useRef<RoutingRule | null>(null);
+  selectedRuleRef.current = selectedRuleForProviders;
+  useEntitasTerhapus('aturanPerutean', (ruleId) => {
+    setEditingRule((prev) => (prev?.id === ruleId ? null : prev));
+    setIsEditOpen((prev) =>
+      editingRuleRef.current?.id === ruleId ? false : prev,
+    );
+    setSelectedRuleForProviders((prev) =>
+      prev?.id === ruleId ? null : prev,
+    );
+    setIsProvidersDrawerOpen((prev) =>
+      selectedRuleRef.current?.id === ruleId ? false : prev,
+    );
+    if (pengumumanSendiriRef.current.delete(ruleId)) return;
+    setRules((prev) => prev.filter((r) => r.id !== ruleId));
+  });
   // Refaktor UI/UX Des 2026: panel pemutus sirkuit (beserta reset
   // berkonfirmasi B-229 dan penjaga klik-ganda B-1090) PINDAH ke
   // halaman Kesehatan Sistem — breaker adalah keadaan operasional
@@ -231,6 +264,7 @@ export const RoutingRules: React.FC = () => {
     // dikunci — payload/keadaan pra-refresh tidak boleh menulis.
     if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
+    if (deletingRuleIdRef.current === r.id) return;
     // B-984: pertahanan lapis kedua di belakang switch kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas aturan yang sama
     // selama PUT pertamanya berjalan.
@@ -265,6 +299,7 @@ export const RoutingRules: React.FC = () => {
     if (deletingRuleIdRef.current !== null) return;
     deletingRuleIdRef.current = id;
     setDeletingRuleId(id);
+    const sesiAsal = identitasSesiKini();
     try {
       const target = rules.find((r) => r.id === id);
       const confirmed = await confirmModal({
@@ -278,6 +313,8 @@ export const RoutingRules: React.FC = () => {
       if (!confirmed) return;
 
       await api.routing.delete(id);
+      pengumumanSendiriRef.current.add(id);
+      umumkanEntitasTerhapus('aturanPerutean', id, sesiAsal);
       resetSimulasi();
       toast.success(t('perutean.aturanDihapusPesan'), t('perutean.aturanDihapusJudul'));
       void loadRules();
@@ -312,6 +349,7 @@ export const RoutingRules: React.FC = () => {
     // pertama. Dikunci sampai muat ulang selesai.
     if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
+    if (deletingRuleIdRef.current === r.id) return;
     setEditingRule(r);
     setIsEditOpen(true);
   };
@@ -321,6 +359,7 @@ export const RoutingRules: React.FC = () => {
     // aturan yang sama — gerbang yang sama.
     if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
+    if (deletingRuleIdRef.current === r.id) return;
     setSelectedRuleForProviders(r);
     setIsProvidersDrawerOpen(true);
   };

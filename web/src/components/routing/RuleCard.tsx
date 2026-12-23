@@ -202,7 +202,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <Toggle
               checked={rule.enabled}
-              disabled={rulesBasi || isToggling}
+              disabled={rulesBasi || isToggling || isDeleting}
               onToggle={() => void onToggle(rule)}
               title={rule.enabled ? t('perutean.nonaktifkanAturan') : t('perutean.aktifkanAturan')}
               ariaLabel={
@@ -424,7 +424,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
         <Button
           variant="secondary"
           size="sm"
-          disabled={rulesBasi}
+          disabled={rulesBasi || isDeleting}
           onClick={() => onEdit(rule)}
           icon={<Edit2 className="w-3.5 h-3.5" aria-hidden="true" />}
           className="text-xs min-h-[44px] sm:pointer-fine:min-h-[34px] whitespace-nowrap"
@@ -455,7 +455,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              disabled={rulesBasi}
+              disabled={rulesBasi || isDeleting}
               onClick={() => onConfigureProviders(rule)}
               icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
               className="text-xs min-h-[44px] sm:pointer-fine:min-h-[34px]"

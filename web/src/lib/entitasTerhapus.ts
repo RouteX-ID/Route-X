@@ -14,13 +14,26 @@ import { identitasSesiKini } from './identitasSesi';
 // karena state-nya milik halaman Penyedia; pool +
 // pemetaan tidak punya halaman pemilik tunggal (drawer
 // harga punya dua pintu), jadi pengumumannya registry
-// modul sederhana ini. Hanya keberhasilan DELETE yang
+// modul sederhana ini. Review ronde 4 temuan 2: penyedia
+// ikut diumumkan — cascade DELETE penyedia menghapus
+// pemetaannya, jadi drawer harga pemetaan penyedia itu
+// di katalog dan modal anak (tambah model manual,
+// hubungkan akun ke pool) wajib tertutup walau drawer
+// induknya ditangani penerima rekonsiliasi. Sapuan
+// ronde 4: aturan perutean pola yang sama dengan pool
+// (drawer edit/penyedia aturan yang dibuka kembali
+// sesudah remount tidak bertahan sesudah DELETE
+// terkonfirmasi). Hanya keberhasilan DELETE yang
 // definitif yang diumumkan — galat ambigu tidak, dan
 // ketiadaan ID di daftar mana pun tidak pernah menjadi
 // bukti (daftar bisa terpotong). Terikat identitas sesi
 // saat DELETE dimulai: penyelesaian operasi sesi lama
 // tidak menutup drawer sesi penerus.
-export type JenisEntitasTerhapus = 'poolEgress' | 'pemetaanModel';
+export type JenisEntitasTerhapus =
+  | 'poolEgress'
+  | 'pemetaanModel'
+  | 'penyedia'
+  | 'aturanPerutean';
 
 type PendengarEntitasTerhapus = (
   jenis: JenisEntitasTerhapus,

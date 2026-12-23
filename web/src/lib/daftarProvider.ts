@@ -65,8 +65,30 @@ export async function muatDaftarProvider(): Promise<{
 // baru.
 export async function segarkanDaftarProvider(
   client: QueryClient,
+  idTerhapus?: string,
 ): Promise<void> {
   const saringan = { queryKey: ['providers'] };
   await client.cancelQueries(saringan);
+  // Review Blacksmith PR h-black01#1 ronde 4 temuan 1:
+  // cancel+invalidate saja tidak menghilangkan data
+  // cache — kartu penyedia yang DELETE-nya sudah
+  // terkonfirmasi sukses tetap tampil + teraksi selama
+  // GET konfirmasi tertahan/gagal, dan pengumuman
+  // penghapusan yang sekali lewat tidak menutup drawer
+  // yang dibuka sesudahnya. ID terhapus (hanya dari
+  // cabang DELETE sukses, bukan galat ambigu) dibuang
+  // dari cache sesudah cancel dan sebelum invalidate;
+  // metadata terpotong + versi permintaan dipertahankan
+  // apa adanya agar overlay versi tidak regresi.
+  if (idTerhapus) {
+    client.setQueryData<Awaited<ReturnType<typeof muatDaftarProvider>>>(
+      saringan.queryKey,
+      (lama) =>
+        lama && {
+          ...lama,
+          items: lama.items.filter((p) => p.id !== idTerhapus),
+        },
+    );
+  }
   await client.invalidateQueries(saringan);
 }

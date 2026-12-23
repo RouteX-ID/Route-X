@@ -48,7 +48,12 @@ import {
   useDataProviders,
 } from '../lib/useDataProviders';
 import { usePenerimaRekonsiliasiPenyedia } from '../lib/penerimaRekonsiliasiPenyedia';
-import { usePendingPerId } from '../lib/usePendingPerId';
+import {
+  kunciPendingOperasi,
+  turunkanIdsPendingOperasi,
+  usePendingOperasiModul,
+} from '../lib/pendingOperasiModul';
+import { identitasSesiKini } from '../lib/identitasSesi';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -65,8 +70,16 @@ export const Providers: React.FC = () => {
   // CodeRabbit PR #282 (review 6443068612): probe & uji model
   // pending PER ID — satu ID bersama membuat tombol A aktif lagi
   // sesudah operasi B dimulai dan klik A mengirim request kedua.
-  const probing = usePendingPerId();
-  const testingModel = usePendingPerId();
+  // Review Blacksmith PR h-black01#1 ronde 4 temuan 4:
+  // pending itu kini registry MODUL terikat sesi asal —
+  // Set per instance hilang saat navigasi ke katalog lalu
+  // kembali (remount), sehingga uji inferensi berbayar
+  // kedua atas pemetaan yang sama lolos selagi POST
+  // pertama berjalan. Sapuan pola sama: probe penyedia
+  // memakai registry yang sama. ID tampil diturunkan di
+  // bawah sesudah penyedia terpilih diketahui.
+  const probing = usePendingOperasiModul();
+  const testingModel = usePendingOperasiModul();
   // B-987: preset jalur egress yang sedang dipilih (PUT berjalan)
   // — id pool, atau 'direct' untuk Direct (Tanpa Proxy);
   // diteruskan ke SettingsTab sebagai selectingProxyPresetId.
@@ -319,6 +332,16 @@ export const Providers: React.FC = () => {
   // settingsKotor, penjaga tutup + pindah tab di bawah kini
   // berlaku juga saat tab kredensial aktif dan formnya kotor.
   const [kredensialKotor, setKredensialKotor] = useState(false);
+  // Modals. Refaktor UI/UX Des 2026: akordeon katalog preset di
+  // halaman dihapus — pilih preset hanya di wisaya Tambah Penyedia
+  // (CreateProviderModal), satu pintu tambah penyedia.
+  // Dideklarasikan di sini (bukan di dekat handler modal)
+  // agar callback onProviderDihapus di bawah dapat menutup
+  // modal anak penyedia yang terhapus (ronde 4 temuan 2).
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isAddModelModalOpen, setIsAddModelModalOpen] = useState(false);
+  const [selectedPreset, setSelectedPreset] = useState<KnownProviderPreset | null>(null);
+  const [createModalTargetOverride, setCreateModalTargetOverride] = useState<Provider | null>(null);
 
   const {
     queryClient,
@@ -374,7 +397,29 @@ export const Providers: React.FC = () => {
       // Generasi ikut naik: uji/probe provider terhapus yang baru
       // selesai sesudahnya tidak mengumumkan hasil yatim.
       invalidasiHasilUjiProvider(providerId);
-      if (masihAktif) setIsDrawerOpen(false);
+      if (masihAktif) {
+        setIsDrawerOpen(false);
+        // Review Blacksmith PR h-black01#1 ronde 4
+        // temuan 2: modal Tambah Model Manual dirender
+        // terpisah dari drawer — menutup drawer saja
+        // meninggalkannya terbuka dengan
+        // selectedProvider=null dan Simpan no-op. Tutup
+        // modal anak itu + reset penanda kotor drawer
+        // yang entitasnya hilang; draf modal dibersihkan
+        // listener penyedia terhapus di AddModelModal
+        // agar tidak terbawa ke penyedia lain.
+        setIsAddModelModalOpen(false);
+        setSettingsKotor(false);
+        setKredensialKotor(false);
+      }
+      // Sapuan ronde 4 temuan 2: wisaya hubungkan akun
+      // yang target pool-nya penyedia terhapus ini ikut
+      // ditutup walau drawer penyedia lain yang terbuka
+      // (modalnya lapisan anak entitas yang hilang).
+      if (createModalTargetOverride?.id === providerId) {
+        setIsCreateModalOpen(false);
+        setCreateModalTargetOverride(null);
+      }
     },
     // Sapuan review 6445528173: mutasi pool kredensial di hook
     // (toggle/hapus kunci) mengubah kredensial yang dipakai uji
@@ -415,10 +460,10 @@ export const Providers: React.FC = () => {
     // penyedia terhapus yang sedang terbuka di sini.
     penyediaDihapus: terapkanPenghapusanProvider,
     invalidasiKuota: invalidasiKuotaSesiSendiri,
-    rekonsiliasi: async (providerId) => {
+    rekonsiliasi: async (providerId, idTerhapus) => {
       invalidasiHasilUjiProvider(providerId);
       await Promise.all([
-        segarkanRingkasanPool(queryClient),
+        segarkanRingkasanPool(queryClient, idTerhapus),
         loadProviderDetails(providerId),
       ]);
     },
@@ -1038,16 +1083,6 @@ export const Providers: React.FC = () => {
     void mintaPindahTab(() => setDrawerTab(tab));
   };
 
-  // Modals. Refaktor UI/UX Des 2026: akordeon katalog preset di
-  // halaman dihapus — pilih preset hanya di wisaya Tambah Penyedia
-  // (CreateProviderModal), satu pintu tambah penyedia.
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isAddModelModalOpen, setIsAddModelModalOpen] = useState(false);
-
-  // State Form Create Provider Baru / Preset
-  const [selectedPreset, setSelectedPreset] = useState<KnownProviderPreset | null>(null);
-  const [createModalTargetOverride, setCreateModalTargetOverride] = useState<Provider | null>(null);
-
   // ---------------------------------------------------------------------------
   // Helper: Deteksi Custom / Manual Provider
   // ---------------------------------------------------------------------------
@@ -1087,12 +1122,22 @@ export const Providers: React.FC = () => {
   // Handlers: Aksi Cepat Provider
   // ---------------------------------------------------------------------------
   const handleProbe = async (prov: Provider) => {
+    // Sapuan ronde 4 temuan 3: probe atas penyedia yang
+    // DELETE-nya sedang berjalan instance ini tidak
+    // diterbitkan.
+    if (deletingProviderId === prov.id) return;
+    const kunciProbe = kunciPendingOperasi(
+      'probePenyedia',
+      identitasSesiKini(),
+      prov.id,
+    );
     // B-1027 (preseden B-985): pertahanan lapis kedua di belakang
     // tombol Uji Latensi yang nonaktif — tombol probe di header
     // Drawer tidak memiliki lapis pertama itu, jadi guard ini
     // penahan klik gandanya; tidak ada probe kedua atas provider
-    // yang sama selama probe pertamanya berjalan.
-    if (!probing.mulai(prov.id)) return;
+    // yang sama selama probe pertamanya berjalan, termasuk
+    // dari instance hasil remount (registry modul).
+    if (!probing.mulai(kunciProbe)) return;
     const provName = prov.display_name || prov.name;
     // Sapuan review 6445528173: probe menguji konfigurasi saat
     // dimulai — penyelesaian sesudah konfigurasi berubah tidak
@@ -1137,8 +1182,8 @@ export const Providers: React.FC = () => {
       // (alasan di jalur sukses di atas), bukan loadData().
       await refetchProviders();
     } finally {
-      // Hanya lepas indikator milik probe ini.
-      probing.selesai(prov.id);
+      // Hanya lepas kunci milik probe ini (sesi asal).
+      probing.selesai(kunciProbe);
     }
   };
 
@@ -1158,11 +1203,15 @@ export const Providers: React.FC = () => {
     // keadaan sesaat yang ditunggu — uji tetap boleh, hasilnya
     // disimpan berpenanda galat yang terlihat di tab model.
     if (providerDetailsLoading) return;
-    // B-1027 (preseden B-985): uji model menjalankan inferensi
-    // upstream nyata berbayar — pertahanan lapis kedua di belakang
-    // tombol uji yang nonaktif, agar aktivasi ganda tidak memicu
-    // inferensi (dan biaya) kedua atas model yang sama.
-    if (!testingModel.mulai(modelMapping.id)) return;
+    // Sapuan ronde 4 temuan 3: uji inferensi berbayar
+    // atas pemetaan/penyedia yang DELETE-nya sedang
+    // berjalan instance ini tidak diterbitkan.
+    if (
+      deletingModelId === modelMapping.id ||
+      deletingProviderId === selectedProvider.id
+    ) {
+      return;
+    }
     // CodeRabbit PR #282 (review 6444390123): tangkap penyedia
     // pemilik uji — penyelesaian disampaikan ke provider+model
     // pemrakarsa ini, TANPA mensyaratkan provider itu masih
@@ -1170,6 +1219,22 @@ export const Providers: React.FC = () => {
     // provider lain tidak pernah menampilkannya) dan toast tetap
     // disampaikan walau operator sudah membuka provider lain.
     const provId = selectedProvider.id;
+    // Ronde 4 temuan 4: kunci pending terikat sesi asal +
+    // penyedia + pemetaan di registry modul — remount
+    // halaman (navigasi katalog lalu kembali) tidak
+    // mengosongkan penjaganya, dan penyelesaian instance
+    // lama hanya melepas kunci asalnya.
+    const kunciUji = kunciPendingOperasi(
+      'ujiModel',
+      identitasSesiKini(),
+      provId,
+      modelMapping.id,
+    );
+    // B-1027 (preseden B-985): uji model menjalankan inferensi
+    // upstream nyata berbayar — pertahanan lapis kedua di belakang
+    // tombol uji yang nonaktif, agar aktivasi ganda tidak memicu
+    // inferensi (dan biaya) kedua atas model yang sama.
+    if (!testingModel.mulai(kunciUji)) return;
     // Review 6445528173: tangkap generasi konfigurasi provider +
     // model saat uji dimulai. Konfigurasi berubah selagi uji
     // berjalan (URL/egress/kredensial/hapus pemetaan) →
@@ -1380,8 +1445,8 @@ export const Providers: React.FC = () => {
       );
       toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }) + labelLama);
     } finally {
-      // Hanya lepas indikator milik uji ini.
-      testingModel.selesai(modelMapping.id);
+      // Hanya lepas kunci milik uji ini (sesi asal).
+      testingModel.selesai(kunciUji);
     }
   };
   // ---------------------------------------------------------------------------
@@ -1396,6 +1461,7 @@ export const Providers: React.FC = () => {
     // per provider pemrakarsa — PUT provider A tidak mengunci
     // pemilihan preset provider B.
     const provId = selectedProvider.id;
+    if (deletingProviderId === provId) return;
     if (selectingProxyPresetPerProvider[provId] != null) return;
     setSelectingProxyPresetPerProvider((prev) => ({ ...prev, [provId]: poolId ?? 'direct' }));
     try {
@@ -1553,6 +1619,24 @@ export const Providers: React.FC = () => {
   // (anti-kedip) dan saat ada data.
   const daftarKosongTermuat = !isProvidersLoading && !isProvidersError && !!provsData && providers.length === 0;
 
+  // Ronde 4 temuan 4: ID tampil pending modul diturunkan
+  // untuk sesi kini (+ penyedia aktif untuk uji model)
+  // agar kontrak ProviderCard/DrawerProvider/ModelsTab
+  // tetap Set ID entitas.
+  const probingIds = turunkanIdsPendingOperasi(
+    probing.kunci,
+    'probePenyedia',
+    identitasSesiKini(),
+  );
+  const testingModelIds = selectedProvider
+    ? turunkanIdsPendingOperasi(
+        testingModel.kunci,
+        'ujiModel',
+        identitasSesiKini(),
+        selectedProvider.id,
+      )
+    : new Set<string>();
+
   return (
     <div className="space-y-6">
       {/* Refaktor UI/UX Des 2026: kepala halaman milik halaman ini lagi
@@ -1654,8 +1738,9 @@ export const Providers: React.FC = () => {
                 onQuickAddAccount={handleQuickAddAccount}
                 onCopyBaseUrl={(url) => void copyWithFeedback(url, t('penyedia.urlDasarDisalin'))}
                 onToggle={handleToggleProvider}
-                isProbing={probing.ids.has(p.id)}
+                isProbing={probingIds.has(p.id)}
                 isToggling={togglingProviderIds.has(p.id)}
+                isDeleting={deletingProviderId === p.id}
               />
             );
           })}
@@ -1677,7 +1762,7 @@ export const Providers: React.FC = () => {
         isDrawerOpen={isDrawerOpen}
         selectedProvider={selectedProvider}
         tutupDrawerBerpenjaga={tutupDrawerBerpenjaga}
-        probingIds={probing.ids}
+        probingIds={probingIds}
         handleProbe={handleProbe}
         isManualProvider={isManualProvider}
         teksJumlahModel={teksJumlahModel}
@@ -1690,7 +1775,7 @@ export const Providers: React.FC = () => {
         pindahTabBerpenjaga={pindahTabBerpenjaga}
         models={models}
         syncingIds={syncingIds}
-        testingModelIds={testingModel.ids}
+        testingModelIds={testingModelIds}
         modelTestResults={
           selectedProvider ? (modelTestResults[selectedProvider.id] ?? {}) : {}
         }

@@ -28,6 +28,11 @@ import {
   umumkanEntitasTerhapus,
   useEntitasTerhapus,
 } from '../lib/entitasTerhapus';
+import {
+  kunciPendingOperasi,
+  turunkanIdsPendingOperasi,
+  usePendingOperasiModul,
+} from '../lib/pendingOperasiModul';
 
 export const Egress: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -61,11 +66,19 @@ export const Egress: React.FC = () => {
   const [editingPool, setEditingPool] = useState<EgressPool | null>(null);
 
   // State hasil uji koneksi live probe. CodeRabbit PR #282:
-  // pool yang sedang diuji dilacak PER ID (Set ref + state) —
-  // satu ID bersama membuat tombol pool A aktif lagi sesudah
-  // probe B dimulai, dan klik A mengirim probe kedua.
-  const [testingIds, setTestingIds] = useState<ReadonlySet<string>>(new Set());
-  const testingIdsRef = useRef<Set<string>>(new Set());
+  // pool yang sedang diuji dilacak PER ID — satu ID bersama
+  // membuat tombol pool A aktif lagi sesudah probe B
+  // dimulai, dan klik A mengirim probe kedua. Sapuan
+  // ronde 4 temuan 4: pending itu registry MODUL terikat
+  // sesi asal — remount halaman tidak mengosongkannya dan
+  // probe kedua atas pool yang sama tidak lolos selagi
+  // probe pertama berjalan.
+  const pendingProbe = usePendingOperasiModul();
+  const testingIds = turunkanIdsPendingOperasi(
+    pendingProbe.kunci,
+    'probePoolEgress',
+    identitasSesiKini(),
+  );
   // Token run per pool: finally hanya membersihkan indikator
   // milik run-nya sendiri (urutan A1→B→A2: finally A1 tidak
   // boleh menghapus indikator A2).
@@ -251,12 +264,21 @@ export const Egress: React.FC = () => {
   // oleh registry.
   const pengumumanSendiriRef = useRef<Set<string>>(new Set());
   useEntitasTerhapus('poolEgress', (poolId) => {
+    // Review Blacksmith PR h-black01#1 ronde 4 temuan 3:
+    // drawer edit pool terhapus ditutup SEBELUM
+    // pengecualian pengumuman sendiri — instance yang
+    // sama dulu bisa membuka Ubah selagi DELETE tertahan
+    // lalu drawer-nya bertahan sesudah DELETE sukses
+    // karena listener mengabaikan pengumumannya sendiri.
+    // Waktu pembersihan kartu + feedback instance
+    // pemrakarsa tetap jalur hapusnya sendiri (kontrak
+    // probe pool terhapus tidak berubah).
+    setEditingPool((prev) => (prev?.id === poolId ? null : prev));
     if (pengumumanSendiriRef.current.delete(poolId)) return;
     poolTerhapusRef.current.set(poolId, probeSeqRef.current);
     hapusProbeFeedbackPool(poolId);
     poolsRef.current = poolsRef.current.filter((p) => p.id !== poolId);
     setPools((prev) => prev.filter((p) => p.id !== poolId));
-    setEditingPool((prev) => (prev?.id === poolId ? null : prev));
   });
   const tandaiProbeFeedbackHistoris = (poolId: string) => {
     tetapkanProbeFeedbackPerPool((prev) => {
@@ -693,13 +715,20 @@ export const Egress: React.FC = () => {
   // Audit tahap 3: seq per lari probe — hasil/toast lari lama
   // tidak menimpa atau menghapus feedback lari yang lebih baru.
   const handleTestProbe = async (id: string) => {
+    // Sapuan ronde 4 temuan 3: probe atas pool yang
+    // DELETE-nya sedang berjalan instance ini tidak
+    // diterbitkan.
+    if (deletingPoolIdRef.current === id) return;
+    const kunciProbe = kunciPendingOperasi(
+      'probePoolEgress',
+      identitasSesiKini(),
+      id,
+    );
     // B-1027 (preseden B-985): pertahanan lapis kedua di belakang
     // tombol Uji Ping yang nonaktif — tidak ada uji kedua atas
-    // pool yang sama selama uji pertamanya berjalan (ref per ID,
-    // CodeRabbit PR #282).
-    if (testingIdsRef.current.has(id)) return;
-    testingIdsRef.current.add(id);
-    setTestingIds(new Set(testingIdsRef.current));
+    // pool yang sama selama uji pertamanya berjalan,
+    // termasuk dari instance hasil remount (registry modul).
+    if (!pendingProbe.mulai(kunciProbe)) return;
     const token = ++probeTokenSeqRef.current;
     probeTokenRef.current.set(id, token);
     const seq = ++probeSeqRef.current;
@@ -891,8 +920,7 @@ export const Egress: React.FC = () => {
       // membersihkan indikatornya.
       if (probeTokenRef.current.get(id) === token) {
         probeTokenRef.current.delete(id);
-        testingIdsRef.current.delete(id);
-        setTestingIds(new Set(testingIdsRef.current));
+        pendingProbe.selesai(kunciProbe);
       }
     }
   };
@@ -1026,7 +1054,15 @@ export const Egress: React.FC = () => {
               onEdit={(pool) => {
                 // B-691: jangan buka drawer edit dengan payload
                 // pool basi (lapis kedua di belakang tombol).
-                if (!aksiTerkunci) setEditingPool(pool);
+                // Ronde 4 temuan 3: pool yang DELETE-nya
+                // sedang berjalan juga tidak dibuka untuk
+                // diedit instance ini.
+                if (
+                  !aksiTerkunci &&
+                  deletingPoolIdRef.current !== pool.id
+                ) {
+                  setEditingPool(pool);
+                }
               }}
               onDelete={handleDelete}
               aksiTerkunci={aksiTerkunci}

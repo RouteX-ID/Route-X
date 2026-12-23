@@ -196,7 +196,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       <button
                         type="button"
                         onClick={() => handleToggleOAuthSession(session)}
-                        disabled={togglingSessionIds.has(session.id)}
+                        disabled={togglingSessionIds.has(session.id) || deletingSessionId === session.id}
                         title={session.enabled ? t('penyedia.alihkanSiagaTitle') : t('penyedia.aktifkanAkun')}
                         aria-label={session.enabled ? t('penyedia.nonaktifkanOauthSiagaAria') : t('penyedia.aktifkanOauthAria')}
                         className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -214,7 +214,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRefreshOAuthSession(session.id)}
-                        disabled={isRefreshing}
+                        disabled={isRefreshing || deletingSessionId === session.id}
                         title={t('penyedia.segarkanTokenTitle')}
                         aria-label={t('penyedia.segarkanTokenTitle')}
                         className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
@@ -233,7 +233,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleMuatKuota(session.id, false)}
-                        disabled={kuota?.memuat}
+                        disabled={kuota?.memuat || deletingSessionId === session.id}
                         title={t('penyedia.muatKuotaCache')}
                         aria-label={t('penyedia.muatKuotaCacheAria', { email: session.account_email })}
                         className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
@@ -252,7 +252,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleMuatKuota(session.id, true)}
-                          disabled={kuota?.memuat}
+                          disabled={kuota?.memuat || deletingSessionId === session.id}
                           title={t('penyedia.segarkanKuotaUpstream')}
                           aria-label={t('penyedia.segarkanKuotaAkunAria', { email: session.account_email })}
                           className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
@@ -285,7 +285,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                     </span>
                     <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingIds.has(session.credential_id)}>
                       <Select
-                        disabled={poolsTerkunci}
+                        disabled={poolsTerkunci || deletingSessionId === session.id}
                         variant="compact"
                         className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                         aria-label={t('penyedia.jalurKeluarUntukAkunAria', { email: session.account_email || t('penyedia.akunGoogle') })}

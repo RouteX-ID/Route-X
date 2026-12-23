@@ -133,6 +133,14 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   useEntitasTerhapus('pemetaanModel', (id) => {
     if (mappingIdRef.current === id) onClose();
   });
+  // Review Blacksmith PR h-black01#1 ronde 4 temuan 2:
+  // DELETE penyedia induk meng-cascade pemetaan ini —
+  // drawer harga pemetaan penyedia terhapus ikut
+  // tertutup di pintu katalog maupun tab Model; drawer
+  // pemetaan penyedia lain tidak ikut tertutup.
+  useEntitasTerhapus('penyedia', (id) => {
+    if (mapping?.provider_id === id) onClose();
+  });
 
   const muat = useCallback(async () => {
     if (!mappingId) return;

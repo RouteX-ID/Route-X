@@ -20,6 +20,11 @@ import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import { identitasSesiKini } from './identitasSesi';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 import { umumkanEntitasTerhapus } from './entitasTerhapus';
+import {
+  kunciPendingOperasi,
+  turunkanIdsPendingOperasi,
+  usePendingOperasiModul,
+} from './pendingOperasiModul';
 
 // B-1904 R7 Providers tahap 3: data + handler toggle/sync/hapus
 // halaman Providers dipindah utuh dari Providers.tsx ke hook ini.
@@ -42,9 +47,48 @@ import { umumkanEntitasTerhapus } from './entitasTerhapus';
 // pascamutasi utuh (pola katalog ronde 1).
 export async function segarkanRingkasanPool(
   client: QueryClient,
+  idTerhapus?: string,
 ): Promise<void> {
   const saringan = { queryKey: ['providersPoolSummary'] };
   await client.cancelQueries(saringan);
+  // Sapuan review Blacksmith PR h-black01#1 ronde 4
+  // temuan 1: pola yang sama pada ringkasan pool —
+  // entitas yang DELETE-nya terkonfirmasi sukses
+  // (penyedia: entri ringkasannya; kredensial/sesi
+  // OAuth: barisnya di dalam entri penyedia) dibuang
+  // dari cache sesudah cancel dan sebelum invalidate,
+  // agar hitungan kartu tidak mengklaim entitas yang
+  // sudah hilang selama GET konfirmasi tertahan/gagal.
+  // Hanya ID dari cabang DELETE sukses yang diteruskan.
+  if (idTerhapus) {
+    type Ringkasan = Record<
+      string,
+      {
+        credentials: Credential[];
+        oauthSessions: OAuthSession[];
+        gagalMuat?: boolean;
+      }
+    >;
+    for (const [kunci, lama] of client.getQueriesData<Ringkasan>(
+      saringan,
+    )) {
+      if (!lama) continue;
+      const berikut: Ringkasan = {};
+      for (const [providerId, entri] of Object.entries(lama)) {
+        if (providerId === idTerhapus) continue;
+        berikut[providerId] = {
+          ...entri,
+          credentials: entri.credentials.filter(
+            (k) => k.id !== idTerhapus,
+          ),
+          oauthSessions: entri.oauthSessions.filter(
+            (s) => s.id !== idTerhapus,
+          ),
+        };
+      }
+      client.setQueryData<Ringkasan>(kunci, berikut);
+    }
+  }
   await client.invalidateQueries(saringan);
 }
 
@@ -200,7 +244,18 @@ export function useDataProviders(opsi: {
 
   // Status Aksi toggle/sync/hapus (probe/uji model/preset proxy tetap di halaman)
   const togglingProvider = usePendingPerId();
-  const syncing = usePendingPerId();
+  // Sapuan review Blacksmith PR h-black01#1 ronde 4
+  // temuan 4: sinkron model memanggil upstream — pending
+  // per instance hilang saat remount dan sinkron kedua
+  // atas penyedia yang sama lolos. Registry modul
+  // terikat sesi asal; syncingIds diturunkan untuk sesi
+  // kini agar kontrak ModelsTab tidak berubah.
+  const syncing = usePendingOperasiModul();
+  const syncingIds = turunkanIdsPendingOperasi(
+    syncing.kunci,
+    'sinkronModel',
+    identitasSesiKini(),
+  );
   // B-984: kredensial yang sedang ditoggle (PUT berjalan) —
   // diteruskan ke CredentialsTab sebagai togglingKeyIds.
   const togglingKey = usePendingPerId();
@@ -218,16 +273,20 @@ export function useDataProviders(opsi: {
   // ---------------------------------------------------------------------------
   // Load Data Utama
   // ---------------------------------------------------------------------------
-  const loadData = async () => {
+  const loadData = async (idProviderTerhapus?: string) => {
     // Sapuan temuan 5: ketiga sumber dimuat ulang sesudah
     // mutasi — daftar penyedia berhalaman dan ringkasan
     // agregat wajib cancel+invalidate agar bacaan
     // pra-mutasi yang terbang tidak dipakai ulang; daftar
     // pool egress pola yang sama (bacaan pra-edit pool
     // tidak boleh menetap sebagai definisi kini).
+    // Ronde 4 temuan 1: ID penyedia yang DELETE-nya
+    // terkonfirmasi sukses dibuang dari cache daftar +
+    // ringkasan sebelum GET konfirmasi (lihat
+    // segarkanDaftarProvider/segarkanRingkasanPool).
     await Promise.all([
-      segarkanDaftarProvider(queryClient),
-      segarkanRingkasanPool(queryClient),
+      segarkanDaftarProvider(queryClient, idProviderTerhapus),
+      segarkanRingkasanPool(queryClient, idProviderTerhapus),
       (async () => {
         const saringan = { queryKey: ['egressPools'] };
         await queryClient.cancelQueries(saringan);
@@ -252,6 +311,11 @@ export function useDataProviders(opsi: {
     // closure pemrakarsa + invalidasi query global di
     // bawah tetap berjalan.
     sesiAsal: string | null,
+    // Ronde 4 temuan 1: ID entitas yang DELETE-nya
+    // terkonfirmasi sukses (pemetaan model/kredensial)
+    // dibuang dari cache katalog/ringkasan sebelum GET
+    // konfirmasi; cabang galat tidak meneruskannya.
+    idTerhapus?: string,
   ) => {
     // Review Blacksmith PR h-black01#1 ronde 1 temuan 4 +
     // ronde 2 temuan 3: mutasi pemetaan menyegarkan katalog
@@ -267,9 +331,9 @@ export function useDataProviders(opsi: {
     const penerima = penerimaRekonsiliasiAktif(sesiAsal, providerId);
     await Promise.all([
       queryKey[0] === 'katalogModel' && queryKey[1] === 'kanonik'
-        ? segarkanKatalogPemetaan(queryClient, providerId)
+        ? segarkanKatalogPemetaan(queryClient, providerId, idTerhapus)
         : queryKey[0] === 'providersPoolSummary'
-          ? segarkanRingkasanPool(queryClient)
+          ? segarkanRingkasanPool(queryClient, idTerhapus)
           : queryClient.invalidateQueries({ queryKey }),
       penerima
         ? penerima.muatUlangRincian(providerId)
@@ -356,6 +420,10 @@ export function useDataProviders(opsi: {
   // dengan `enabled` eksplisit (kontrak B-088 — klien wajib mengirim
   // nilai tujuan, bukan mengandalkan body kosong).
   const handleToggleProvider = async (prov: Provider) => {
+    // Sapuan ronde 4 temuan 3: toggle atas penyedia yang
+    // DELETE-nya sedang berjalan instance ini tidak
+    // diterbitkan — PUT-nya berlomba dengan DELETE.
+    if (deletingProviderIdRef.current === prov.id) return;
     // B-1026 (pola B-984): pertahanan lapis kedua di belakang
     // Toggle kartu yang nonaktif — tidak ada PUT toggle kedua
     // atas provider yang sama selama PUT pertamanya berjalan.
@@ -380,11 +448,20 @@ export function useDataProviders(opsi: {
   };
 
   const handleSyncModels = async (prov: Provider) => {
+    // Sapuan ronde 4 temuan 3: sinkron atas penyedia yang
+    // DELETE-nya sedang berjalan tidak diterbitkan.
+    if (deletingProviderIdRef.current === prov.id) return;
+    const sesiAsal = identitasSesiKini();
+    const kunciSinkron = kunciPendingOperasi(
+      'sinkronModel',
+      sesiAsal,
+      prov.id,
+    );
     // B-986: pertahanan lapis kedua di belakang tombol sinkronisasi
     // yang nonaktif — tidak ada sinkronisasi kedua atas provider
-    // yang sama selama sinkronisasi pertamanya berjalan.
-    if (!syncing.mulai(prov.id)) return;
-    const sesiAsal = identitasSesiKini();
+    // yang sama selama sinkronisasi pertamanya berjalan,
+    // termasuk dari instance hasil remount (registry modul).
+    if (!syncing.mulai(kunciSinkron)) return;
     try {
       const res = await api.providers.syncModels(prov.id);
       // Bahasa dibaca SESUDAH await: bahasa bisa diganti dari tab
@@ -412,7 +489,7 @@ export function useDataProviders(opsi: {
       // membaca pemetaan sebenarnya.
       await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id, sesiAsal);
     } finally {
-      syncing.selesai(prov.id);
+      syncing.selesai(kunciSinkron);
     }
   };
 
@@ -452,7 +529,20 @@ export function useDataProviders(opsi: {
       const penerima = penerimaRekonsiliasiAktif(sesiAsal, prov.id);
       if (penerima) penerima.penyediaDihapus(prov.id);
       else terapkanPenghapusanProvider(prov.id);
-      await loadData();
+      // Ronde 4 temuan 2: umumkan penghapusan penyedia
+      // terkonfirmasi ini — cascade-nya menghapus
+      // pemetaan penyedia ini, jadi drawer harga
+      // pemetaannya di katalog + modal anak yang menunjuk
+      // penyedia ini ikut tertutup di halaman mana pun
+      // yang kini tampil, bukan hanya drawer induk.
+      umumkanEntitasTerhapus('penyedia', prov.id, sesiAsal);
+      // Ronde 4 temuan 1: kartu penyedia ini dibuang
+      // dari cache daftar + ringkasan + pemetaan katalog
+      // sebelum GET konfirmasi selesai/gagal.
+      await Promise.all([
+        loadData(prov.id),
+        segarkanKatalogPemetaan(queryClient, prov.id, undefined, true),
+      ]);
     } catch (err) {
       toast.error(t('penyedia.gagalHapusPenyedia', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
@@ -479,6 +569,15 @@ export function useDataProviders(opsi: {
 
   const handleToggleKey = async (cred: Credential) => {
     if (!selectedProvider) return;
+    // Sapuan ronde 4 temuan 3: toggle kredensial yang
+    // DELETE-nya (atau DELETE penyedia induknya) sedang
+    // berjalan tidak diterbitkan.
+    if (
+      deletingCredentialIdRef.current === cred.id ||
+      deletingProviderIdRef.current === selectedProvider.id
+    ) {
+      return;
+    }
     // B-984: pertahanan lapis kedua di belakang tombol kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas kredensial yang
     // sama selama PUT pertamanya berjalan.
@@ -508,6 +607,7 @@ export function useDataProviders(opsi: {
 
   const handleDeleteKey = async (cred: Credential) => {
     if (!selectedProvider) return;
+    if (deletingProviderIdRef.current === selectedProvider.id) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — lihat handleDeleteProvider.
     if (deletingCredentialIdRef.current !== null) return;
@@ -529,8 +629,15 @@ export function useDataProviders(opsi: {
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
-      // sama seperti toggle di atas.
-      await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
+      // sama seperti toggle di atas. Ronde 4 temuan 1:
+      // kredensial terhapus dibuang dari cache ringkasan
+      // sebelum GET konfirmasi.
+      await invalidasiDanMuatUlang(
+        ['providersPoolSummary'],
+        provId,
+        sesiAsal,
+        cred.id,
+      );
     } catch (err) {
       toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
@@ -545,6 +652,7 @@ export function useDataProviders(opsi: {
 
   const handleDeleteModel = async (modelMapping: ProviderModel) => {
     if (!selectedProvider) return;
+    if (deletingProviderIdRef.current === selectedProvider.id) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — lihat handleDeleteProvider.
     if (deletingModelIdRef.current !== null) return;
@@ -572,7 +680,14 @@ export function useDataProviders(opsi: {
       // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
       // kartu — invalidasi query kanonis katalog seperti sinkron,
       // reload rincian paralel dengannya (review 6447791558).
-      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId, sesiAsal);
+      // Ronde 4 temuan 1: pemetaan terhapus dibuang dari
+      // cache katalog sebelum GET konfirmasi.
+      await invalidasiDanMuatUlang(
+        ['katalogModel', 'kanonik'],
+        provId,
+        sesiAsal,
+        modelMapping.id,
+      );
     } catch (err) {
       toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
@@ -615,7 +730,7 @@ export function useDataProviders(opsi: {
     detailsProviderId,
     oauthSessionsError,
     togglingProviderIds: togglingProvider.ids,
-    syncingIds: syncing.ids,
+    syncingIds,
     togglingKeyIds: togglingKey.ids,
     deletingProviderId,
     deletingCredentialId,

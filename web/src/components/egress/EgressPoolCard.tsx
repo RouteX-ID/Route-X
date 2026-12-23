@@ -127,6 +127,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => onTestProbe(pool.id)}
+          disabled={isDeleting}
           isLoading={isTesting}
           icon={<Play className="w-3.5 h-3.5" />}
           className="text-xs"
@@ -137,7 +138,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => onEdit(pool)}
-          disabled={aksiTerkunci}
+          disabled={aksiTerkunci || isDeleting}
           icon={<Edit2 className="w-3.5 h-3.5" />}
           className="text-xs"
         >

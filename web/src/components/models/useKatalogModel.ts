@@ -57,12 +57,35 @@ const KUNCI_KANONIK = ['katalogModel', 'kanonik'] as const;
 export async function segarkanKatalogPemetaan(
   client: QueryClient,
   providerId: string,
+  idTerhapus?: string,
+  semuaPemetaanTerhapus = false,
 ): Promise<void> {
   const kunciPemetaan = ['katalogModel', 'pemetaan', providerId];
   await Promise.all([
     client.cancelQueries({ queryKey: KUNCI_KANONIK }),
     client.cancelQueries({ queryKey: kunciPemetaan }),
   ]);
+  // Review Blacksmith PR h-black01#1 ronde 4 temuan 1:
+  // cancel+invalidate saja tidak menghilangkan data
+  // cache — baris pemetaan yang DELETE-nya sudah
+  // terkonfirmasi sukses tetap tampil + aksi Atur
+  // harganya teraksi selama GET konfirmasi
+  // tertahan/gagal, dan pengumuman penghapusan yang
+  // sekali lewat tidak menutup drawer harga yang dibuka
+  // sesudahnya. ID terhapus (hanya dari cabang DELETE
+  // sukses) dibuang dari cache sesudah cancel dan
+  // sebelum invalidate. Sapuan ronde 4: DELETE penyedia
+  // meng-cascade seluruh pemetaannya — cache pemetaan
+  // penyedia itu dikosongkan dengan cara yang sama agar
+  // baris yatimnya tidak hidup lagi bila daftar penyedia
+  // gagal dibaca ulang.
+  if (semuaPemetaanTerhapus) {
+    client.setQueryData<ProviderModel[]>(kunciPemetaan, []);
+  } else if (idTerhapus) {
+    client.setQueryData<ProviderModel[]>(kunciPemetaan, (lama) =>
+      lama?.filter((m) => m.id !== idTerhapus),
+    );
+  }
   await Promise.all([
     client.invalidateQueries({ queryKey: KUNCI_KANONIK }),
     client.invalidateQueries({ queryKey: kunciPemetaan }),

@@ -31,7 +31,14 @@ export interface PenerimaRekonsiliasiPenyedia {
   // Invalidasi ringkasan + muat ulang rincian penyedia ini
   // pada halaman penerima (callback onMutasiKredensial +
   // loadProviderDetails instance itu).
-  rekonsiliasi: (providerId: string) => Promise<void>;
+  // Sapuan ronde 4 temuan 1: idTerhapus (kredensial/sesi
+  // OAuth yang DELETE-nya terkonfirmasi sukses) diteruskan
+  // agar ringkasan pool penerima membuangnya dari cache
+  // sebelum GET konfirmasi.
+  rekonsiliasi: (
+    providerId: string,
+    idTerhapus?: string,
+  ) => Promise<void>;
   // Invalidasi snapshot kuota sesi pada state halaman
   // penerima.
   invalidasiKuota: (sessionId: string) => void;
@@ -103,7 +110,8 @@ export function usePenerimaRekonsiliasiPenyedia(
   const penerimaRef = useRef<PenerimaRekonsiliasiPenyedia | null>(null);
   if (penerimaRef.current === null) {
     penerimaRef.current = {
-      rekonsiliasi: (id) => callbackRef.current.rekonsiliasi(id),
+      rekonsiliasi: (id, idTerhapus) =>
+        callbackRef.current.rekonsiliasi(id, idTerhapus),
       invalidasiKuota: (sessionId) =>
         callbackRef.current.invalidasiKuota(sessionId),
       muatUlangRincian: (id) => callbackRef.current.muatUlangRincian(id),

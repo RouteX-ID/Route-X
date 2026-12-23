@@ -409,6 +409,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   handleTestModel={handleTestModel}
                   handleDeleteModel={handleDeleteModel}
                   deletingModelId={deletingModelId}
+                  deletingProviderId={deletingProviderId}
                   onOpenAddModelModal={() => setIsAddModelModalOpen(true)}
                   copyWithFeedback={copyWithFeedback}
                   gagalMuat={keadaanRincian === 'gagal' || keadaanRincian === 'memuat'}
@@ -451,18 +452,19 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   }
                   handleToggleKey={handleToggleKey}
                   handleDeleteKey={handleDeleteKey}
-                  onMutasiKredensial={(providerId) => {
+                  onMutasiKredensial={(providerId, idTerhapus) => {
                     // ID pemrakarsa diteruskan tab: penyelesaian
                     // mutasi A sesudah B dibuka menginvalidasi
                     // hasil uji A, bukan B.
                     onKonfigurasiProviderBerubah(providerId);
                     // Ronde 2 temuan 5: ringkasan agregat
                     // cancel+invalidate, bukan invalidasi biasa.
-                    return segarkanRingkasanPool(queryClient);
+                    return segarkanRingkasanPool(queryClient, idTerhapus);
                   }}
                   onKotorChange={setKredensialKotor}
                   togglingKeyIds={togglingKeyIds}
                   deletingKeyId={deletingCredentialId}
+                  deletingProviderId={deletingProviderId}
                   loadProviderDetails={loadProviderDetails}
                   toast={toast}
                   confirmModal={confirmModal}
