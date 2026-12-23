@@ -35,11 +35,11 @@ describe('B-1659: lantai sentuh', () => {
     expect(baca('components/common/kelasSegmen.ts')).toContain('inline-flex items-center');
   });
 
-  it('tombol detail Log Audit berlantai 28px di semua lebar', () => {
-    // Tahap 2 Pantau: Log Audit (Sistem) belum migrasi — asersi perilaku saat ini;
-    // bentuk final refaktor menyusul pada tahapnya.
+  it('tombol detail Log Audit: 44px pointer kasar, 28px pointer halus', () => {
+    // Tahap 5 Sistem: bentuk final refaktor — lantai sama dengan
+    // tombol detail tabel Permintaan (RequestTableRow).
     expect(baca('pages/AuditLogs.tsx')).toContain(
-      'rounded text-left min-h-[28px] min-w-[28px] inline-flex items-center',
+      'rounded text-left min-h-[44px] sm:pointer-fine:min-h-[28px] min-w-[28px] inline-flex items-center',
     );
   });
 

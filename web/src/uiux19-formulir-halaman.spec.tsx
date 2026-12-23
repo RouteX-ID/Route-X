@@ -284,6 +284,8 @@ describe('B-1052 — Simpan Parameter Runtime: lapis 1 + nilai kosong ditolak in
     });
     renderSettings();
     await keTabLanjutan();
+    // Tahap 5 Sistem: nilai disunting di drawer per parameter.
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah parameter uji.param' }));
     const area = await screen.findByLabelText('Nilai parameter uji.param');
     return area as HTMLTextAreaElement;
   };
@@ -310,15 +312,23 @@ describe('B-1052 — Simpan Parameter Runtime: lapis 1 + nilai kosong ditolak in
     });
     renderSettings();
     await keTabLanjutan();
-    const area1 = (await screen.findByLabelText('Nilai parameter uji.satu')) as HTMLTextAreaElement;
-    const area2 = (await screen.findByLabelText('Nilai parameter uji.dua')) as HTMLTextAreaElement;
-    fireEvent.change(area1, { target: { value: 'baru-1' } });
-    fireEvent.change(area2, { target: { value: 'baru-2' } });
-    const tombol = screen.getAllByRole('button', { name: /Simpan Perubahan/ });
-    expect(tombol).toHaveLength(2);
-    fireEvent.click(tombol[0]);
-    fireEvent.click(tombol[1]);
+    // Tahap 5 Sistem: satu drawer per parameter; simpan pertama masih
+    // berjalan saat drawer parameter kedua dibuka dan disimpan.
+    const ubahDanSimpan = async (kunci: string, nilai: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: `Ubah parameter ${kunci}` }));
+      fireEvent.change(await screen.findByLabelText(`Nilai parameter ${kunci}`), {
+        target: { value: nilai },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
+      await waitFor(() =>
+        expect(screen.queryByLabelText(`Nilai parameter ${kunci}`)).not.toBeInTheDocument(),
+      );
+    };
+    await ubahDanSimpan('uji.satu', 'baru-1');
+    await ubahDanSimpan('uji.dua', 'baru-2');
     expect(mockUpdateSetting).toHaveBeenCalledTimes(1);
+    expect(mockUpdateSetting.mock.calls[0][0]).toBe('uji.satu');
     d.resolve({});
   });
 });

@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { User } from '../types';
-import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { PageHeader } from '../components/common/PageHeader';
-import { Users, Plus } from 'lucide-react';
+import { Users, Plus, RefreshCw } from 'lucide-react';
+import { KpiStrip } from '../components/common/KpiStrip';
+import { SelKpi } from '../components/common/SelKpi';
+import { kelasPanelDaftar } from '../components/common/kelasDaftar';
 import { useToast } from '../context/ToastContext';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { QueryError } from '../components/common/QueryError';
@@ -18,6 +20,7 @@ import { getErrorMessage, pesanGalatMentah } from '../utils/error';
 import { TabelPengguna } from '../components/users/TabelPengguna';
 import { DrawerBuatPengguna } from '../components/users/DrawerBuatPengguna';
 import { DrawerDetailPengguna } from '../components/users/DrawerDetailPengguna';
+import { adalahAdmin, sedangTerkunci } from '../components/users/keadaanPengguna';
 import type { GalatTampil } from '../components/users/galat';
 import type { FormPenggunaBaru } from '../components/users/DrawerBuatPengguna';
 import { EmptyState } from '../components/common/EmptyState';
@@ -298,6 +301,9 @@ export const UsersPage: React.FC = () => {
       if (!ok) return;
       await api.users.delete(u.id);
       toast.success(t('pengguna.dihapusPesan', { email: u.email }), t('pengguna.dihapusJudul'));
+      // Hapus kini dipicu dari drawer Kelola: akunnya sudah tidak ada,
+      // jadi drawer ditutup bersama draf nama/sandinya.
+      tutupDetail();
       void loadAll();
     } catch (err) {
       toast.error(t('pengguna.gagalMenghapus', { pesan: pesanGalatMentah(err) }));
@@ -511,24 +517,51 @@ export const UsersPage: React.FC = () => {
     setGalatSandiBaru(null);
   };
 
+  // Strip KPI hanya memakai daftar yang sudah tiba dan tidak galat;
+  // selain itu "—". Daftar terpotong: hitungan adalah batas bawah.
+  const terukur = users.length > 0 && loadError == null;
+  const hitung = (n: number) => (terukur ? (daftarTerpotong ? `≥${n}` : n) : null);
+  const jumlahTerkunci = users.filter((u) => sedangTerkunci(u, sekarang)).length;
+
   return (
     <div className="space-y-6">
       <PageHeader
         description={t('pengguna.deskripsi')}
         actions={
-          <Button variant="primary" size="sm" onClick={() => setIsCreateOpen(true)} icon={<Plus className="w-4 h-4" />} className="w-full sm:w-auto justify-center">
-            {t('pengguna.tambah')}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadAll()}
+              isLoading={isLoading}
+              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              className="max-sm:flex-1 justify-center"
+            >
+              {t('umum.segarkan')}
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setIsCreateOpen(true)} icon={<Plus className="w-4 h-4" />} className="max-sm:flex-1 justify-center">
+              {t('pengguna.tambah')}
+            </Button>
+          </>
         }
       />
 
-      {daftarTerpotong && <PeringatanDaftarTerpotong sumber={t('pengguna.sumberTerpotong')} className="mb-4" />}
-
-      {loadError && (
-        <div className="mb-4">
-          <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadAll()} />
-        </div>
+      {(users.length > 0 || isLoading || loadError != null) && (
+        <KpiStrip data-testid="ringkasan-pengguna" aria-busy={isLoading || undefined}>
+          <SelKpi label={t('pengguna.kpiTotal')} nilai={hitung(users.length)} />
+          <SelKpi label={t('pengguna.kpiAdmin')} nilai={hitung(users.filter(adalahAdmin).length)} />
+          <SelKpi label={t('pengguna.kpiNonaktif')} nilai={hitung(users.filter((u) => u.status === 'disabled').length)} />
+          <SelKpi
+            label={t('pengguna.kpiTerkunci')}
+            nilai={hitung(jumlahTerkunci)}
+            nada={jumlahTerkunci > 0 ? 'peringatan' : 'netral'}
+          />
+        </KpiStrip>
       )}
+
+      {daftarTerpotong && <PeringatanDaftarTerpotong sumber={t('pengguna.sumberTerpotong')} />}
+
+      {loadError && <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadAll()} />}
 
       {/* B-668: penanda "data terakhir" persisten standar B-650 —
           QueryError di atas tidak menyatakan daftar pengguna di
@@ -536,23 +569,16 @@ export const UsersPage: React.FC = () => {
       {loadError != null && users.length > 0 && <PenandaDataTerakhir />}
 
       {isLoading && users.length === 0 ? (
-        /* Loading skeleton — tabel minimalis (Item 4.2) */
-        <Card className="overflow-hidden">
-          <div className="animate-pulse divide-y divide-border">
-            {[...Array(3)].map((_, idx) => (
-              <div key={idx} className="flex items-center gap-4 px-4 py-3">
-                <Skeleton className="w-8 h-8 rounded-full flex-shrink-0" />
-                <div className="flex-1 space-y-1.5 min-w-0">
-                  <Skeleton className="h-3.5 w-1/3" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-                <Skeleton className="h-5 w-14 flex-shrink-0" />
-                <Skeleton className="h-5 w-16 flex-shrink-0" />
-                <Skeleton className="h-7 w-20 flex-shrink-0" />
-              </div>
-            ))}
-          </div>
-        </Card>
+        <div className={`${kelasPanelDaftar} animate-pulse`} aria-hidden="true">
+          {[...Array(3)].map((_, idx) => (
+            <div key={idx} className="flex items-center gap-4 p-3 sm:px-5">
+              <Skeleton className="h-3.5 w-1/4" />
+              <Skeleton className="h-3 flex-1" />
+              <Skeleton className="h-5 w-16 flex-shrink-0" />
+              <Skeleton className="h-7 w-20 flex-shrink-0" />
+            </div>
+          ))}
+        </div>
       ) : keadaanMuat({ memuat: isLoading, gagal: loadError != null, jumlah: users.length }) === 'gagal' ? (
         // B-408: muatan gagal — daftar kosong berarti belum
         // terukur, bukan "belum ada pengguna". QueryError di atas
@@ -573,7 +599,6 @@ export const UsersPage: React.FC = () => {
               size="sm"
               onClick={() => setIsCreateOpen(true)}
               icon={<Plus className="w-4 h-4" />}
-              className="h-9 px-4 text-xs font-semibold"
             >
               {t('pengguna.tambahPertama')}
             </Button>
@@ -585,9 +610,7 @@ export const UsersPage: React.FC = () => {
           sekarang={sekarang}
           aksiTerkunci={aksiTerkunci}
           membukaKunciId={membukaKunciId}
-          mengubahStatusId={mengubahStatusId}
-          menghapusPenggunaId={menghapusPenggunaId}
-          aksi={{ openDetail, handleUnlock, handleStatus, handleDelete }}
+          aksi={{ openDetail, handleUnlock }}
         />
       )}
 
@@ -639,6 +662,13 @@ export const UsersPage: React.FC = () => {
         handleForceReset={handleForceReset}
         mencabutSesi={mencabutSesi}
         handleRevokeSessions={handleRevokeSessions}
+        sekarang={sekarang}
+        membukaKunciId={membukaKunciId}
+        handleUnlock={handleUnlock}
+        mengubahStatusId={mengubahStatusId}
+        handleStatus={handleStatus}
+        menghapusPenggunaId={menghapusPenggunaId}
+        handleDelete={handleDelete}
         teksGalat={teksGalat}
       />
     </div>

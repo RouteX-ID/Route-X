@@ -60,10 +60,3 @@ export const kelasSelKepalaPadatKanan = `${kelasSelKepalaPadat} text-right`;
 export const kelasAngka = 'text-right tabular-nums whitespace-nowrap';
 export const kelasBarisPadat =
   'hover:bg-bg-surface-2/50 cursor-pointer transition-colors focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent';
-
-// Alias transisi refaktor UI/UX: tabel Pengguna dan Log Audit belum
-// migrasi ke kelas padat (tahap Sistem); alias dihapus di tahap itu.
-export const kelasSelKepala =
-  'px-2.5 py-3 sm:px-4 text-label font-semibold text-text-muted uppercase tracking-wide';
-export const kelasSelKepalaKanan = `${kelasSelKepala} text-right`;
-export const kelasSelIsi = 'px-2.5 py-3 sm:px-4';

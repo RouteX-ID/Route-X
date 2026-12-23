@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal } from '../common/Modal';
+import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
 import { Save } from 'lucide-react';
@@ -18,18 +18,17 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
 }) => {
   const { t } = useBahasa();
   return (
-    <Modal
+    <Drawer
       isOpen={isOpen}
       onClose={onClose}
       title={t('pengaturan.tambahParameterRuntime')}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
+        <>
+          <Button variant="ghost" onClick={onClose}>
             {t('umum.batal')}
           </Button>
           <Button
             variant="primary"
-            size="sm"
             type="submit"
             form="create-setting-form"
             isLoading={isCreating}
@@ -37,7 +36,7 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
           >
             {t('pengaturan.simpanParameter')}
           </Button>
-        </div>
+        </>
       }
     >
       <form id="create-setting-form" noValidate onSubmit={onSubmit} className="space-y-4 text-xs">
@@ -102,6 +101,6 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
           )}
         </div>
       </form>
-    </Modal>
+    </Drawer>
   );
 };

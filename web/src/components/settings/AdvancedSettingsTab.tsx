@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
+import { Drawer } from '../common/Drawer';
 import {
   Sliders,
   Plus,
@@ -13,7 +14,7 @@ import {
 import { PenandaDataTerakhir } from '../common/PenandaDataTerakhir';
 import { GalatField } from '../common/GalatField';
 import type { AdvancedSettingsTabProps } from './types';
-import { isReservedSetting, labelSettingDikenal, tabTujuanSetting } from './utils';
+import { formatSettingValue, isReservedSetting, labelSettingDikenal, tabTujuanSetting } from './utils';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { localeAktif } from '../../lib/bahasa/inti';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -50,6 +51,17 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
     jumlah: customSettings.length,
   });
 
+  // Tahap 5 refaktor UI/UX: nilai disunting/dibaca di drawer, bukan di
+  // textarea yang mengembang di tiap baris. Baris menandai draf yang
+  // belum disimpan karena draf hidup di halaman induk dan bertahan
+  // walau drawer ditutup.
+  const [kunciTerbuka, setKunciTerbuka] = useState<string | null>(null);
+  const terbuka = settings.find((s) => s.key === kunciTerbuka) ?? null;
+  const terbukaTerkelola = terbuka !== null && isReservedSetting(terbuka.key);
+  const belumDisimpan = (s: { key: string; value: unknown }) =>
+    editValues[s.key] !== undefined && editValues[s.key] !== formatSettingValue(s.value);
+  const idGalat = (key: string) => `setting-nilai-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}-galat`;
+
   return (
     // Sisa W4-B03 (Tahap Redesain): daftar parameter adalah
     // permukaan formulir/set-row — dibatasi ±660px seperti
@@ -57,15 +69,13 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
     <div className="space-y-5 max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex flex-col sm:flex-row sm:items-start md:items-center justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
-          <Sliders className="w-4 h-4 text-text-muted shrink-0 mt-1" />
+          <Sliders className="w-4 h-4 text-text-muted shrink-0 mt-0.5" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
+              <h2 className="text-sm font-semibold text-text-primary">
                 {t('pengaturan.parameterRuntime')}
               </h2>
-              <span className="inline-flex items-center text-label font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
-                {t('pengaturan.catatanOperator')}
-              </span>
+              <Badge variant="neutral">{t('pengaturan.catatanOperator')}</Badge>
             </div>
           </div>
         </div>
@@ -76,7 +86,6 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
             onClick={onRefresh}
             isLoading={isLoading}
             icon={<RefreshCw className="w-3.5 h-3.5" />}
-            title={t('pengaturan.segarkanParameterRuntime')}
             className="flex-1 sm:flex-initial justify-center"
           >
             {t('umum.segarkan')}
@@ -159,10 +168,10 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
         ) : (
           <div className="py-8 text-center">
             <div className="max-w-md mx-auto space-y-3">
-              <Sliders className="w-5 h-5 text-accent-text mx-auto" />
+              <Sliders className="w-5 h-5 text-text-muted mx-auto" aria-hidden="true" />
               <div>
                 {/* B-865: judul blok keadaan di bawah judul tab (h2) = h3. */}
-                <h3 className="text-sm font-bold text-text-primary">{t('pengaturan.belumAdaParameterKustom')}</h3>
+                <h3 className="text-sm font-semibold text-text-primary">{t('pengaturan.belumAdaParameterKustom')}</h3>
                 <p className="text-xs text-text-muted mt-1 leading-relaxed">
                   {t('pengaturan.parameterKosongDeskripsi')}
                 </p>
@@ -180,138 +189,85 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
           </div>
         )
       ) : (
-        <div className="divide-y divide-border/60 border-t border-border/60">
+        <ul className="divide-y divide-border/60 border-t border-border/60">
           {customSettings.map((s) => (
-            <div key={s.key} className="py-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Sliders className="w-3.5 h-3.5 text-accent-text flex-shrink-0 mt-0.5" />
-                    <div className="min-w-0">
-                      {/* B-865: nama parameter langsung di bawah judul tab (h2) = h3. */}
-                      {/* B-964: kunci penuh pada title ELEMEN KUNCI (pola
-                          B-890) — nilai tampil penuh di textarea, tetapi
-                          kunci yang terpotong ini sebelumnya tak terbaca. */}
-                      <h3 className="text-sm font-bold text-text-primary font-mono truncate" title={s.key}>{s.key}</h3>
-                      {/* B-889: deskripsi kustom membungkus penuh (tanpa
-                          truncate), disamakan dengan deskripsi daftar
-                          terkelola di bawah. */}
-                      <span className="text-label text-text-muted block">
-                        {s.description || t('pengaturan.parameterRuntimeKustom')}
-                      </span>
-                    </div>
-                  </div>
-                  <Badge variant="neutral">{t('pengaturan.kustom')}</Badge>
-                </div>
-
-                <div className="mt-3">
-                  <textarea
-                    rows={3}
-                    aria-label={t('pengaturan.nilaiParameterAria', { kunci: s.key })}
-                    value={editValues[s.key] ?? ''}
-                    onChange={(e) => onEditChange(s.key, e.target.value)}
-                    aria-invalid={galatNilaiSetting?.key === s.key ? true : undefined}
-                    aria-describedby={
-                      galatNilaiSetting?.key === s.key
-                        ? `setting-nilai-${s.key.replace(/[^a-zA-Z0-9_-]/g, '-')}-galat`
-                        : undefined
-                    }
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary font-mono focus:outline-none focus:border-accent"
-                    placeholder={t('pengaturan.nilaiParameterPlaceholder')}
-                  />
-                  {galatNilaiSetting?.key === s.key && (
-                    <GalatField
-                      id={`setting-nilai-${s.key.replace(/[^a-zA-Z0-9_-]/g, '-')}-galat`}
-                      className="text-label text-status-error mt-1"
-                    >
-                      {galatNilaiSetting.pesan}
-                    </GalatField>
+            <li key={s.key} className="py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  {/* B-865: nama parameter langsung di bawah judul tab (h2) = h3. */}
+                  {/* B-964: kunci penuh pada title ELEMEN KUNCI (pola B-890);
+                      kunci dan nilai penuh juga tampil di drawer. */}
+                  <h3 className="text-xs font-semibold text-text-primary font-mono truncate min-w-0" title={s.key}>{s.key}</h3>
+                  {belumDisimpan(s) && (
+                    <Badge variant="warn" className="shrink-0">{t('pengaturan.belumDisimpan')}</Badge>
                   )}
                 </div>
+                {/* B-889: deskripsi kustom membungkus penuh (tanpa
+                    truncate), disamakan dengan daftar terkelola di bawah. */}
+                <span className="mt-0.5 text-label text-text-muted block">
+                  {s.description || t('pengaturan.parameterRuntimeKustom')}
+                </span>
               </div>
-
-              <div className="mt-3 flex items-center justify-between">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={basi}
-                  onClick={() => onDeleteSetting(s.key)}
-                  isLoading={deletingKey === s.key}
-                  icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}
-                  className="text-red-400 hover:text-red-300"
-                >
-                  {t('pengaturan.hapus')}
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={basi}
-                  onClick={() => onSaveSetting(s.key)}
-                  isLoading={savingKey === s.key}
-                  icon={<Save className="w-3.5 h-3.5" />}
-                >
-                  {t('pengaturan.simpanPerubahan')}
-                </Button>
-              </div>
-            </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setKunciTerbuka(s.key)}
+                aria-label={t('pengaturan.ubahParameterAria', { kunci: s.key })}
+                className="shrink-0"
+              >
+                {t('pengaturan.ubahParameter')}
+              </Button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       {/* Managed Subsystem Settings (CLI & System) */}
       {managedSettings.length > 0 && (
-        <div className="pt-6 border-t border-border/60 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              {/* B-865: judul seksi di bawah judul tab (h2) = h3. */}
-              <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                <Lock className="w-4 h-4 text-sky-400" />
-                {t('pengaturan.setelanTerkelolaJudul')}
-              </h3>
-            </div>
-            <Badge variant="info">
+        <div className="pt-5 border-t border-border/60 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            {/* B-865: judul seksi di bawah judul tab (h2) = h3. */}
+            <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+              <Lock className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+              {t('pengaturan.setelanTerkelolaJudul')}
+            </h3>
+            <Badge variant="neutral" className="shrink-0">
               {t('pengaturan.terkelolaJumlah', { jumlah: managedSettings.length })}
             </Badge>
           </div>
 
-          <div className="divide-y divide-border/60">
+          <ul className="divide-y divide-border/60 border-t border-border/60">
             {managedSettings.map((s) => {
-              const isCLI = s.key.startsWith('cli:config:');
+              const label = labelSettingDikenal(s.key);
               return (
-                <div key={s.key} className="py-4 flex flex-col justify-between space-y-3">
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-1.5">
-                      {/* B-865: nama item di bawah seksi h3 = h4. */}
-                      {/* B-964: kunci penuh pada title elemen kunci (pola B-890). */}
-                      <div className="min-w-0">
-                        {labelSettingDikenal(s.key) && (
-                          <span className="text-xs font-semibold text-text-primary block truncate">
-                            {labelSettingDikenal(s.key)}
-                          </span>
-                        )}
-                        <h4 className="text-xs font-bold text-text-primary font-mono truncate" title={s.key}>{s.key}</h4>
-                      </div>
-                      <Badge variant={isCLI ? 'neutral' : 'info'}>
-                        {isCLI ? t('pengaturan.integrasiCli') : t('pengaturan.sistem')}
-                      </Badge>
-                    </div>
-                    <p className="text-label text-text-muted mb-2">
-                      {s.description || t('pengaturan.konfigurasiSubsistemInternal')}
-                    </p>
-
-                    <pre className="p-2.5 rounded-lg bg-bg-base/80 text-label font-mono text-emerald-400/90 overflow-x-auto max-h-32 leading-relaxed whitespace-pre-wrap break-all">
-                      {editValues[s.key] || t('pengaturan.kosongNilai')}
-                    </pre>
+                <li key={s.key} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    {label && <span className="text-xs font-semibold text-text-primary block">{label}</span>}
+                    {/* B-865: nama item di bawah seksi h3 = h4. */}
+                    {/* B-964: kunci penuh pada title elemen kunci (pola B-890). */}
+                    <h4
+                      className={`font-mono truncate ${label ? 'text-label text-text-muted' : 'text-xs font-semibold text-text-primary'}`}
+                      title={s.key}
+                    >
+                      {s.key}
+                    </h4>
                   </div>
-
-                  <div className="pt-2 flex items-center justify-end">
-                    {isCLI ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setKunciTerbuka(s.key)}
+                      aria-label={t('pengaturan.lihatNilaiAria', { kunci: s.key })}
+                    >
+                      {t('pengaturan.lihatNilai')}
+                    </Button>
+                    {s.key.startsWith('cli:config:') ? (
                       // B-903: SATU elemen interaktif — tautan bergaya
                       // tombol (kelas varian secondary + ukuran sm
                       // primitif Button), bukan <a> membungkus <Button>.
                       <a
                         href="#/access/cli"
-                        className="relative inline-flex items-center justify-center gap-2 font-medium select-none rounded-button transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer bg-bg-surface-1 hover:bg-bg-surface-2 text-text-primary border border-border hover:border-border-hover shadow-sm text-xs px-3 py-1.5 min-h-[44px] sm:min-h-[30px]"
+                        className="relative inline-flex items-center justify-center gap-2 font-medium select-none rounded-button transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer bg-bg-surface-1 hover:bg-bg-surface-2 text-text-primary border border-border hover:border-border-hover shadow-sm text-xs px-3 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[30px]"
                       >
                         <span className="inline-flex shrink-0 items-center justify-center" aria-hidden="true">
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -334,12 +290,89 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                       </Button>
                     ) : null}
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       )}
+
+      <Drawer
+        isOpen={terbuka !== null}
+        onClose={() => setKunciTerbuka(null)}
+        title={
+          terbuka
+            ? terbukaTerkelola
+              ? labelSettingDikenal(terbuka.key) ?? t('pengaturan.setelanTerkelolaJudul')
+              : t('pengaturan.ubahParameterJudul')
+            : ''
+        }
+        lebar="lebar"
+        footer={
+          terbuka && !terbukaTerkelola ? (
+            <>
+              <Button
+                variant="danger"
+                disabled={basi}
+                onClick={() => onDeleteSetting(terbuka.key)}
+                isLoading={deletingKey === terbuka.key}
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+              >
+                {t('pengaturan.hapus')}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={basi}
+                onClick={() => onSaveSetting(terbuka.key)}
+                isLoading={savingKey === terbuka.key}
+                icon={<Save className="w-3.5 h-3.5" />}
+                className="ml-auto"
+              >
+                {t('pengaturan.simpanPerubahan')}
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {terbuka && (
+          <>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-xs">
+              <dt className="text-text-muted">{t('pengaturan.kunciLabel')}</dt>
+              <dd className="text-text-primary font-mono break-all">{terbuka.key}</dd>
+              <dt className="text-text-muted">{t('pengaturan.deskripsiLabel')}</dt>
+              <dd className="text-text-secondary">
+                {terbuka.description ||
+                  (terbukaTerkelola
+                    ? t('pengaturan.konfigurasiSubsistemInternal')
+                    : t('pengaturan.parameterRuntimeKustom'))}
+              </dd>
+            </dl>
+            {terbukaTerkelola ? (
+              <pre className="p-3 rounded-lg bg-bg-surface-2/50 border border-border/60 text-label font-mono text-text-secondary leading-relaxed whitespace-pre-wrap break-all">
+                {editValues[terbuka.key] || t('pengaturan.kosongNilai')}
+              </pre>
+            ) : (
+              <div>
+                <textarea
+                  rows={10}
+                  aria-label={t('pengaturan.nilaiParameterAria', { kunci: terbuka.key })}
+                  value={editValues[terbuka.key] ?? ''}
+                  onChange={(e) => onEditChange(terbuka.key, e.target.value)}
+                  aria-invalid={galatNilaiSetting?.key === terbuka.key ? true : undefined}
+                  aria-describedby={galatNilaiSetting?.key === terbuka.key ? idGalat(terbuka.key) : undefined}
+                  className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary font-mono focus:outline-none focus:border-accent"
+                  placeholder={t('pengaturan.nilaiParameterPlaceholder')}
+                />
+                {galatNilaiSetting?.key === terbuka.key && (
+                  <GalatField id={idGalat(terbuka.key)} className="text-label text-status-error mt-1">
+                    {galatNilaiSetting.pesan}
+                  </GalatField>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </Drawer>
     </div>
   );
 };

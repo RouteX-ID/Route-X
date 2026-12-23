@@ -249,9 +249,13 @@ describe('B-1208 — penjaga navigasi global: edit parameter runtime (catatan se
     await bukaPengaturan();
     fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
     await screen.findByText('Parameter Runtime');
+    // Tahap 5 Sistem: nilai disunting di drawer; draf bertahan sesudah ditutup.
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah parameter custom:timeout_threshold' }));
     const inputNilai = screen.getByDisplayValue('5000') as HTMLTextAreaElement;
     fireEvent.change(inputNilai, { target: { value: '6000' } });
     expect(inputNilai.value).toBe('6000');
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
+    expect(await screen.findByText('Belum disimpan')).toBeInTheDocument();
 
     klikSidebar('Dasbor');
 

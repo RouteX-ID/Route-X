@@ -72,6 +72,12 @@ const isiFormulir = (nama: string, url: string, rahasia: string) => {
   fireEvent.change(screen.getByLabelText(/^Rahasia/), { target: { value: rahasia } });
 };
 
+// Tahap 5 Sistem: Ubah tinggal di drawer detail webhook.
+const bukaDetail = async (indeks: number) => {
+  fireEvent.click((await screen.findAllByRole('button', { name: /^Detail webhook/ }))[indeks]);
+  await screen.findByRole('dialog');
+};
+
 const tutupDrawerKotor = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Ya, Buang Perubahan' }));
@@ -143,6 +149,7 @@ describe('Webhooks — reset formulir berpenjaga versi (B-1914)', () => {
     );
     renderHalaman();
 
+    await bukaDetail(0);
     fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     fireEvent.change(screen.getByLabelText(/^URL Endpoint/), {
       target: { value: 'https://example.com/a-baru' },
@@ -157,6 +164,7 @@ describe('Webhooks — reset formulir berpenjaga versi (B-1914)', () => {
     // Tutup drawer selagi PUT tertahan: membuka ulang ID yang
     // sama dari baris basi tidak boleh terjadi, Buat tetap bisa.
     await tutupDrawerKotor();
+    await bukaDetail(0);
     expect(screen.getByRole('button', { name: 'Ubah' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Buat Webhook' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
@@ -188,20 +196,22 @@ describe('Webhooks — reset formulir berpenjaga versi (B-1914)', () => {
     );
     renderHalaman();
 
-    const tombolUbahAwal = await screen.findAllByRole('button', { name: 'Ubah' });
-    fireEvent.click(tombolUbahAwal[0]);
+    await bukaDetail(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
     fireEvent.change(screen.getByLabelText(/^Nama/), { target: { value: 'Webhook A Baru' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate).toHaveBeenCalledWith(WH_A.id, expect.objectContaining({ name: 'Webhook A Baru' }));
 
     await tutupDrawerKotor();
-    const tombolUbah = screen.getAllByRole('button', { name: 'Ubah' });
-    expect(tombolUbah[0]).toBeDisabled();
-    expect(tombolUbah[1]).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Buat Webhook' })).toBeEnabled();
+    await bukaDetail(0);
+    expect(screen.getByRole('button', { name: 'Ubah' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
 
-    fireEvent.click(tombolUbah[1]);
+    await bukaDetail(1);
+    expect(screen.getByRole('button', { name: 'Ubah' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
     expect(await screen.findByLabelText(/^Nama/)).toHaveValue('Webhook B');
     fireEvent.change(screen.getByLabelText(/^Nama/), { target: { value: 'Draf B Baru' } });
 

@@ -99,32 +99,43 @@ describe('FE-27 — tombol Aktifkan hanya untuk akun disabled', () => {
     mockListAll.mockResolvedValue({ items: [TERKUNCI, NONAKTIF, AKTIF], terpotong: false });
   });
 
-  it('akun locked: Buka Kunci tampil, Aktifkan dan Nonaktifkan tidak', async () => {
+  // Tahap 5 Sistem: Aktifkan/Nonaktifkan tinggal di drawer Kelola; baris
+  // hanya memuat Kelola dan (untuk akun terkunci) Buka Kunci.
+  const bukaDrawer = async (email: string) => {
+    fireEvent.click(barisPengguna(email).getByRole('button', { name: 'Kelola' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Status Akun');
+    return within(dialog);
+  };
+
+  it('akun locked: Buka Kunci tampil di baris dan drawer, Aktifkan dan Nonaktifkan tidak', async () => {
     renderHalaman();
     await screen.findAllByText(TERKUNCI.email);
     const baris = barisPengguna(TERKUNCI.email);
     expect(baris.getByRole('button', { name: 'Buka Kunci' })).toBeInTheDocument();
-    expect(baris.queryByRole('button', { name: 'Aktifkan' })).toBeNull();
-    expect(baris.queryByRole('button', { name: 'Nonaktifkan' })).toBeNull();
-    // Kartu mobile (blok sm:hidden) untuk akun terkunci juga tidak
-    // boleh menampilkan Aktifkan — total tombol Aktifkan di halaman
-    // tepat 2, keduanya milik akun disabled (tabel desktop + kartu
-    // mobile). Kode lama menghasilkan 3 (kartu mobile terkunci ikut
-    // merender Aktifkan semu).
-    expect(screen.getAllByRole('button', { name: 'Aktifkan' })).toHaveLength(2);
+    const drawer = await bukaDrawer(TERKUNCI.email);
+    expect(drawer.getByRole('button', { name: 'Buka Kunci' })).toBeInTheDocument();
+    // Satu halaman utuh: tidak ada jalur Aktifkan semu di permukaan mana pun.
+    expect(screen.queryByRole('button', { name: 'Aktifkan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nonaktifkan' })).toBeNull();
   });
 
-  it('akun disabled: Aktifkan tampil; akun active: Nonaktifkan tampil', async () => {
+  it('akun disabled: Aktifkan tampil, Buka Kunci tidak', async () => {
     renderHalaman();
     await screen.findAllByText(NONAKTIF.email);
-    const barisNonaktif = barisPengguna(NONAKTIF.email);
-    expect(barisNonaktif.getByRole('button', { name: 'Aktifkan' })).toBeInTheDocument();
-    const barisAktif = barisPengguna(AKTIF.email);
-    expect(barisAktif.getByRole('button', { name: 'Nonaktifkan' })).toBeInTheDocument();
-    expect(barisAktif.queryByRole('button', { name: 'Aktifkan' })).toBeNull();
-    // Aktifkan akun disabled tampil di dua permukaan: tabel desktop
-    // + kartu mobile.
-    expect(screen.getAllByRole('button', { name: 'Aktifkan' })).toHaveLength(2);
+    expect(barisPengguna(NONAKTIF.email).queryByRole('button', { name: 'Buka Kunci' })).toBeNull();
+    const drawer = await bukaDrawer(NONAKTIF.email);
+    expect(drawer.getByRole('button', { name: 'Aktifkan' })).toBeInTheDocument();
+    expect(drawer.queryByRole('button', { name: 'Nonaktifkan' })).toBeNull();
+    expect(drawer.queryByRole('button', { name: 'Buka Kunci' })).toBeNull();
+  });
+
+  it('akun active: Nonaktifkan tampil, Aktifkan tidak', async () => {
+    renderHalaman();
+    await screen.findAllByText(AKTIF.email);
+    const drawer = await bukaDrawer(AKTIF.email);
+    expect(drawer.getByRole('button', { name: 'Nonaktifkan' })).toBeInTheDocument();
+    expect(drawer.queryByRole('button', { name: 'Aktifkan' })).toBeNull();
   });
 });
 

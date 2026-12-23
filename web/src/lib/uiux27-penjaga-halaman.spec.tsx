@@ -253,12 +253,13 @@ describe('B-1232 — draf Tambah Parameter (newSetting) terdaftar di penjaga glo
     await bukaPengaturan();
     await buatNewSettingKotor();
 
+    // Tahap 5 Sistem: formulir kini drawer, perilaku drafnya sama.
     // Modal ditutup lewat tombol X: onClose induk hanya menutup
     // modal dan TIDAK membersihkan newSetting — draf bertahan di
     // state induk (alasan B-1232 tanpa gerbang isCreateSettingOpen).
     // Klik Sidebar tidak dipakai selagi modal terbuka karena
     // FocusTrap modal menelan klik di luar modal.
-    fireEvent.click(screen.getByRole('button', { name: 'Tutup modal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: /Tambah Parameter Runtime/i })).toBeNull(),
     );

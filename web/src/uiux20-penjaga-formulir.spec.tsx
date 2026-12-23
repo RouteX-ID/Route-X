@@ -574,6 +574,8 @@ describe('B-1072 — Settings: dua klik hapus parameter dalam satu batch', () =>
     mockDeleteSetting.mockImplementation(() => d.promise);
     renderDenganQuery(<Settings />);
     fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan Lanjutan/ }));
+    // Tahap 5 Sistem: Hapus ada di drawer parameter.
+    fireEvent.click(await screen.findByRole('button', { name: /^Ubah parameter / }));
     const tombol = await screen.findByRole('button', { name: 'Hapus' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockDeleteSetting).toHaveBeenCalled());
@@ -595,11 +597,11 @@ describe('B-1072 — Users: dua klik hapus pengguna dalam satu batch', () => {
     mockUsersDelete.mockImplementation(() => d.promise);
     renderDenganQuery(<UsersPage />);
     await screen.findAllByText('aktif@routex.internal');
-    // Tabel desktop + kartu mobile sama-sama dirender: tiap akun punya
-    // 2 tombol Hapus; klik ganda diuji pada tombol pertama.
-    const tombol = screen.getAllByRole('button', {
+    // Tahap 5 Sistem: Hapus tinggal di drawer Kelola, bukan di baris.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
+    const tombol = await screen.findByRole('button', {
       name: 'Hapus pengguna aktif@routex.internal',
-    })[0];
+    });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockUsersDelete).toHaveBeenCalled());
     expect(mockUsersDelete).toHaveBeenCalledTimes(1);
@@ -607,6 +609,10 @@ describe('B-1072 — Users: dua klik hapus pengguna dalam satu batch', () => {
     await act(async () => {
       d.resolve({});
     });
+    // Hapus berhasil menutup drawer; akun lain tetap bisa dikelola.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await tombolAktifLagi('Kelola');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
     await tombolAktifLagi('Hapus pengguna aktif@routex.internal');
   });
 });
@@ -634,8 +640,11 @@ describe('B-1072 — Webhooks: dua klik hapus webhook dalam satu batch', () => {
     const d = tangguh<Record<string, never>>();
     mockWebhooksDelete.mockImplementation(() => d.promise);
     renderDenganQuery(<Webhooks />);
-    await screen.findByText('Hook Uji');
-    const tombol = screen.getByRole('button', { name: 'Hapus' });
+    // Tahap 5 Sistem: Hapus tinggal di drawer detail webhook.
+    const bukaDetail = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: 'Detail webhook Hook Uji' }));
+    await bukaDetail();
+    const tombol = await screen.findByRole('button', { name: 'Hapus' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockWebhooksDelete).toHaveBeenCalled());
     expect(mockWebhooksDelete).toHaveBeenCalledTimes(1);
@@ -643,6 +652,9 @@ describe('B-1072 — Webhooks: dua klik hapus webhook dalam satu batch', () => {
     await act(async () => {
       d.resolve({});
     });
+    // Hapus berhasil menutup drawernya.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await bukaDetail();
     await tombolAktifLagi('Hapus');
   });
 });

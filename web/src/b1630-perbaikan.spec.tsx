@@ -466,7 +466,10 @@ describe('B-1630 butir 5 — aria-label Segarkan Status Pencadangan', () => {
         backupError={null}
       />,
     );
-    const tombol = screen.getByTitle('Segarkan Status Pencadangan');
+    // Tahap 5 Sistem: title bawaan browser dibuang (nol kontrol
+    // bawaan browser); nama aksesibel penuhnya tetap dijaga.
+    const tombol = screen.getByRole('button', { name: 'Segarkan Status Pencadangan' });
     expect(tombol).toHaveAttribute('aria-label', 'Segarkan Status Pencadangan');
+    expect(tombol).not.toHaveAttribute('title');
   });
 });

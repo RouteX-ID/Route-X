@@ -379,7 +379,6 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
               size="md"
               onClick={muatSemua}
               isLoading={memuatApaPun}
-              title={t('observabilitas.muatUlangKesehatan')}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
             >
               {t('umum.segarkan')}

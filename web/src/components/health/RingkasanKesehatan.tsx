@@ -80,7 +80,7 @@ export const RingkasanKesehatan: React.FC<RingkasanKesehatanProps> = ({
         <span className={labelKelas}>{t('kesehatan.kpiStatus')}</span>
         <div className="mt-1.5 flex items-center gap-2 min-w-0 min-h-[24px] sm:min-h-[28px]">
           <span className={`w-2 h-2 rounded-full shrink-0 ${TITIK_RINGKASAN[ringkasan]}`} aria-hidden="true" />
-          <span className="text-base sm:text-lg leading-none font-semibold text-text-primary tracking-tight truncate">
+          <span className="text-base sm:text-lg leading-tight font-semibold text-text-primary tracking-tight truncate">
             {labelStatus}
           </span>
         </div>

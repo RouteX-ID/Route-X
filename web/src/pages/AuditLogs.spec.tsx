@@ -209,7 +209,7 @@ describe('AuditLogs — tombol detail kartu ponsel 44px (B-1863)', () => {
     mockAuditLogs.mockResolvedValue({ items: [ENTRI], next_cursor: undefined });
   });
 
-  it('kartu ponsel 44px + -my-3 + min-w-[44px]; tabel desktop tetap 28px', async () => {
+  it('kartu ponsel 44px + -my-3 + min-w-[44px]; tabel desktop 28px di pointer halus', async () => {
     renderHalaman();
     const tombol = await screen.findAllByRole('button', {
       name: 'Lihat detail catatan audit provider.create',
@@ -233,9 +233,11 @@ describe('AuditLogs — tombol detail kartu ponsel 44px (B-1863)', () => {
     expect(kelasPonsel).not.toContain('-my-3.5');
 
     const kelasDesktop = kelas(desktop as HTMLElement);
-    expect(kelasDesktop).toContain('min-h-[28px]');
+    // Tahap 5 Sistem: lantai 28px hanya sah untuk pointer halus; tablet
+    // sentuh selebar tabel tetap mendapat 44px (pola RequestTableRow).
+    expect(kelasDesktop).toContain('sm:pointer-fine:min-h-[28px]');
     expect(kelasDesktop).toContain('min-w-[28px]');
-    expect(kelasDesktop).not.toContain('min-h-[44px]');
+    expect(kelasDesktop).toContain('min-h-[44px]');
     expect(kelasDesktop).not.toContain('-my-3');
   });
 });

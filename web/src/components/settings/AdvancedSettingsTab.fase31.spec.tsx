@@ -32,6 +32,9 @@ describe('AdvancedSettingsTab — penanda data terakhir (B-668)', () => {
     render(<AdvancedSettingsTab {...propsDasar} gagalMuat={true} />);
     expect(screen.getByRole('status')).toHaveTextContent(/data terakhir yang berhasil dimuat/);
     // Baris lama tetap tampil (penanda mengaitkannya, bukan menyembunyikannya).
+    // Tahap 5 Sistem: nilainya dibuka di drawer.
+    expect(screen.getByRole('heading', { level: 3, name: 'uji.b668' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah parameter uji.b668' }));
     expect(screen.getByDisplayValue('nilai-lama-b668')).toBeInTheDocument();
   });
 
@@ -133,7 +136,7 @@ describe('AdvancedSettingsTab — kontrol Buka Integrasi CLI satu elemen (B-903)
     expect(tautan).toHaveClass('bg-bg-surface-1');
     expect(tautan).toHaveClass('rounded-button');
     expect(tautan).toHaveClass('min-h-[44px]');
-    expect(tautan).toHaveClass('sm:min-h-[30px]');
+    expect(tautan).toHaveClass('sm:pointer-fine:min-h-[30px]');
   });
 });
 
@@ -145,6 +148,7 @@ describe('AdvancedSettingsTab — kontrol Buka Integrasi CLI satu elemen (B-903)
 describe('AdvancedSettingsTab — nama aksesibel nilai parameter (B-907)', () => {
   it('textarea nilai bernama "Nilai parameter <kunci>"', () => {
     render(<AdvancedSettingsTab {...propsDasar} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah parameter uji.b668' }));
     const area = screen.getByLabelText('Nilai parameter uji.b668');
     expect(area.tagName).toBe('TEXTAREA');
     expect((area as HTMLTextAreaElement).value).toBe('nilai-lama-b668');
@@ -223,6 +227,9 @@ describe('AdvancedSettingsTab — kunci parameter ber-title penuh (B-964)', () =
     const judul = screen.getByRole('heading', { level: 3, name: KUNCI_KUSTOM_PANJANG });
     expect(judul).toHaveAttribute('title', KUNCI_KUSTOM_PANJANG);
     // Title TIDAK menempel pada textarea nilai:
+    fireEvent.click(
+      screen.getByRole('button', { name: `Ubah parameter ${KUNCI_KUSTOM_PANJANG}` }),
+    );
     expect(screen.getByDisplayValue('nilai-kustom-b964')).not.toHaveAttribute('title');
   });
 

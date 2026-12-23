@@ -4,10 +4,13 @@ import { Webhook, WebhookConfigDiscord, WebhookConfigTelegram, WebhookDelivery }
 import { EmptyState } from '../components/common/EmptyState';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { Tooltip } from '../components/common/Tooltip';
+import { Toggle } from '../components/common/Toggle';
+import { KpiStrip } from '../components/common/KpiStrip';
+import { SelKpi } from '../components/common/SelKpi';
+import { kelasPanelDaftar } from '../components/common/kelasDaftar';
 import { PageHeader } from '../components/common/PageHeader';
 import { DrawerFormWebhook } from '../components/webhooks/DrawerFormWebhook';
-import { Webhook as WebhookIcon, Plus, Trash2, Zap, Play, Pencil } from 'lucide-react';
+import { Webhook as WebhookIcon, Plus, RefreshCw, Trash2, Play, Pencil } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
@@ -29,7 +32,7 @@ import { DrawerPengiriman } from '../components/webhooks/DrawerPengiriman';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 export const Webhooks: React.FC = () => {
-  const { t } = useBahasa();
+  const { t, tJamak } = useBahasa();
   const { toast, confirmModal } = useToast();
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [loading, setLoading] = useState(true);
@@ -452,6 +455,31 @@ export const Webhooks: React.FC = () => {
   const urlBolehKosong =
     editingWebhook !== null && (newWebhook.kind === 'discord' || newWebhook.kind === 'slack');
 
+  // Objek terbaru dari daftar: selectedWebhook adalah potret saat drawer
+  // dibuka, sedangkan sakelar/ubah menyegarkan daftarnya.
+  const webhookTerbuka = selectedWebhook
+    ? webhooks.find((w) => w.id === selectedWebhook.id) ?? selectedWebhook
+    : null;
+
+  // Strip KPI hanya memakai daftar yang sudah tiba dan tidak galat;
+  // selain itu "—".
+  const terukur = webhooks.length > 0 && error == null;
+  const terakhirGagal = webhooks.filter(
+    (w) => w.last_delivery_status === 'failed' || w.last_delivery_status === 'abandoned',
+  ).length;
+
+  const teksTujuan = (wh: Webhook) => {
+    if ((wh.kind ?? 'generic') !== 'telegram') return wh.url_display ?? wh.url;
+    const chatId = ((wh.config ?? {}) as WebhookConfigTelegram).chat_id;
+    return chatId
+      ? t('webhook.telegramChat', { chatId: String(chatId) })
+      : t('webhook.telegramChatBelumDiatur');
+  };
+  const teksJumlahPeristiwa = (wh: Webhook) =>
+    wh.events.length === 0 || wh.events.includes('*')
+      ? t('webhook.semuaPeristiwa')
+      : tJamak('webhook.peristiwaSatu', 'webhook.peristiwaLain', wh.events.length);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -461,13 +489,41 @@ export const Webhooks: React.FC = () => {
           // kosong, CTA EmptyState "Buat Webhook Pertama" adalah
           // satu-satunya CTA primer; tombol header tampil lagi saat
           // ada isi atau muat gagal.
-          webhooks.length > 0 || (!loading && error != null) ? (
-            <Button variant="primary" size="sm" onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
-              {t('webhook.buat')}
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadWebhooks()}
+              isLoading={loading}
+              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              className="max-sm:flex-1 justify-center"
+            >
+              {t('umum.segarkan')}
             </Button>
-          ) : undefined
+            {webhooks.length > 0 || (!loading && error != null) ? (
+              <Button variant="primary" size="sm" onClick={openCreate} icon={<Plus className="w-4 h-4" />} className="max-sm:flex-1 justify-center">
+                {t('webhook.buat')}
+              </Button>
+            ) : null}
+          </>
         }
       />
+
+      {(webhooks.length > 0 || loading || error != null) && (
+        <KpiStrip data-testid="ringkasan-webhook" aria-busy={loading || undefined}>
+          <SelKpi label={t('webhook.kpiTotal')} nilai={terukur ? webhooks.length : null} />
+          <SelKpi label={t('webhook.kpiAktif')} nilai={terukur ? webhooks.filter((w) => w.enabled).length : null} />
+          <SelKpi
+            label={t('webhook.kpiTerakhirGagal')}
+            nilai={terukur ? terakhirGagal : null}
+            nada={terakhirGagal > 0 ? 'galat' : 'netral'}
+          />
+          <SelKpi
+            label={t('webhook.kpiBelumMengirim')}
+            nilai={terukur ? webhooks.filter((w) => !w.last_delivery_status).length : null}
+          />
+        </KpiStrip>
+      )}
 
       {/* B04: pola baku galat — QueryError sebaris + penanda data
           terakhir; daftar yang sudah termuat tetap tampil, bukan
@@ -476,15 +532,15 @@ export const Webhooks: React.FC = () => {
       {error != null && webhooks.length > 0 && <PenandaDataTerakhir />}
 
       {loading && webhooks.length === 0 ? (
-        <div className="space-y-4 animate-pulse" aria-hidden="true">
+        <div className={`${kelasPanelDaftar} animate-pulse`} aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex items-center gap-3">
+            <div key={i} className="p-3 sm:px-5 sm:py-4 flex items-center gap-3">
               <div className="space-y-2 flex-1">
                 <div className="h-4 bg-bg-surface-2 rounded w-1/4" />
                 <div className="h-3 bg-bg-surface-2 rounded w-1/2" />
               </div>
-              <div className="h-5 w-20 bg-bg-surface-2 rounded" />
-              <div className="h-8 w-28 bg-bg-surface-2 rounded" />
+              <div className="h-7 w-12 bg-bg-surface-2 rounded-full" />
+              <div className="h-8 w-16 bg-bg-surface-2 rounded" />
             </div>
           ))}
         </div>
@@ -507,108 +563,62 @@ export const Webhooks: React.FC = () => {
           }
         />
       ) : (
-        // B-1701 (aturan B-1631): kartu entitas mandiri = panel samar
-        // PER ENTITAS meniru ProviderCard — bukan lagi daftar datar
-        // berpembagi (divide-y/border-y).
-        <div className="space-y-4">
+        // Tahap 5 refaktor UI/UX: SATU panel berisi baris (dulu satu kartu
+        // per webhook). Baris memuat identitas, status terakhir, sakelar,
+        // dan pintu ke drawer; Ubah/Uji/Hapus serta riwayat ada di drawer.
+        <ul className={kelasPanelDaftar} data-testid="daftar-webhook">
           {webhooks.map((wh) => (
-            // B-1901: kartu BUKAN role=button — tombol bersarang di
-            // dalamnya (toggle/Ubah/Uji/Hapus) membuat nested-
-            // interactive. Riwayat dibuka tombol eksplisit di bawah.
-            <div
+            <li
               key={wh.id}
-              className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 group hover:bg-bg-surface-1/60 transition-colors"
+              data-testid={`webhook-${wh.id}`}
+              className="p-3 sm:px-5 sm:py-4 grid gap-x-6 gap-y-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] lg:items-center"
             >
-              <div className="flex justify-between items-start gap-2">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-text-primary flex flex-wrap items-center gap-2">
-                    {wh.name}
-                    {wh.enabled && <Badge variant="success">{t('umum.statusAktif')}</Badge>}
-                    {!wh.enabled && <Badge variant="warn">{t('umum.statusNonaktif')}</Badge>}
-                    <Badge variant="neutral">{t(LABEL_JENIS_WEBHOOK[wh.kind ?? 'generic'])}</Badge>
-                  </h3>
-                  <p className="text-label text-text-muted font-mono mt-1 break-all">
-                    {(wh.kind ?? 'generic') === 'telegram'
-                      ? (((wh.config ?? {}) as WebhookConfigTelegram).chat_id
-                        ? t('webhook.telegramChat', { chatId: String(((wh.config ?? {}) as WebhookConfigTelegram).chat_id) })
-                        : t('webhook.telegramChatBelumDiatur'))
-                      : (wh.url_display ?? wh.url)}
-                  </p>
-                </div>
-                <div className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleToggle(wh)}
-                    disabled={aksiTerkunci || togglingId === wh.id}
-                    className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-                    title={wh.enabled ? t('webhook.nonaktifkanAria') : t('webhook.aktifkanAria')}
-                    // PR-8 ronde 2 (Blacksmith P3): label stabil +
-                    // aria-pressed (PR8-5 Neon) — label aksi yang
-                    // berubah konflik dengan semantik toggle.
-                    aria-label={t('webhook.namaAria', { nama: wh.name })}
-                    aria-pressed={wh.enabled}
-                  >
-                    <Zap className={`w-4 h-4 ${wh.enabled ? 'text-green-400' : ''}`} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              
-              <div className="mt-1.5">
-                {wh.events.length > 0 ? (
-                  <span className="flex flex-wrap gap-1.5">
-                    {/* B-1700: `*` berarti semua event — tampilkan HANYA chip `*`,
-                        sembunyikan chip event individual yang redundan. */}
-                    {(wh.events.includes('*') ? ['*'] : wh.events).map((ev) => (
-                      <span
-                        key={ev}
-                        className="px-1.5 py-0.5 rounded-md bg-bg-surface-1 border border-border/50 font-mono text-label text-text-secondary"
-                      >
-                        {ev}
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  <span className="text-label text-text-muted">{t('webhook.semuaPeristiwa')}</span>
-                )}
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-text-primary leading-tight flex flex-wrap items-center gap-2">
+                  <span className="break-words min-w-0">{wh.name}</span>
+                  {wh.enabled && <Badge variant="success">{t('umum.statusAktif')}</Badge>}
+                  {!wh.enabled && <Badge variant="neutral">{t('umum.statusNonaktif')}</Badge>}
+                </h3>
+                <p className="mt-1 text-label text-text-muted font-mono break-all sm:truncate">{teksTujuan(wh)}</p>
               </div>
 
-              <div className="mt-3 flex flex-wrap justify-between items-center gap-2">
-                <div className="text-label text-text-muted flex items-center gap-2">
-                  {wh.last_delivery_at ? (
-                    <Tooltip content={t('webhook.waktuTooltip', { waktu: formatTanggalWaktu(wh.last_delivery_at) })} position="top">
-                      <span className="cursor-default">
-                        {t('webhook.terakhir', { status: wh.last_delivery_status ? labelStatusPengiriman(wh.last_delivery_status) : t('webhook.belumPernah') })}
-                      </span>
-                    </Tooltip>
-                  ) : (
-                    <span>
-                      {t('webhook.terakhir', { status: wh.last_delivery_status ? labelStatusPengiriman(wh.last_delivery_status) : t('webhook.belumPernah') })}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => openWebhookDeliveries(wh)}
-                    aria-label={t('webhook.riwayatAria', { nama: wh.name })}
-                  >
-                    {t('webhook.riwayat')}
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} disabled={aksiTerkunci || idSedangDisimpan === wh.id} icon={<Pencil className="w-3.5 h-3.5" />}>
-                    {t('webhook.ubah')}
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => handleTest(wh)} isLoading={testingId === wh.id} icon={<Play className="w-3.5 h-3.5" />}>
-                    {t('webhook.uji')}
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => handleDelete(wh)} disabled={aksiTerkunci || deletingWebhookId === wh.id} isLoading={deletingWebhookId === wh.id} icon={<Trash2 className="w-3.5 h-3.5" />}>
-                    {t('webhook.hapus')}
-                  </Button>
-                </div>
+              <div className="min-w-0 text-label">
+                <p className="text-text-secondary">
+                  <span>{t(LABEL_JENIS_WEBHOOK[wh.kind ?? 'generic'])}</span> · <span>{teksJumlahPeristiwa(wh)}</span>
+                </p>
+                <p
+                  className={`mt-1 ${
+                    wh.last_delivery_status === 'failed' || wh.last_delivery_status === 'abandoned'
+                      ? 'text-rose-400'
+                      : 'text-text-muted'
+                  }`}
+                >
+                  {t('webhook.terakhir', { status: wh.last_delivery_status ? labelStatusPengiriman(wh.last_delivery_status) : t('webhook.belumPernah') })}
+                  {wh.last_delivery_at ? ` · ${formatTanggalWaktu(wh.last_delivery_at)}` : ''}
+                </p>
               </div>
-            </div>
+
+              <div className="flex items-center justify-between lg:justify-end gap-3">
+                {/* Label stabil (PR8-5 Neon): keadaan dibaca dari
+                    aria-checked, bukan dari nama aksi yang berubah. */}
+                <Toggle
+                  checked={wh.enabled}
+                  onToggle={() => handleToggle(wh)}
+                  disabled={aksiTerkunci || togglingId === wh.id}
+                  ariaLabel={t('webhook.namaAria', { nama: wh.name })}
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openWebhookDeliveries(wh)}
+                  aria-label={t('webhook.bukaDetailAria', { nama: wh.name })}
+                >
+                  {t('umum.detail')}
+                </Button>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       <DrawerFormWebhook
@@ -633,8 +643,42 @@ export const Webhooks: React.FC = () => {
       />
 
       <DrawerPengiriman
-        selectedWebhook={selectedWebhook}
+        selectedWebhook={webhookTerbuka}
         setSelectedWebhook={setSelectedWebhook}
+        tujuan={webhookTerbuka ? teksTujuan(webhookTerbuka) : ''}
+        aksi={
+          webhookTerbuka && (
+            <>
+              {/* Ubah menutup drawer ini lebih dulu: formulirnya drawer
+                  sendiri, bukan lapisan kedua di atas riwayat. */}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (aksiTerkunci || idSedangDisimpan === webhookTerbuka.id) return;
+                  setSelectedWebhook(null);
+                  openEdit(webhookTerbuka);
+                }}
+                disabled={aksiTerkunci || idSedangDisimpan === webhookTerbuka.id}
+                icon={<Pencil className="w-3.5 h-3.5" />}
+              >
+                {t('webhook.ubah')}
+              </Button>
+              <Button variant="secondary" onClick={() => handleTest(webhookTerbuka)} isLoading={testingId === webhookTerbuka.id} icon={<Play className="w-3.5 h-3.5" />}>
+                {t('webhook.uji')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => handleDelete(webhookTerbuka)}
+                disabled={aksiTerkunci || deletingWebhookId === webhookTerbuka.id}
+                isLoading={deletingWebhookId === webhookTerbuka.id}
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+                className="ml-auto"
+              >
+                {t('webhook.hapus')}
+              </Button>
+            </>
+          )
+        }
         deliveries={deliveries}
         deliveriesLoading={deliveriesLoading}
         deliveriesError={deliveriesError}
