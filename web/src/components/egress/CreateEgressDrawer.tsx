@@ -49,7 +49,9 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
   // lama tidak menutup lapisan berikutnya dan finally-nya
   // tidak mematikan indikator sesi baru; toast +
   // rekonsiliasi mutasi terkirim tetap berjalan.
-  const generasiLapisan = useGenerasiLapisan(isOpen);
+  const generasiLapisan = useGenerasiLapisan(isOpen, null, () =>
+    setIsSubmitting(false),
+  );
   // B-1019: galat validasi klien per-field wajib (pola GalatField
   // B-812, sejajar CloudProvisionDrawer di folder yang sama) — dulu
   // form noValidate ini tanpa satu pun pemeriksaan, jadi submit

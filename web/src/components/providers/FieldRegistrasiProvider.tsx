@@ -6,6 +6,7 @@ import { GalatField } from '../common/GalatField';
 import type { KnownProviderPreset } from './ProviderIcons';
 import { slugNamaProvider, type GalatProviderBaru } from './providerMatching';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { useIdsPoolSedangDihapus } from '../../lib/pendingOperasiModul';
 
 // Field registrasi + egress + pengaturan lanjutan (B-1904 R7
 // CreateProviderModal tahap 3): JSX dipindah utuh dari
@@ -48,6 +49,7 @@ export type FieldRegistrasiProviderProps =
 
 export const FieldRegistrasiProvider: React.FC<FieldRegistrasiProviderProps> = (props) => {
   const { t } = useBahasa();
+  const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
 
   if (props.bagian === 'egress') {
     const { egressPools, selectedEgressPoolId, setSelectedEgressPoolId } = props;
@@ -70,6 +72,7 @@ export const FieldRegistrasiProvider: React.FC<FieldRegistrasiProviderProps> = (
             { value: '', label: t('penyedia.ikutiPenyediaLangsung'), description: t('penyedia.ikutiPenyediaDeskripsiModal') },
             ...egressPools.map((ep) => ({
               value: ep.id,
+                disabled: idsPoolSedangDihapus.has(ep.id),
               label: `${ep.name} (${ep.kind.toUpperCase()})`,
               description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
             })),

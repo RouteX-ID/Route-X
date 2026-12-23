@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { RoutingRule, Model, Provider } from '../../types';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
@@ -200,8 +200,18 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   // Sapuan ronde 5 temuan 4/6: generasi sesi drawer +
   // simpan atas aturan yang DELETE-nya berjalan
   // (registry modul) tidak diterbitkan.
-  const generasiLapisan = useGenerasiLapisan(isOpen, rule?.id ?? null);
+  const generasiLapisan = useGenerasiLapisan(isOpen, rule?.id ?? null, () =>
+    setIsSubmitting(false),
+  );
   const pendingHapus = usePendingOperasiModul();
+  // Ronde 6 temuan 2: dedup simpan aturan yang sama
+  // terpisah dari indikator sesi UI.
+  const kunciSimpanAturan = rule
+    ? kunciPendingOperasi('simpanAturan', identitasSesiKini(), rule.id)
+    : null;
+  const simpanAturanBerjalan =
+    kunciSimpanAturan !== null &&
+    pendingHapus.kunci.has(kunciSimpanAturan);
   const aturanSedangDihapus =
     rule != null &&
     turunkanIdsPendingOperasi(
@@ -210,8 +220,20 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       identitasSesiKini(),
     ).has(rule.id);
 
+  // Ronde 6 temuan 3: inisialisasi sesi edit terpisah
+  // dari pembaruan daftar referensi — reload Perutean
+  // sesudah hapus penyedia (array models baru, isi
+  // identik pun) tidak menginisialisasi ulang draf.
+  // Daftar models terbaru tetap dipakai opsi/validasi;
+  // penyaringan penyedia terhapus terpisah di atas.
+  const idDiinisialisasiRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!rule || !isOpen) return;
+    if (!rule || !isOpen) {
+      idDiinisialisasiRef.current = null;
+      return;
+    }
+    if (idDiinisialisasiRef.current === rule.id) return;
+    idDiinisialisasiRef.current = rule.id;
 
     // Sapuan review 6451829319: galat validasi upaya simpan
     // sebelumnya tidak ikut ke form yang baru diinisialisasi
@@ -362,11 +384,32 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isSubmitting) return;
+    if (isSubmitting || simpanAturanBerjalan) return;
     if (!rule) return;
     if (
       pendingOperasiBerjalan(
         kunciPendingOperasi('hapusAturan', identitasSesiKini(), rule.id),
+      )
+    ) {
+      return;
+    }
+    // Sapuan ronde 6 temuan 6: payload membawa ikatan
+    // penyedia tersimpan/terpilih — simpan yang
+    // menerbitkan ID penyedia yang DELETE-nya berjalan
+    // ditolak (mode combo melepas ikatan, dikecualikan).
+    const idIkatanPayload =
+      editMode !== 'model_only'
+        ? []
+        : providerDiubah
+          ? editTargetProviderId
+            ? [editTargetProviderId]
+            : []
+          : (rule.providers ?? []).map((rp) => rp.provider_id);
+    if (
+      idIkatanPayload.some((pid) =>
+        pendingOperasiBerjalan(
+          kunciPendingOperasi('hapusPenyedia', identitasSesiKini(), pid),
+        ),
       )
     ) {
       return;
@@ -574,7 +617,20 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         };
       }
 
-      await api.routing.update(rule.id, payload);
+      const kunciSimpan = kunciPendingOperasi(
+        'simpanAturan',
+        identitasSesiKini(),
+        rule.id,
+      );
+      if (!pendingHapus.mulai(kunciSimpan)) {
+        setIsSubmitting(false);
+        return;
+      }
+      try {
+        await api.routing.update(rule.id, payload);
+      } finally {
+        pendingHapus.selesai(kunciSimpan);
+      }
       const namaUpdate = (payload.name as string) || rule.name;
       toast.success(t('perutean.aturanDiperbaruiPesan', { nama: namaUpdate }), t('perutean.aturanDiperbaruiJudul'));
       onSuccess();
@@ -603,7 +659,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             form="edit-routing-rule-form"
             variant="primary"
             size="md"
-            isLoading={isSubmitting}
+            isLoading={isSubmitting || simpanAturanBerjalan}
             disabled={!!sumberGagal || aturanSedangDihapus}
             className="flex-1 sm:flex-initial"
           >

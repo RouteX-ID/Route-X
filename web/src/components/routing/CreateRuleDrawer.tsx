@@ -32,6 +32,11 @@ import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../../utils/error';
 import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+} from '../../lib/pendingOperasiModul';
 
 export interface CreateRuleDrawerProps {
   isOpen: boolean;
@@ -146,7 +151,9 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       : m,
   );
   // Sapuan ronde 5 temuan 4: generasi sesi drawer.
-  const generasiLapisan = useGenerasiLapisan(isOpen);
+  const generasiLapisan = useGenerasiLapisan(isOpen, null, () =>
+    setIsSubmitting(false),
+  );
 
   // Catatan PR #140: tidak ada filter per-mode atas kolomTakSah —
   // InputBilangan melaporkan sah saat dilepas (cleanup FE-21),
@@ -223,6 +230,22 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
         t('perutean.kolomAngkaTidakSah'),
         t('perutean.dataAturanTidakLengkap')
       );
+      return;
+    }
+    // Sapuan ronde 6 temuan 6: ikatan ke penyedia yang
+    // DELETE-nya berjalan tidak diterbitkan lewat
+    // select target drawer buat.
+    if (
+      mode === 'model_only' &&
+      targetProviderId &&
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusPenyedia',
+          identitasSesiKini(),
+          targetProviderId,
+        ),
+      )
+    ) {
       return;
     }
     setIsSubmitting(true);
@@ -341,10 +364,15 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       }
 
       await api.routing.create(payload);
-      resetForm();
       toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
       onSuccess();
-      if (generasiLapisan.masihAktif(generasi)) onClose();
+      // Ronde 6 temuan 4: seluruh perubahan lokal form
+      // masuk penjaga generasi — penyelesaian buat lama
+      // tidak mengosongkan draf drawer berikutnya.
+      if (generasiLapisan.masihAktif(generasi)) {
+        resetForm();
+        onClose();
+      }
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
     } finally {

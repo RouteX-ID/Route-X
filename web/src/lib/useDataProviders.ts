@@ -496,6 +496,9 @@ export function useDataProviders(opsi: {
         api.providers.syncModels(prov.id),
       );
       if (res === null) return;
+      // Sapuan ronde 6 temuan 5: hasil sinkron sesi lama
+      // tidak diumumkan/direkonsiliasi ke sesi pengganti.
+      if (identitasSesiKini() !== sesiAsal) return;
       // Bahasa dibaca SESUDAH await: bahasa bisa diganti dari tab
       // lain selagi sinkron berjalan — judul t() dan isi pesan
       // wajib satu bahasa (temuan Blacksmith ronde 2 PR #167).
@@ -514,6 +517,7 @@ export function useDataProviders(opsi: {
       // saat halaman terpasang, jadi tidak ada query ['models'] yang
       // perlu (atau bisa) diinvalidasi dari sini.
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsal) return;
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTarikModel', { pesan: errMsg }));
       // Sapuan review 6447791558: sinkron gagal bisa terapan

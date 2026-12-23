@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { identitasSesiKini } from './identitasSesi';
 
 // Review Blacksmith PR h-black01#1 ronde 4 temuan 4:
 // penjaga operasi berbayar/berbahaya yang hidup di state
@@ -45,7 +46,16 @@ export type JenisPendingOperasi =
   | 'hapusSesiOAuth'
   | 'hapusKredensial'
   | 'hapusAturan'
-  | 'hapusPool';
+  | 'hapusPool'
+  // Ronde 6 temuan 2: kunci operasi simpan per target —
+  // indikator UI sesi lapisan baru direset, tetapi simpan
+  // kedua atas target yang sama selagi simpan pertama
+  // berjalan tetap dideduplikasi registry ini.
+  | 'simpanPoolEgress'
+  | 'simpanAturan'
+  | 'simpanHarga'
+  | 'simpanKonfigurasiPenyedia'
+  | 'simpanSystemAsUser';
 
 const kunciBerjalan = new Set<string>();
 let snapshotBerjalan: ReadonlySet<string> = new Set();
@@ -159,6 +169,18 @@ export async function sinkronModelTerjaga<T>(
   } finally {
     selesaiPendingOperasi(k);
   }
+}
+
+// Sapuan ronde 6 temuan 6/7: ID pool egress yang
+// DELETE-nya sedang berjalan sesi kini — opsi select
+// pool di semua pintu dinonaktifkan dengannya.
+export function useIdsPoolSedangDihapus(): ReadonlySet<string> {
+  const { kunci } = usePendingOperasiModul();
+  return turunkanIdsPendingOperasi(
+    kunci,
+    'hapusPool',
+    identitasSesiKini(),
+  );
 }
 
 export function usePendingOperasiModul() {

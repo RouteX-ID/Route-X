@@ -63,7 +63,10 @@ import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../utils/error';
-import { versiPermintaanDaftarProviderKini } from '../lib/daftarProvider';
+import {
+  segarkanDaftarProvider,
+  versiPermintaanDaftarProviderKini,
+} from '../lib/daftarProvider';
 
 export { matchPresetForProvider, matchExistingProvider };
 
@@ -1204,6 +1207,12 @@ export const Providers: React.FC = () => {
     const generasiProbe = generasiKini(prov.id);
     try {
       const res = await api.providers.probe(prov.id);
+      // Ronde 6 temuan 5: hasil sesi lama tidak
+      // diumumkan (toast/hasil/refetch) ke sesi login
+      // pengganti; finally tetap melepas kunci asal.
+      // Remount sesi yang sama tetap menerima hasil
+      // berlabel lama di bawah.
+      if (identitasSesiKini() !== sesiAsalProbe) return;
       // Ronde 5 temuan 5: pemilik lepas (remount) sama
       // dengan konfigurasi berubah — hasil lama berlabel,
       // bukan bukti kesehatan konfigurasi kini halaman
@@ -1226,11 +1235,15 @@ export const Providers: React.FC = () => {
       // terverifikasi walau pool tidak berubah.
       if (terpasangRef.current) {
         await refetchProviders();
-      } else if (identitasSesiKini() === sesiAsalProbe) {
-        await penerimaRekonsiliasiAktif(sesiAsalProbe, prov.id)
-          ?.terimaHasilProbe();
+      } else {
+        // Ronde 6 temuan 9: penyegaran daftar adalah
+        // rekonsiliasi query global, bukan milik drawer
+        // terpilih — remount tanpa drawer A (atau drawer
+        // B) tetap menyegarkan status/latensi/ringkasan.
+        await segarkanDaftarProvider(queryClient);
       }
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsalProbe) return;
       const errMsg = pesanGalatMentah(err);
       const labelLama =
         !terpasangRef.current || generasiKini(prov.id) !== generasiProbe
@@ -1245,9 +1258,8 @@ export const Providers: React.FC = () => {
       // (alasan di jalur sukses di atas), bukan loadData().
       if (terpasangRef.current) {
         await refetchProviders();
-      } else if (identitasSesiKini() === sesiAsalProbe) {
-        await penerimaRekonsiliasiAktif(sesiAsalProbe, prov.id)
-          ?.terimaHasilProbe();
+      } else {
+        await segarkanDaftarProvider(queryClient);
       }
     } finally {
       // Hanya lepas kunci milik probe ini (sesi asal).
@@ -1494,6 +1506,9 @@ export const Providers: React.FC = () => {
         provId,
         modelMapping.upstream_model_name
       );
+      // Ronde 6 temuan 5: inferensi sesi lama tidak
+      // diumumkan/disimpan ke sesi login pengganti.
+      if (identitasSesiKini() !== sesiAsalUji) return;
       const isOk = res.status === 'healthy' || res.status === 'ok' || res.status === 'success';
       // Review 6452445830: konfigurasi berubah selagi inferensi
       // berjalan (mis. perubahan kredensial selesai di antaranya)
@@ -1524,6 +1539,7 @@ export const Providers: React.FC = () => {
         toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }) + labelLama);
       }
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsalUji) return;
       const errMsg = pesanGalatMentah(err);
       // Sapuan review 6453040817: jalur galat sama — hasil
       // konfigurasi lama disimpan berlabel di baris model,
@@ -1562,7 +1578,11 @@ export const Providers: React.FC = () => {
     if (
       pendingOperasiBerjalan(
         kunciPendingOperasi('hapusPenyedia', identitasSesiKini(), provId),
-      )
+      ) ||
+      (poolId !== null &&
+        pendingOperasiBerjalan(
+          kunciPendingOperasi('hapusPool', identitasSesiKini(), poolId),
+        ))
     ) {
       return;
     }

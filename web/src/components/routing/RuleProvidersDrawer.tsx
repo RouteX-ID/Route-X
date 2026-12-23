@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { RoutingRule, Model, Provider } from '../../types';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
@@ -143,8 +143,16 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
   // simpan lama tidak menutup drawer aturan berikutnya;
   // simpan atas aturan yang DELETE-nya berjalan
   // (registry modul, instance mana pun) tidak diterbitkan.
-  const generasiLapisan = useGenerasiLapisan(isOpen, rule?.id ?? null);
+  const generasiLapisan = useGenerasiLapisan(isOpen, rule?.id ?? null, () =>
+    setIsSubmitting(false),
+  );
   const pendingHapus = usePendingOperasiModul();
+  const kunciSimpanAturan = rule
+    ? kunciPendingOperasi('simpanAturan', identitasSesiKini(), rule.id)
+    : null;
+  const simpanAturanBerjalan =
+    kunciSimpanAturan !== null &&
+    pendingHapus.kunci.has(kunciSimpanAturan);
   const aturanSedangDihapus =
     rule != null &&
     turunkanIdsPendingOperasi(
@@ -153,8 +161,17 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
       identitasSesiKini(),
     ).has(rule.id);
 
+  // Sapuan ronde 6 temuan 3: inisialisasi per ID
+  // aturan — objek rule baru dari reload tidak
+  // menginisialisasi ulang draf bobot.
+  const idDiinisialisasiRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!rule || !isOpen) return;
+    if (!rule || !isOpen) {
+      idDiinisialisasiRef.current = null;
+      return;
+    }
+    if (idDiinisialisasiRef.current === rule.id) return;
+    idDiinisialisasiRef.current = rule.id;
     // Snapshot aturan bisa mendahului DELETE penyedia
     // yang sudah terkonfirmasi selagi drawer tertutup —
     // kandidat terhapus tidak dihidupkan lagi di draf.
@@ -196,8 +213,19 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
   const handleSaveProviders = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isSubmitting) return;
+    if (isSubmitting || simpanAturanBerjalan) return;
     if (!rule) return;
+    // Sapuan ronde 6 temuan 6: kandidat terpilih yang
+    // DELETE penyedianya berjalan tidak diterbitkan.
+    if (
+      ruleProviders.some((pid) =>
+        pendingOperasiBerjalan(
+          kunciPendingOperasi('hapusPenyedia', identitasSesiKini(), pid),
+        ),
+      )
+    ) {
+      return;
+    }
     if (
       pendingOperasiBerjalan(
         kunciPendingOperasi('hapusAturan', identitasSesiKini(), rule.id),
@@ -260,6 +288,12 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
         return;
       }
     }
+    const kunciSimpan = kunciPendingOperasi(
+      'simpanAturan',
+      identitasSesiKini(),
+      rule.id,
+    );
+    if (!pendingHapus.mulai(kunciSimpan)) return;
     setIsSubmitting(true);
     const generasi = generasiLapisan.tangkap();
     try {
@@ -279,6 +313,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     } catch (err: unknown) {
       toast.error(t('perutean.gagalSimpanPenyedia', { pesan: getErrorMessage(err) }));
     } finally {
+      pendingHapus.selesai(kunciSimpan);
       if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
@@ -322,7 +357,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
             form="providers-routing-rule-form"
             variant="primary"
             size="md"
-            isLoading={isSubmitting}
+            isLoading={isSubmitting || simpanAturanBerjalan}
             disabled={!!sumberGagal || aturanSedangDihapus}
             className="flex-1 sm:flex-initial"
           >

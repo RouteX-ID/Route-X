@@ -11,6 +11,12 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
 import type { FieldProviderTermutasi } from './types';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  useIdsPoolSedangDihapus,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 
 export interface SettingsTabProps {
   selectedProvider: Provider | null;
@@ -111,6 +117,32 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     targetSebelumnyaRef.current = selectedProvider?.id;
     generasiTargetRef.current += 1;
   }
+  // Sapuan ronde 6 temuan 2: indikator simpan penyedia
+  // baru tidak mewarisi simpan penyedia lama (finally
+  // lama terjaga generasi); dedup target yang sama
+  // hidup di registry pending modul di bawah.
+  const pendingSimpan = usePendingOperasiModul();
+  const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
+  const kunciSimpanKonfigurasi = selectedProvider
+    ? kunciPendingOperasi(
+        'simpanKonfigurasiPenyedia',
+        identitasSesiKini(),
+        selectedProvider.id,
+      )
+    : null;
+  const simpanKonfigurasiBerjalan =
+    kunciSimpanKonfigurasi !== null &&
+    pendingSimpan.kunci.has(kunciSimpanKonfigurasi);
+  const kunciSystemAsUser = selectedProvider
+    ? kunciPendingOperasi(
+        'simpanSystemAsUser',
+        identitasSesiKini(),
+        selectedProvider.id,
+      )
+    : null;
+  const systemAsUserBerjalan =
+    kunciSystemAsUser !== null &&
+    pendingSimpan.kunci.has(kunciSystemAsUser);
   // B-1267: sakelar mitigasi Antigravity adalah TULIS LANGSUNG
   // (providers.update seketika), sejajar kartu jalur egress di bawah —
   // bukan bagian form konfigurasi, karena form itu hanya tampil untuk
@@ -173,13 +205,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       setGalatNamaTampilan(null);
       setGalatBaseUrl(null);
       setGalatSimpan(null);
+      setIsSavingConfig(false);
+      setMenyimpanSystemAsUser(false);
     }
   }, [selectedProvider]);
 
   const handleSaveConfig = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isSavingConfig) return;
+    if (isSavingConfig || simpanKonfigurasiBerjalan) return;
     if (!selectedProvider) return;
     if (sedangDihapus) return;
 
@@ -218,11 +252,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       return;
     }
 
+    const provId = selectedProvider.id;
+    const kunciSimpan = kunciPendingOperasi(
+      'simpanKonfigurasiPenyedia',
+      identitasSesiKini(),
+      provId,
+    );
+    if (!pendingSimpan.mulai(kunciSimpan)) return;
     setIsSavingConfig(true);
     const generasi = generasiTargetRef.current;
-    const provId = selectedProvider.id;
     try {
       await api.providers.update(provId, configForm);
+      // Kunci dedup hanya selama PUT terbang — simpan
+      // ulang sah selagi GET konfirmasi sesudahnya
+      // tertahan (overlay ronde 1), indikator lokal
+      // instance ini tetap berjalan sampai finally.
+      pendingSimpan.selesai(kunciSimpan);
       // Hanya field form ini yang termutasi — digabung induk ke
       // state terbaru; membuka ulang drawer dari snapshot lama
       // (perilaku lama) menimpa field bersamaan dan memuat ulang
@@ -252,6 +297,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // tampil sebagai bukti endpoint kini. Nilai yang
       // memang sama tidak menggugurkan bukti:
       // catatPerubahanKonfigurasi membandingkan sidiknya.
+      pendingSimpan.selesai(kunciSimpan);
       if (galatTanpaPerubahan(err)) {
         onSidikKonfigurasiBerubah?.(provId, { ...configForm });
         await refetchProviders?.();
@@ -264,18 +310,33 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       if (generasiTargetRef.current === generasi) setGalatSimpan(errMsg);
       toast.error(t('penyedia.gagalSimpanKonfigurasi', { pesan: errMsg }));
     } finally {
+      pendingSimpan.selesai(kunciSimpan);
       if (generasiTargetRef.current === generasi) setIsSavingConfig(false);
     }
   };
 
   const handleToggleSystemAsUser = async () => {
-    if (!selectedProvider || menyimpanSystemAsUser || sedangDihapus) return;
+    if (
+      !selectedProvider ||
+      menyimpanSystemAsUser ||
+      systemAsUserBerjalan ||
+      sedangDihapus
+    ) {
+      return;
+    }
     const berikut = !(selectedProvider.system_as_user ?? false);
     const provId = selectedProvider.id;
+    const kunciSimpan = kunciPendingOperasi(
+      'simpanSystemAsUser',
+      identitasSesiKini(),
+      provId,
+    );
+    if (!pendingSimpan.mulai(kunciSimpan)) return;
     const generasi = generasiTargetRef.current;
     setMenyimpanSystemAsUser(true);
     try {
       await api.providers.update(provId, { system_as_user: berikut });
+      pendingSimpan.selesai(kunciSimpan);
       onSidikKonfigurasiBerubah?.(provId, { system_as_user: berikut });
       toast.success(
         berikut
@@ -294,6 +355,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // segarkan daftar penyedia saja; klik berikutnya lalu
       // mengirim nilai lawan yang benar, bukan mengulang
       // nilai yang sama. Galat ambigu tetap rekonsiliasi.
+      pendingSimpan.selesai(kunciSimpan);
       if (galatTanpaPerubahan(err)) {
         onSidikKonfigurasiBerubah?.(provId, {
           system_as_user: berikut,
@@ -305,6 +367,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahMitigasi', { pesan: errMsg }));
     } finally {
+      pendingSimpan.selesai(kunciSimpan);
       if (generasiTargetRef.current === generasi) {
         setMenyimpanSystemAsUser(false);
       }
@@ -406,7 +469,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </GalatField>
           )}
           <div className="flex justify-end pt-1">
-            <Button type="submit" variant="primary" size="sm" isLoading={isSavingConfig} disabled={sedangDihapus} icon={<Check className="w-3.5 h-3.5" />}>
+            <Button type="submit" variant="primary" size="sm" isLoading={isSavingConfig || simpanKonfigurasiBerjalan} disabled={sedangDihapus} icon={<Check className="w-3.5 h-3.5" />}>
               {t('penyedia.simpanKonfigurasi')}
             </Button>
           </div>
@@ -426,7 +489,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <Toggle
               checked={selectedProvider.system_as_user ?? false}
               onToggle={handleToggleSystemAsUser}
-              disabled={menyimpanSystemAsUser || sedangDihapus}
+              disabled={menyimpanSystemAsUser || systemAsUserBerjalan || sedangDihapus}
               ariaLabel={t('penyedia.systemPromptAria')}
             />
           </div>
@@ -486,27 +549,28 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </div>
           {egressPools.map((pool) => {
             const isSelected = selectedProvider?.egress_pool_id === pool.id;
+            const poolSedangDihapus = idsPoolSedangDihapus.has(pool.id);
             return (
               <div
                 key={pool.id}
                 role="button"
-                tabIndex={poolsTerkunci || sedangDihapus ? -1 : 0}
+                tabIndex={poolsTerkunci || sedangDihapus || poolSedangDihapus ? -1 : 0}
                 aria-pressed={isSelected}
                 onClick={() => {
-                  if (!poolsTerkunci && !presetSedangDipilih && !sedangDihapus) void handleSelectProxyPreset(pool.id, pool.name);
+                  if (!poolsTerkunci && !presetSedangDipilih && !sedangDihapus && !poolSedangDihapus) void handleSelectProxyPreset(pool.id, pool.name);
                 }}
                 onKeyDown={(e) => {
                   // B-879: jalur keyboard memanggil handler yang sama
                   // persis dengan klik; ubin terkunci tetap diam.
                   // B-987: ubin yang sedang memilih preset juga diam —
                   // Enter/Spasi tidak boleh mengirim PUT kedua.
-                  if (poolsTerkunci || presetSedangDipilih || sedangDihapus) return;
+                  if (poolsTerkunci || presetSedangDipilih || sedangDihapus || poolSedangDihapus) return;
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     void handleSelectProxyPreset(pool.id, pool.name);
                   }
                 }}
-                aria-disabled={poolsTerkunci || presetSedangDipilih || sedangDihapus || undefined}
+                aria-disabled={poolsTerkunci || presetSedangDipilih || sedangDihapus || poolSedangDihapus || undefined}
                 className={`p-3 min-h-[44px] rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   poolsTerkunci
                     ? 'cursor-not-allowed'

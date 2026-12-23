@@ -9,6 +9,12 @@ import { formatUSD } from '../../utils/money';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -131,7 +137,40 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   // lama tidak menutup lapisan berikutnya dan finally-nya
   // tidak mematikan indikator sesi baru; toast +
   // rekonsiliasi mutasi terkirim tetap berjalan.
-  const generasiLapisan = useGenerasiLapisan(mapping != null, mappingId);
+  const generasiLapisan = useGenerasiLapisan(mapping != null, mappingId, () =>
+    setMenyimpan(false),
+  );
+  // Ronde 6 temuan 2+6: dedup simpan harga pemetaan
+  // yang sama + penjaga DELETE penyedia/pemetaan di
+  // pemilik mutasi (pintu katalog maupun tab Model).
+  // Hook sebelum early return mapping null di bawah.
+  const pendingOperasi = usePendingOperasiModul();
+  const sesiKini = identitasSesiKini();
+  const kunciHapusHarga = mapping
+    ? [
+        kunciPendingOperasi('hapusPenyedia', sesiKini, mapping.provider_id),
+        kunciPendingOperasi(
+          'hapusPemetaan',
+          sesiKini,
+          mapping.provider_id,
+          mapping.id,
+        ),
+      ]
+    : [];
+  const targetHargaSedangDihapus = kunciHapusHarga.some((k) =>
+    pendingOperasi.kunci.has(k),
+  );
+  const kunciSimpanHarga = mapping
+    ? kunciPendingOperasi(
+        'simpanHarga',
+        sesiKini,
+        mapping.provider_id,
+        mapping.id,
+      )
+    : null;
+  const simpanHargaBerjalan =
+    kunciSimpanHarga !== null &&
+    pendingOperasi.kunci.has(kunciSimpanHarga);
 
   // Sapuan ronde 3 temuan 4: DELETE pemetaan yang
   // terkonfirmasi sukses (dari instance halaman lama
@@ -222,12 +261,20 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 — submit kedua saat
     // setPrice pertama masih berjalan tidak boleh memasang harga lagi.
-    if (menyimpan) return;
+    if (menyimpan || simpanHargaBerjalan) return;
+    if (kunciHapusHarga.some((k) => pendingOperasiBerjalan(k))) return;
     if (!input.trim() || !output.trim()) {
       setGalatForm({ kunci: 'penyedia.hargaWajib' });
       setGalatValidasiHarga(true);
       return;
     }
+    const kunciSimpan = kunciPendingOperasi(
+      'simpanHarga',
+      identitasSesiKini(),
+      mapping.provider_id,
+      mapping.id,
+    );
+    if (!pendingOperasi.mulai(kunciSimpan)) return;
     setMenyimpan(true);
     const generasi = generasiLapisan.tangkap();
     setGalatForm(null);
@@ -242,6 +289,8 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         // cached yang absen/kosong sebagai "ikuti harga input".
         ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
       });
+      // Kunci dedup hanya selama POST harga terbang.
+      pendingOperasi.selesai(kunciSimpan);
       toast.success(t('penyedia.hargaDiperbaruiPesan', { nama: mapping.upstream_model_name }), t('penyedia.hargaDiperbarui'));
       const masihSama =
         generasiLapisan.masihAktif(generasi) &&
@@ -277,6 +326,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
       if (mappingIdRef.current === mapping.id) await muat();
     } finally {
+      pendingOperasi.selesai(kunciSimpan);
       if (generasiLapisan.masihAktif(generasi)) setMenyimpan(false);
     }
   };
@@ -422,7 +472,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   {'kunci' in galatForm ? t(galatForm.kunci) : galatForm.teks}
                 </GalatField>
               )}
-              <Button type="submit" variant="primary" size="sm" isLoading={menyimpan}>
+              <Button type="submit" variant="primary" size="sm" isLoading={menyimpan || simpanHargaBerjalan} disabled={targetHargaSedangDihapus}>
                 {t('penyedia.pasangHarga')}
               </Button>
               <p className="text-label text-text-muted">

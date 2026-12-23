@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -10,6 +10,12 @@ import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useGenerasiLapisan } from '../../lib/useGenerasiLapisan';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 import type { EgressPool } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
@@ -56,7 +62,24 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
   // lama tidak menutup lapisan berikutnya dan finally-nya
   // tidak mematikan indikator sesi baru; toast +
   // rekonsiliasi mutasi terkirim tetap berjalan.
-  const generasiLapisan = useGenerasiLapisan(isDrawerOpen, pool?.id);
+  const generasiLapisan = useGenerasiLapisan(
+    isDrawerOpen,
+    pool?.id,
+    () => setIsSubmitting(false),
+  );
+  // Ronde 6 temuan 2: dedup simpan pool yang sama
+  // terpisah dari indikator sesi UI di atas.
+  const pendingSimpan = usePendingOperasiModul();
+  const kunciSimpanPool = pool
+    ? kunciPendingOperasi('simpanPoolEgress', identitasSesiKini(), pool.id)
+    : null;
+  const simpanPoolBerjalan =
+    kunciSimpanPool !== null && pendingSimpan.kunci.has(kunciSimpanPool);
+  const poolSedangDihapus =
+    pool != null &&
+    pendingSimpan.kunci.has(
+      kunciPendingOperasi('hapusPool', identitasSesiKini(), pool.id),
+    );
   // B-1019: galat validasi klien Nama Pool (satu-satunya field wajib
   // di drawer edit; URL proxy opsional-oleh-rancangan — kosong
   // berarti tidak mengubah URL saat ini). Pola GalatField B-812.
@@ -67,8 +90,19 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
   // keadaan kotor untuk penjaga tutup di bawah.
   const [potretAwal, setPotretAwal] = useState<EditEgressFormData>(INITIAL_EDIT_FORM);
 
+  // Sapuan ronde 6 temuan 3: inisialisasi sesi edit
+  // per ID pool — objek pool baru dari reload daftar
+  // (isi identik pun) tidak menginisialisasi ulang
+  // draf yang sedang diedit.
+  const idDiinisialisasiRef = useRef<string | null>(null);
   useEffect(() => {
-    if (pool) {
+    if (!pool || !isDrawerOpen) {
+      idDiinisialisasiRef.current = null;
+      return;
+    }
+    if (idDiinisialisasiRef.current === pool.id) return;
+    idDiinisialisasiRef.current = pool.id;
+    {
       const awal: EditEgressFormData = {
         name: pool.name,
         description: pool.description || '',
@@ -87,13 +121,22 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       setShowProxyUrl(false);
       setGalatNama(false);
     }
-  }, [pool]);
+  }, [pool, isDrawerOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isSubmitting) return;
+    if (isSubmitting || simpanPoolBerjalan) return;
     if (!pool) return;
+    // Sapuan ronde 6 temuan 6: edit pool yang DELETE-nya
+    // berjalan (instance mana pun) tidak diterbitkan.
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusPool', identitasSesiKini(), pool.id),
+      )
+    ) {
+      return;
+    }
 
     // B-1019: nama kosong/putih tidak boleh memanggil API.
     if (!editForm.name.trim()) {
@@ -111,6 +154,12 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     const formKotorSaatSubmit =
       JSON.stringify(editForm) !== JSON.stringify(potretAwal);
 
+    const kunciSimpan = kunciPendingOperasi(
+      'simpanPoolEgress',
+      identitasSesiKini(),
+      pool.id,
+    );
+    if (!pendingSimpan.mulai(kunciSimpan)) return;
     setIsSubmitting(true);
     const generasi = generasiLapisan.tangkap();
     try {
@@ -152,6 +201,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
         onSuccess();
       }
     } finally {
+      pendingSimpan.selesai(kunciSimpan);
       if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };
@@ -175,10 +225,10 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       title={t('egress.ubahPoolJudul')}
       footer={
         <>
-          <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>
+          <Button variant="ghost" onClick={handleClose} disabled={isSubmitting || simpanPoolBerjalan}>
             {t('umum.batal')}
           </Button>
-          <Button variant="primary" type="submit" form="edit-egress-form" isLoading={isSubmitting}>
+          <Button variant="primary" type="submit" form="edit-egress-form" isLoading={isSubmitting || simpanPoolBerjalan} disabled={poolSedangDihapus}>
             {t('egress.simpanPerubahan')}
           </Button>
         </>

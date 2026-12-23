@@ -11,6 +11,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { useIdsPoolSedangDihapus } from '../../lib/pendingOperasiModul';
 
 // B-1904 R7 CredentialsTab tahap 3: pool kredensial standar
 // (non-OAuth/kunci API reguler) diekstrak dari CredentialsTab.tsx —
@@ -61,6 +62,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
   handleUpdateAccountEgress,
 }) => {
   const { t, tJamak } = useBahasa();
+  const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
   return (
     <>
       {/* POOL 2: Kredensial Standar (Non-OAuth atau Kunci API Reguler) */}
@@ -170,6 +172,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                       { value: '', label: t('penyedia.ikutiPenyediaLangsung') },
                       ...egressPools.map((ep) => ({
                         value: ep.id,
+                        disabled: idsPoolSedangDihapus.has(ep.id),
                         label: `${ep.name} (${ep.kind.toUpperCase()})`,
                         description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
                       })),

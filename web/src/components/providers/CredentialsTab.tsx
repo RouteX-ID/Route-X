@@ -862,7 +862,17 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));
   };
 
+  // Ronde 6 temuan 11: generasi form inline — pembukaan
+  // lewat resetInlineForm menaikkan generasi, sehingga
+  // penyelesaian POST lama tidak menutup/mengosongkan
+  // draf form berikutnya dan finally-nya tidak
+  // mematikan indikator simpan draf itu. Reset juga
+  // melepas indikator sesi lama agar form baru bisa
+  // disimpan selagi POST lama berjalan.
+  const generasiInlineRef = useRef(0);
   const resetInlineForm = () => {
+    generasiInlineRef.current += 1;
+    setIsSavingKey(false);
     setGalatSecret(false);
     // B-1915: visibilitas kunci ikut direset — tanpa ini, sesudah
     // Tampilkan lalu Batal, pembukaan berikutnya mengetik kunci
@@ -934,7 +944,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       ) ||
       (sesiPemilikDariPemrakarsa != null &&
         sesiSedangDihapus(sesiPemilikDariPemrakarsa)) ||
-      penyediaSedangDihapus()
+      penyediaSedangDihapus() ||
+      // Sapuan ronde 6 temuan 6/8: memilih pool yang
+      // DELETE-nya berjalan tidak masuk antrean PUT.
+      (poolId !== null &&
+        pendingOperasiBerjalan(
+          kunciPendingOperasi('hapusPool', identitasSesiKini(), poolId),
+        ))
     ) {
       return;
     }
@@ -1180,6 +1196,44 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // kuota sesi pemilik untuk PUT yang sudah dicoba itu.
     let putBelumDiinvalidasiKuota = false;
     let perluRekonsiliasiAkhir = false;
+    // Ronde 6 temuan 8: pilihan antrean yang batal
+    // karena DELETE targetnya mulai sesudah pilihan
+    // masuk antrean — tanpa PUT lanjutan dan tanpa
+    // toast sukses palsu pilihan itu.
+    let batalKarenaHapus = false;
+    const targetSedangDihapus = (poolTarget: string | null) =>
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusKredensial',
+          rantai.sesiPemrakarsa,
+          provId,
+          credId,
+        ),
+      ) ||
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusPenyedia',
+          rantai.sesiPemrakarsa,
+          provId,
+        ),
+      ) ||
+      (rantai.sesiPemilikId !== null &&
+        pendingOperasiBerjalan(
+          kunciPendingOperasi(
+            'hapusSesiOAuth',
+            rantai.sesiPemrakarsa,
+            provId,
+            rantai.sesiPemilikId,
+          ),
+        )) ||
+      (poolTarget !== null &&
+        pendingOperasiBerjalan(
+          kunciPendingOperasi(
+            'hapusPool',
+            rantai.sesiPemrakarsa,
+            poolTarget,
+          ),
+        ));
     // Review 6466024730: PUT yang sempat tertunda/mengantre
     // (rantai penerus menunggu pendahulunya, pilihan antrean
     // di belakang PUT/rekonsiliasi/verifikasi, retry dan
@@ -1520,6 +1574,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               // sesudah cek ulang sesi di atas, tetapi akhir
               // rantai dilaporkan sebagai teramati, bukan
               // sukses tulis pilihan ini.
+              if (targetSedangDihapus(target)) {
+                batalKarenaHapus = true;
+                perluRekonsiliasiAkhir = true;
+                berhenti = true;
+                break;
+              }
               galatTerakhir = null;
               cocokTeramatiTanpaPut = true;
               perluRekonsiliasiAkhir = true;
@@ -1595,6 +1655,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               }
               if (rantai.generasi !== generasiTarget) continue;
             }
+          }
+          // Ronde 6 temuan 8: periksa registry DELETE
+          // sekali lagi tepat sebelum dispatch, tanpa
+          // await di antara pemeriksaan dan pengiriman —
+          // penjaga saat pilihan masuk antrean tidak
+          // mencakup DELETE yang mulai selagi PUT
+          // pertama/pemeriksaan awal tertahan.
+          if (targetSedangDihapus(target)) {
+            batalKarenaHapus = true;
+            perluRekonsiliasiAkhir = true;
+            berhenti = true;
+            break;
           }
           rantai.fase = 'put';
           rantai.putSedangTerbang = true;
@@ -1783,6 +1855,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           // teramati dilaporkan apa adanya, bukan sukses
           // tulis. Galat percobaan sebelumnya tetap
           // dibersihkan sesudah cek ulang sesi di atas.
+          if (targetSedangDihapus(target)) {
+            batalKarenaHapus = true;
+            perluRekonsiliasiAkhir = true;
+            break;
+          }
           galatTerakhir = null;
           cocokTeramatiTanpaPut = true;
           break;
@@ -1901,7 +1978,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // preflight sesi (pergantian sesi dari tab lain yang
     // baru diketahui lewat /me) sama: tanpa toast
     // sukses/gagal palsu di sesi pengganti.
-    if (rantai.dibatalkanSesi) return;
+    if (rantai.dibatalkanSesi || batalKarenaHapus) return;
     if (verifikasiSesiGagal) {
       // Review 6467147286: kegagalan verifikasi sesi transien
       // diumumkan jujur ke operator pemrakarsa (pola toast
@@ -1994,11 +2071,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await api.providers.refreshOAuth(provId, sessionId);
       // Token baru: hasil uji + panel kuota token lama basi.
       invalidasiKuotaSesi(sessionId, sesiAsal, provId);
-      toast.success(t('penyedia.tokenDiperbaruiPesan'), t('penyedia.tokenDiperbarui'));
+      if (identitasSesiKini() === sesiAsal) {
+        toast.success(t('penyedia.tokenDiperbaruiPesan'), t('penyedia.tokenDiperbarui'));
+      }
       await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
-      toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));
+      if (identitasSesiKini() === sesiAsal) {
+        toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));
+      }
       // Review 6447791558: refresh yang gagal bisa menonaktifkan
       // sesi di server-side — riwayat uji sukses lama dan panel
       // kuota tidak boleh tampil sebagai keadaan kini. Galatnya
@@ -2179,6 +2260,27 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               providerId: provId,
             },
           }));
+          return;
+        }
+        // Ronde 6 temuan 8: muat kuota pengganti yang
+        // menunggu pemeriksaan awal tidak diterbitkan
+        // bila sesi/penyedia mulai dihapus selagi
+        // menunggu — tepat sebelum dispatch fetch.
+        if (
+          deletingSessionIdRef.current === sessionId ||
+          pendingOperasiBerjalan(
+            kunciPendingOperasi(
+              'hapusSesiOAuth',
+              sesiMuatKuota,
+              provId,
+              sessionId,
+            ),
+          ) ||
+          pendingOperasiBerjalan(
+            kunciPendingOperasi('hapusPenyedia', sesiMuatKuota, provId),
+          )
+        ) {
+          muatKuotaDibatalkanUsang = true;
           return;
         }
       }
@@ -2485,6 +2587,21 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // diam-diam: kredensial tersimpan tanpa pool yang operator
     // kira terpilih adalah sukses yang tidak jujur.
     if (poolsTerkunci) return;
+    // Sapuan ronde 6 temuan 6: pool pilihan form inline
+    // yang DELETE-nya berjalan tidak menerima
+    // kredensial baru.
+    if (
+      inlineEgressPoolId &&
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusPool',
+          identitasSesiKini(),
+          inlineEgressPoolId,
+        ),
+      )
+    ) {
+      return;
+    }
     const keyLabel = labelEdit === null ? labelTampil : labelEdit.trim() || (isAntigravity ? t('penyedia.tokenSesiAntigravity') : inlineAuthTab === 'authlogin' ? t('penyedia.kredensialMasukAuth') : t('penyedia.namaBawaanKunciUtama'));
     const keySecret = inlineAuthTab === 'apikey'
       ? newKeyForm.api_key.trim()
@@ -2498,6 +2615,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setGalatSecret(false);
 
     setIsSavingKey(true);
+    const generasiSimpan = generasiInlineRef.current;
     const provId = selectedProvider.id;
     const sesiAsal = identitasSesiKini();
     try {
@@ -2515,7 +2633,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         });
         toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
       }
-      resetInlineForm();
+      if (generasiInlineRef.current === generasiSimpan) {
+        resetInlineForm();
+      }
       // FE-22: kredensial/sesi baru mengubah hitungan ringkasan pool.
       await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
@@ -2527,7 +2647,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // (form tetap terbuka untuk percobaan operator).
       await invalidasiDanMuatUlang(provId, sesiAsal);
     } finally {
-      setIsSavingKey(false);
+      if (generasiInlineRef.current === generasiSimpan) {
+        setIsSavingKey(false);
+      }
     }
   };
 

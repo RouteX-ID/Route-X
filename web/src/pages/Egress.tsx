@@ -36,6 +36,8 @@ import {
 } from '../lib/pendingOperasiModul';
 import {
   penerimaHasilProbeEgressAktif,
+  urutanProbeBerikutnya,
+  urutanProbeKini,
   usePenerimaHasilProbeEgress,
 } from '../lib/penerimaHasilProbeEgress';
 
@@ -105,7 +107,9 @@ export const Egress: React.FC = () => {
   // global ini (probe pool A ikut dibuang saat pool baru
   // dibuat / pool B diubah); pembatalan mutasi per pool lewat
   // generasi di bawah.
-  const probeSeqRef = useRef(0);
+  // Ronde 6 temuan 10: seq probe monotonik tingkat
+  // modul (urutanProbeBerikutnya/Kini), bukan ref
+  // instance yang mengulang sesudah remount.
   // Generasi mutasi per pool: naik hanya saat pool itu sendiri
   // diubah/dihapus (lihat segarkanKueriEgress). Probe menangkap
   // generasi pool-nya saat dimulai; penyelesaian sesudah
@@ -310,7 +314,7 @@ export const Egress: React.FC = () => {
     // probe pool terhapus tidak berubah).
     setEditingPool((prev) => (prev?.id === poolId ? null : prev));
     if (pengumumanSendiriRef.current.delete(poolId)) return;
-    poolTerhapusRef.current.set(poolId, probeSeqRef.current);
+    poolTerhapusRef.current.set(poolId, urutanProbeKini());
     hapusProbeFeedbackPool(poolId);
     poolsRef.current = poolsRef.current.filter((p) => p.id !== poolId);
     setPools((prev) => prev.filter((p) => p.id !== poolId));
@@ -388,11 +392,21 @@ export const Egress: React.FC = () => {
   // dari pool terbaca kini; pool yang sudah absen tidak
   // dipasangi panel yatim.
   usePenerimaHasilProbeEgress({
-    terimaHasilProbe: (feedback, sidikKonfigurasi) => {
+    terimaHasilProbe: (feedback, sidikKonfigurasi, seq) => {
       const poolKini = poolsRef.current.find(
         (pool) => pool.id === feedback.poolId,
       );
-      if (!poolKini) return;
+      // Ronde 6 temuan 10: panel pool yang DELETE-nya
+      // terkonfirmasi (GET konfirmasi tertahan/gagal)
+      // tidak dipasang ulang penerima; ID buat-ulang
+      // dengan probe seq lebih baru tetap diizinkan.
+      if (
+        !poolKini ||
+        menungguKonfirmasiRef.current.has(feedback.poolId) ||
+        (poolTerhapusRef.current.get(feedback.poolId) ?? -1) >= seq
+      ) {
+        return;
+      }
       simpanProbeFeedbackPool(
         {
           ...feedback,
@@ -402,7 +416,7 @@ export const Egress: React.FC = () => {
               konfigurasiLama: true,
             }),
         },
-        ++probeSeqRef.current,
+        seq,
         sidikKonfigurasi,
         loadSeqRef.current,
       );
@@ -706,6 +720,13 @@ export const Egress: React.FC = () => {
   const segarkanKueriEgress = (
     termasukPenyedia = false,
     poolBerubahId?: string,
+    // Ronde 6 temuan 7: ID pool yang DELETE-nya
+    // terkonfirmasi sukses dibuang dari cache
+    // ['egressPools'] sebelum GET konfirmasi —
+    // selector Penyedia/wisaya tidak memilih ulang
+    // pool terhapus dari cache. Galat ambigu/edit
+    // tidak meneruskan ID ini (tidak optimistis).
+    idTerhapus?: string,
   ) => {
     // Review 6451222859: probe hanya dibatalkan bila pool yang
     // sama berubah (ubah/hapus pool itu) — buat pool baru,
@@ -728,6 +749,12 @@ export const Egress: React.FC = () => {
     void (async () => {
       const saringan = { queryKey: ['egressPools'] };
       await queryClient.cancelQueries(saringan);
+      if (idTerhapus) {
+        queryClient.setQueryData<EgressPool[]>(
+          saringan.queryKey,
+          (lama) => lama?.filter((p) => p.id !== idTerhapus),
+        );
+      }
       await queryClient.invalidateQueries(saringan);
     })();
     if (termasukPenyedia) {
@@ -767,7 +794,7 @@ export const Egress: React.FC = () => {
       // probe pool ini yang sedang berjalan memeriksa penanda
       // ini sebelum memasang panel, karena poolsRef belum
       // berubah sampai reload sesudah hapus diterapkan.
-      poolTerhapusRef.current.set(id, probeSeqRef.current);
+      poolTerhapusRef.current.set(id, urutanProbeKini());
       // Ronde 5 temuan 8: Uji Ping pool ini terkunci
       // sampai GET konfirmasi sesudah DELETE ini berhasil
       // diterapkan.
@@ -786,7 +813,7 @@ export const Egress: React.FC = () => {
       // tertinggal tampil.
       // Audit tahap 3: baca state terbaru, bukan closure basi.
       hapusProbeFeedbackPool(id);
-      segarkanKueriEgress(true, id);
+      segarkanKueriEgress(true, id, id);
       void loadPools();
     } catch (err: unknown) {
       const message = getErrorMessage(err);
@@ -832,7 +859,7 @@ export const Egress: React.FC = () => {
     if (!pendingProbe.mulai(kunciProbe)) return;
     const token = ++probeTokenSeqRef.current;
     probeTokenRef.current.set(id, token);
-    const seq = ++probeSeqRef.current;
+    const seq = urutanProbeBerikutnya();
     // Review 6456531246: batas kesegaran reload biasa untuk
     // entri probe ini dicatat saat probe dimulai (pool
     // diketahui ada dari kartunya), bukan saat hasil probe
@@ -924,6 +951,7 @@ export const Egress: React.FC = () => {
         penerimaHasilProbeEgressAktif(sesiAsalProbe)?.terimaHasilProbe(
           feedback,
           sidikKonfigurasiAwal,
+          seq,
         );
       }
     };
@@ -943,6 +971,10 @@ export const Egress: React.FC = () => {
     hapusProbeFeedbackPool(id);
     try {
       const res = await api.egress.test(id);
+      // Ronde 6 temuan 5: hasil probe sesi lama tidak
+      // diumumkan/dipasang/direkonsiliasi ke sesi login
+      // pengganti; finally melepas kunci asal.
+      if (identitasSesiKini() !== sesiAsalProbe) return;
       // CodeRabbit PR #282: endpoint probe menyimpan kesehatan
       // pool sebelum merespons — respons usang pun wajib
       // menyegarkan daftar; seq hanya menjaga urutan panel.
@@ -1030,6 +1062,7 @@ export const Egress: React.FC = () => {
       }
       rekonsiliasiProbeSelesai();
     } catch (err: unknown) {
+      if (identitasSesiKini() !== sesiAsalProbe) return;
       // Review 6453040817: galat jaringan probe tergantikan
       // pool lain juga tidak ditekan — sama seperti respons
       // tidak sehat di atas. Entri pool ini sudah dibersihkan

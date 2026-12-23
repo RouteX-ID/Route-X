@@ -64,7 +64,9 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   // lama tidak menutup lapisan berikutnya dan finally-nya
   // tidak mematikan indikator sesi baru; toast +
   // rekonsiliasi mutasi terkirim tetap berjalan.
-  const generasiLapisan = useGenerasiLapisan(isOpen);
+  const generasiLapisan = useGenerasiLapisan(isOpen, null, () =>
+    setIsLoading(false),
+  );
   // PR-I4: progres + galat disimpan sebagai kunci kamus (galat
   // API mentah apa adanya) agar tampil mengikuti bahasa aktif,
   // bukan teks terterjemah sebelum await selesai.

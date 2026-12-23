@@ -29,11 +29,27 @@ export interface PenerimaHasilProbeEgress {
   terimaHasilProbe: (
     feedback: EgressProbeFeedbackData,
     sidikKonfigurasi: string | null,
+    // Ronde 6 temuan 10: nomor urut MULAI probe pemilik
+    // hasil ini (monotonik tingkat modul) — penerima
+    // memakai nomor asli itu untuk urutan panel + batas
+    // DELETE, bukan nomor baru saat hasil diterima.
+    seq: number,
   ) => void;
   // Rekonsiliasi daftar pool halaman penerima
   // (loadPools(true) instance itu).
   rekonsiliasiDaftar: () => void;
 }
+
+// Ronde 6 temuan 10: urutan mulai probe monotonik
+// tingkat modul — seq per instance halaman mengulang
+// dari nol sesudah remount, sehingga probe lama yang
+// selesai belakangan tampil di atas probe yang dimulai
+// sesudah remount dan batas DELETE instance baru tidak
+// mencakup probe instance lama.
+let urutanProbeTerakhir = 0;
+export const urutanProbeBerikutnya = (): number =>
+  ++urutanProbeTerakhir;
+export const urutanProbeKini = (): number => urutanProbeTerakhir;
 
 const penerimaPerSesi = new Map<
   string,
@@ -75,8 +91,8 @@ export function usePenerimaHasilProbeEgress(
   const penerimaRef = useRef<PenerimaHasilProbeEgress | null>(null);
   if (penerimaRef.current === null) {
     penerimaRef.current = {
-      terimaHasilProbe: (feedback, sidik) =>
-        callbackRef.current.terimaHasilProbe(feedback, sidik),
+      terimaHasilProbe: (feedback, sidik, seq) =>
+        callbackRef.current.terimaHasilProbe(feedback, sidik, seq),
       rekonsiliasiDaftar: () =>
         callbackRef.current.rekonsiliasiDaftar(),
     };

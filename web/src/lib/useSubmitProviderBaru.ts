@@ -12,7 +12,12 @@ import { bahasaAktif } from './bahasa/inti';
 import { pesanGalatMentah } from '../utils/error';
 import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import type { FormProviderBaru } from '../components/providers/FieldRegistrasiProvider';
-import { sinkronModelTerjaga } from './pendingOperasiModul';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  sinkronModelTerjaga,
+  usePendingOperasiModul,
+} from './pendingOperasiModul';
 import { identitasSesiKini } from './identitasSesi';
 import { useEntitasTerhapus } from './entitasTerhapus';
 
@@ -139,7 +144,35 @@ export function useSubmitProviderBaru({
   const [galatProvider, setGalatProvider] = useState<GalatProviderBaru | null>(null);
   const [galatToken, setGalatToken] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Cermin ref: pilihPreset menunggu konfirmasi, simpan
+  // bisa dimulai selagi konfirmasi tampil dan closure
+  // isSaving saat klik sudah basi sesudah await itu.
+  const isSavingRef = useRef(false);
+  isSavingRef.current = isSaving;
   const [savingStep, setSavingStep] = useState('');
+  // Review Blacksmith PR h-black01#1 ronde 6 temuan 6:
+  // penjaga DELETE di pemilik mutasi wisaya umum —
+  // preset yang cocok dengan penyedia yang DELETE-nya
+  // berjalan tidak boleh menerima kredensial baru, dan
+  // pool egress pilihan yang sedang dihapus tidak boleh
+  // menerima assignment kredensial. Snapshot registry
+  // menurunkan keadaan tombol; handler memeriksa
+  // registry sinkron lagi sebelum dispatch.
+  const pendingHapus = usePendingOperasiModul();
+  const targetSedangDihapus = (providerId: string | null | undefined) =>
+    providerId != null &&
+    pendingOperasiBerjalan(
+      kunciPendingOperasi('hapusPenyedia', identitasSesiKini(), providerId),
+    );
+  const poolPilihanSedangDihapus = () =>
+    selectedEgressPoolId !== '' &&
+    pendingOperasiBerjalan(
+      kunciPendingOperasi(
+        'hapusPool',
+        identitasSesiKini(),
+        selectedEgressPoolId,
+      ),
+    );
   // Review Blacksmith PR h-black01#1 ronde 5 temuan 4:
   // generasi sesi wisaya — naik saat wisaya dibuka baru,
   // saat operator berpindah preset/mode selagi simpan
@@ -312,6 +345,14 @@ export function useSubmitProviderBaru({
   // akan tertimpa (V-FF-09). Pembukaan modal (setupPreset dari effect)
   // tidak melewati penjaga ini karena form memang masih segar.
   const pilihPreset = async (preset: KnownProviderPreset | null) => {
+    // Ronde 6 temuan 1 (kontrak B-1918): mode/preset
+    // tidak boleh berganti selagi simpan berjalan —
+    // batalkanGenerasiWisaya di bawah menaikkan generasi
+    // tanpa membersihkan isSaving, penyelesaian lama
+    // melewati finally-nya, dan modal yang sama tetap
+    // terbuka terkunci permanen. Pembatalan generasi
+    // saat target terhapus (listener modal) tetap.
+    if (isSaving) return;
     const potret = potretFormRef.current;
     const isianBerubah =
       quickApiKey.trim() !== '' ||
@@ -328,6 +369,8 @@ export function useSubmitProviderBaru({
         cancelText: t('penyedia.batal'),
       });
       if (!ok) return;
+      // Simpan bisa dimulai selagi konfirmasi tampil.
+      if (isSavingRef.current) return;
     }
     // B-1917: kredensial TIDAK boleh terbawa ke preset lain —
     // kunci/token yang diketik untuk preset sebelumnya bisa
@@ -439,6 +482,7 @@ export function useSubmitProviderBaru({
   };
 
   const switchToCreateNew = () => {
+    if (isSaving) return;
     batalkanGenerasiWisaya();
     setModalMode('create_new');
     if (currentPreset) {
@@ -475,6 +519,7 @@ export function useSubmitProviderBaru({
   };
 
   const switchAddToPool = () => {
+    if (isSaving) return;
     if (targetExistingProvider) {
       batalkanGenerasiWisaya();
       setModalMode('add_to_pool');
@@ -505,6 +550,18 @@ export function useSubmitProviderBaru({
     // B-1044 (Putaran #19): penjaga lapis 1 — POST provider/kredensial
     // tidak idempoten; submit kedua saat simpan pertama berjalan ditolak.
     if (isSaving) return;
+    // Ronde 6 temuan 6: mode add_to_pool ke target yang
+    // DELETE-nya berjalan dan pilihan pool yang sedang
+    // dihapus ditolak di pemilik mutasi; mode create_new
+    // yang membuat entitas terpisah tidak dikunci oleh
+    // DELETE penyedia preset yang cocok.
+    if (
+      (modalMode === 'add_to_pool' &&
+        targetSedangDihapus(targetExistingProvider?.id)) ||
+      poolPilihanSedangDihapus()
+    ) {
+      return;
+    }
     if (sumberGagalModal) {
       toast.error(
         t('penyedia.belumDapatSimpan', { daftar: sumberGagalModal }),
@@ -565,7 +622,7 @@ export function useSubmitProviderBaru({
         // onMutasiKonfigurasiProvider).
         onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
 
-        if (syncAfterSave) {
+        if (syncAfterSave && !targetSedangDihapus(targetExistingProvider.id)) {
           setSavingStep(t('penyedia.menyinkronkanModel'));
           try {
             // Ronde 5 temuan 7: sinkron otomatis lewat
@@ -671,7 +728,13 @@ export function useSubmitProviderBaru({
         // tampil).
         let authNote: (() => string) | null = null;
         let authWarning: (() => string) | null = null;
-        if (effectiveApiKey) {
+        // Sapuan ronde 6 temuan 8: tulis antrean sesudah
+        // POST penyedia (kredensial/oauth/sinkron) tidak
+        // diterbitkan bila penyedia baru itu atau pool
+        // pilihan mulai dihapus selagi POST berjalan.
+        const antreanDibatalkanHapus =
+          targetSedangDihapus(created.id) || poolPilihanSedangDihapus();
+        if (effectiveApiKey && !antreanDibatalkanHapus) {
           if (authTab === 'oauth') {
             setSavingStep(t('penyedia.menukarTokenOauthWorker'));
             try {
@@ -711,7 +774,12 @@ export function useSubmitProviderBaru({
         }
         let pulledCount = 0;
         let syncWarning: (() => string) | null = null;
-        if (syncAfterSave && (effectiveApiKey || currentPreset?.authLoginType === 'local_socket')) {
+        if (
+          syncAfterSave &&
+          !antreanDibatalkanHapus &&
+          !targetSedangDihapus(created.id) &&
+          (effectiveApiKey || currentPreset?.authLoginType === 'local_socket')
+        ) {
           setSavingStep(t('penyedia.discoveryModel'));
           try {
             const syncRes = await sinkronModelTerjaga(
@@ -834,6 +902,28 @@ export function useSubmitProviderBaru({
     batalkanGenerasiWisaya,
     effectiveApiKey,
     sumberGagalModal,
+    // Keadaan tombol submit dari snapshot registry:
+    // target pool / pool pilihan yang DELETE-nya
+    // berjalan menonaktifkan Simpan sampai DELETE itu
+    // batal/gagal/selesai.
+    targetAtauPoolSedangDihapus:
+      ((modalMode === 'add_to_pool' &&
+        targetExistingProvider != null &&
+        pendingHapus.kunci.has(
+          kunciPendingOperasi(
+            'hapusPenyedia',
+            identitasSesiKini(),
+            targetExistingProvider.id,
+          ),
+        )) ||
+        (selectedEgressPoolId !== '' &&
+          pendingHapus.kunci.has(
+            kunciPendingOperasi(
+              'hapusPool',
+              identitasSesiKini(),
+              selectedEgressPoolId,
+            ),
+          ))) as boolean,
     handleSubmit,
   };
 }

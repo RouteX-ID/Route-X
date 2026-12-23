@@ -1253,3 +1253,50 @@ describe('CreateProviderModal — generasi wisaya + sinkron terjaga (ronde 5)', 
     });
   });
 });
+
+// Ronde 6 temuan 1: alih mode/preset selama simpan
+// dilarang (B-1918) — wisaya tidak terkunci permanen.
+describe('CreateProviderModal — alih mode saat simpan (ronde 6)', () => {
+  it('credentials.create tertahan: tombol alih mode nonaktif, selesai tidak macet', async () => {
+    let selesaikan!: (v: Record<string, never>) => void;
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({ id: 'prov-baru' })),
+        oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
+        syncModels: vi.fn(async () => ({ count: 0 })),
+      },
+      credentials: {
+        create: vi.fn(
+          () => new Promise<Record<string, never>>((res) => { selesaikan = res; }),
+        ),
+      },
+    };
+    const existing = {
+      id: 'prov-openai', name: 'openai', display_name: 'OpenAI', kind: 'openai',
+      base_url: 'https://api.openai.com/v1', enabled: true,
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Provider;
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [existing],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    expect(api.credentials.create).toHaveBeenCalledTimes(1);
+    const alih = screen.getByRole('button', {
+      name: /Buat entitas penyedia baru terpisah/,
+    });
+    expect(alih).toBeDisabled();
+    fireEvent.click(alih);
+    expect(api.providers.create).not.toHaveBeenCalled();
+
+    const { act } = await import('@testing-library/react');
+    await act(async () => { selesaikan({}); });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Batal/ })).not.toBeDisabled();
+    });
+  });
+});

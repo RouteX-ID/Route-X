@@ -360,3 +360,34 @@ describe('PricingDrawer — normalisasi koma desimal (FE-19, PR-F6)', () => {
     }
   });
 });
+
+// Ronde 6 temuan 6: harga pemetaan yang DELETE
+// penyedia/pemetaannya berjalan tidak dipasang lewat
+// pintu katalog; DELETE batal membuka kembali.
+describe('PricingDrawer — penjaga DELETE (ronde 6)', () => {
+  it('hapusPemetaan berjalan: tombol nonaktif, nol POST; lepas membuka', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'hapusPemetaan', identitasSesiKini(), MAPPING.provider_id, MAPPING.id,
+    );
+    act(() => { result.current.mulai(kunci); });
+    try {
+      renderDrawer();
+      await screen.findByText(/platform\.claude\.com/);
+      fireEvent.change(screen.getByLabelText(/Input \(USD/), { target: { value: '2' } });
+      fireEvent.change(screen.getByLabelText(/Output \(USD/), { target: { value: '10' } });
+      const tombol = screen.getByRole('button', { name: /Pasang harga/ });
+      expect(tombol).toBeDisabled();
+      fireEvent.click(tombol);
+      expect(mockSetPrice).not.toHaveBeenCalled();
+      act(() => { result.current.selesai(kunci); });
+      expect(tombol).not.toBeDisabled();
+    } finally {
+      act(() => { result.current.selesai(kunci); });
+    }
+  });
+});

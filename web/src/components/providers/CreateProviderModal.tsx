@@ -120,6 +120,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     batalkanGenerasiWisaya,
     effectiveApiKey,
     sumberGagalModal,
+    targetAtauPoolSedangDihapus,
     handleSubmit,
   } = useSubmitProviderBaru({
     isOpen,
@@ -241,7 +242,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             variant="primary"
             form="create-provider-form"
             isLoading={isSaving}
-            disabled={sumberGagalModal != null}
+            disabled={sumberGagalModal != null || targetAtauPoolSedangDihapus}
             icon={isAddToPoolMode ? <Plus className="w-4 h-4" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
             title={isAddToPoolMode ? t('penyedia.tambahAkunPoolTitle') : t('penyedia.simpanPenyediaTitle')}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"
@@ -272,6 +273,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         <NavLangkahTambahProvider langkahAktif={langkahAktif} keLangkah={keLangkah} />
 
         <SeksiLangkahTambahProvider indeks={0} langkahAktif={langkahAktif}>
+        {/* Ronde 6 temuan 1: kontrol preset/mode nonaktif
+            selama simpan (kontrak B-1918) — handler di
+            hook juga menolak alih mode/preset. */}
+        <fieldset disabled={isSaving} className="min-w-0 border-0 p-0 m-0">
         <PemilihPresetProvider
           currentPreset={currentPreset}
           showPresetPicker={showPresetPicker}
@@ -282,6 +287,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           switchToCreateNew={switchToCreateNew}
           switchAddToPool={switchAddToPool}
         />
+        </fieldset>
         </SeksiLangkahTambahProvider>
 
         <SeksiLangkahTambahProvider indeks={1} langkahAktif={langkahAktif}>

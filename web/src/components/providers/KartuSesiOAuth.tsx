@@ -14,6 +14,7 @@ import {
   Gauge,
 } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { useIdsPoolSedangDihapus } from '../../lib/pendingOperasiModul';
 
 // B-1904 R7 CredentialsTab tahap 2: pool sesi OAuth (termasuk panel
 // kuota per sesi) diekstrak dari CredentialsTab.tsx — isi JSX pindah
@@ -70,6 +71,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
   handleUpdateAccountEgress,
 }) => {
   const { t } = useBahasa();
+  const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
   return (
     <>
       {/* POOL 1: OAuth Sessions (Google Antigravity & Multi-Account OAuth) */}
@@ -296,6 +298,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                           { value: '', label: t('penyedia.ikutiPenyediaLangsung') },
                           ...egressPools.map((ep) => ({
                             value: ep.id,
+                        disabled: idsPoolSedangDihapus.has(ep.id),
                             label: `${ep.name} (${ep.kind.toUpperCase()})`,
                             description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
                           })),

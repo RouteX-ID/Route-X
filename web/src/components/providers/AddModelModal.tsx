@@ -14,6 +14,11 @@ import { segarkanKatalogPemetaan } from '../models/useKatalogModel';
 import { identitasSesiKini } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
 import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
+import {
+  kunciPendingOperasi,
+  pendingOperasiBerjalan,
+  usePendingOperasiModul,
+} from '../../lib/pendingOperasiModul';
 
 export interface AddModelModalProps {
   isOpen: boolean;
@@ -77,9 +82,27 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   const sesiModalRef = useRef(0);
   const modalTerbukaRef = useRef(false);
   useEffect(() => {
-    if (isOpen && !modalTerbukaRef.current) sesiModalRef.current += 1;
+    if (isOpen && !modalTerbukaRef.current) {
+      sesiModalRef.current += 1;
+      // Ronde 6 temuan 2: indikator simpan sesi modal
+      // baru tidak mewarisi simpan sesi sebelumnya.
+      setIsSavingModel(false);
+    }
     modalTerbukaRef.current = isOpen;
   }, [isOpen]);
+  // Ronde 6 temuan 6: penjaga DELETE di pemilik
+  // mutasi — katalog memilih penyedia yang DELETE-nya
+  // berjalan tidak boleh menambah model ke sana.
+  const pendingHapus = usePendingOperasiModul();
+  const tujuanSedangDihapus =
+    penyediaTujuan != null &&
+    pendingHapus.kunci.has(
+      kunciPendingOperasi(
+        'hapusPenyedia',
+        identitasSesiKini(),
+        penyediaTujuan.id,
+      ),
+    );
 
   // B-1234 (Putaran Bersih UI/UX #27): daftarkan kekotoran modal ke
   // penjaga navigasi global selama modal terbuka. Satu-satunya field
@@ -118,6 +141,17 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       return;
     }
     if (!penyediaTujuan) return;
+    if (
+      pendingOperasiBerjalan(
+        kunciPendingOperasi(
+          'hapusPenyedia',
+          identitasSesiKini(),
+          penyediaTujuan.id,
+        ),
+      )
+    ) {
+      return;
+    }
     setGalatPenyedia(false);
     const trimmed = newModelName.trim();
     if (!trimmed) {
@@ -196,6 +230,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
             variant="primary"
             form="add-model-manual-form"
             isLoading={isSavingModel}
+            disabled={tujuanSedangDihapus}
             icon={<Plus className="w-4 h-4" />}
           >
             {t('penyedia.simpanModel')}
@@ -218,6 +253,13 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
               value: p.id,
               label: p.display_name || p.name,
               description: p.kind,
+              disabled: pendingHapus.kunci.has(
+                kunciPendingOperasi(
+                  'hapusPenyedia',
+                  identitasSesiKini(),
+                  p.id,
+                ),
+              ),
             }))}
             error={galatPenyedia ? t('model.penyediaWajib') : undefined}
           />

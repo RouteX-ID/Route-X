@@ -514,3 +514,19 @@ describe('EditRuleDrawer — deskripsi otomatis ronde 3 (PR-I4)', () => {
     expect(String(payloadStore.update?.description)).toContain('Combo');
   });
 });
+
+// Ronde 6 temuan 3: array models baru (reload sesudah
+// hapus penyedia) tidak menginisialisasi ulang draf.
+describe('EditRuleDrawer — draf vs reload models (ronde 6)', () => {
+  it('models array baru isi identik: draf nama bertahan', async () => {
+    const props = {
+      isOpen: true, onClose: vi.fn(), rule: RULE, providers: PROVIDERS,
+      onSuccess: vi.fn(),
+    };
+    const { rerender } = render(<EditRuleDrawer {...props} models={[MODEL]} />);
+    const nama = await screen.findByDisplayValue('aturan-multi');
+    fireEvent.change(nama, { target: { value: 'draf-operator' } });
+    rerender(<EditRuleDrawer {...props} models={[{ ...MODEL }]} />);
+    expect(screen.getByDisplayValue('draf-operator')).toBeInTheDocument();
+  });
+});

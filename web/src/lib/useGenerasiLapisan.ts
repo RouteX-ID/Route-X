@@ -17,8 +17,20 @@ import { useEffect, useRef } from 'react';
 export function useGenerasiLapisan(
   terbuka: boolean,
   kunciTarget?: string | null,
+  // Review Blacksmith PR h-black01#1 ronde 6 temuan 2:
+  // sesi lapisan baru wajib menginisialisasi status
+  // simpannya sendiri — komponen tetap terpasang saat
+  // tertutup, jadi boolean simpan sesi lama yang
+  // finally-nya (benar) tidak boleh mengubah sesi baru
+  // akan mengunci tombol/handler sesi baru selamanya
+  // bila tidak direset di sini. Dedup simpan target
+  // yang sama hidup terpisah di registry pending modul
+  // (kunci per target), bukan di indikator UI ini.
+  onSesiBaru?: () => void,
 ) {
   const generasiRef = useRef(0);
+  const onSesiBaruRef = useRef(onSesiBaru);
+  onSesiBaruRef.current = onSesiBaru;
   const terbukaSebelumnyaRef = useRef(false);
   const kunciSebelumnyaRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
@@ -29,7 +41,10 @@ export function useGenerasiLapisan(
       kunciSebelumnyaRef.current !== kunciTarget;
     terbukaSebelumnyaRef.current = terbuka;
     kunciSebelumnyaRef.current = kunciTarget;
-    if (baruBuka || targetBerganti) generasiRef.current += 1;
+    if (baruBuka || targetBerganti) {
+      generasiRef.current += 1;
+      onSesiBaruRef.current?.();
+    }
   }, [terbuka, kunciTarget]);
   return {
     tangkap: () => generasiRef.current,

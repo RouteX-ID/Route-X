@@ -194,3 +194,39 @@ describe('CreateRuleDrawer — galat pemetaan provider terhubung field (B-926)',
     expect(document.getElementById(terhubung as string)?.textContent).toMatch(/tidak memetakan model/i);
   });
 });
+
+// Ronde 6 temuan 2+4: penyelesaian Buat Aturan lama
+// tidak mengosongkan draf drawer berikutnya dan
+// indikator simpan sesi baru tidak terkunci warisan.
+describe('CreateRuleDrawer — draf baru vs penyelesaian lama (ronde 6)', () => {
+  it('selesai A sesudah B terisi: draf B utuh, B tidak tertutup, tombol B aktif', async () => {
+    let selesaikan!: (v: never) => void;
+    vi.mocked(api.routing.create).mockImplementationOnce(
+      () => new Promise((res) => { selesaikan = res as (v: never) => void; }),
+    );
+    const onClose = vi.fn();
+    const onSuccess = vi.fn();
+    const models = [{
+      id: 'm-1', model_id: 'gpt-5', display_name: 'GPT-5', capabilities: [],
+      enabled: true, routing_priority: 0, created_at: '', updated_at: '', providers: [],
+    }];
+    const props = { onClose, models: models as never, providers: [], onSuccess };
+    const { rerender } = render(<CreateRuleDrawer isOpen {...props} />);
+    fireEvent.change(screen.getByLabelText(/Nama Aturan/), { target: { value: 'aturan-a' } });
+    fireEvent.click(screen.getByLabelText(/Target Model/));
+    fireEvent.click(await screen.findByRole('option', { name: /GPT-5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    expect(api.routing.create).toHaveBeenCalledTimes(1);
+
+    rerender(<CreateRuleDrawer isOpen={false} {...props} />);
+    rerender(<CreateRuleDrawer isOpen {...props} />);
+    fireEvent.change(screen.getByLabelText(/Nama Aturan/), { target: { value: 'draf-b' } });
+    expect(screen.getByRole('button', { name: /Simpan Aturan/ })).not.toBeDisabled();
+
+    const { act } = await import('@testing-library/react');
+    await act(async () => { selesaikan({ id: 'r-a' } as never); });
+    expect(screen.getByLabelText(/Nama Aturan/)).toHaveValue('draf-b');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+});

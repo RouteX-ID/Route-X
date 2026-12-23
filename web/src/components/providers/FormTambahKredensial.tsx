@@ -17,6 +17,7 @@ import {
 import type { KnownProviderPreset } from './ProviderIcons';
 import type { PetunjukEkstraksi } from '../../utils/authExtractor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { useIdsPoolSedangDihapus } from '../../lib/pendingOperasiModul';
 
 // B-1904 R7 CredentialsTab tahap 1: form tambah kredensial inline
 // diekstrak dari CredentialsTab.tsx — isi JSX pindah utuh, handler,
@@ -74,6 +75,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
   isSavingKey,
 }) => {
   const { t } = useBahasa();
+  const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
   // Audit tahap 3: pola APG tablist — roving tabIndex + panah
   // kiri/kanan/Home/End memindah fokus sekaligus seleksi
   // (aktivasi otomatis, panel berganti mengikuti fokus).
@@ -303,6 +305,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
               { value: '', label: t('penyedia.ikutiPenyediaLangsung'), description: t('penyedia.ikutiPenyediaDeskripsiKred') },
               ...egressPools.map((ep) => ({
                 value: ep.id,
+                disabled: idsPoolSedangDihapus.has(ep.id),
                 label: `${ep.name} (${ep.kind.toUpperCase()})`,
                 description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
               })),
