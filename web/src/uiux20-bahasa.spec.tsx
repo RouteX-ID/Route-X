@@ -56,16 +56,16 @@ describe('B-1076: tooltip tiga tombol mode CLIToolCard berbahasa Indonesia', () 
     expect(src).not.toContain('title="Direct passthrough ke satu model tanpa failover"');
     expect(src).not.toContain('title="Routing failover dinamis ke aturan rute"');
     expect(src).not.toContain('title="Smart Tiered Cascade (Hemat/Cepat -> Flagship Fallback)"');
-    expect(src).toContain("title={t('cli.modeModelTitle')}"); expect(kamusId['cli.modeModelTitle']).toBe('Terusan langsung ke satu model tanpa failover');
-    expect(src).toContain("title={t('cli.modePeruteanTitle')}"); expect(kamusId['cli.modePeruteanTitle']).toBe('Perutean failover dinamis ke aturan rute');
-    expect(src).toContain("title={t('cli.modeComboTitle')}"); expect(kamusId['cli.modeComboTitle']).toBe('Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)');
+    expect(src).toContain("model_only: t('cli.modeModelTitle')"); expect(kamusId['cli.modeModelTitle']).toBe('Terusan langsung ke satu model tanpa failover');
+    expect(src).toContain("routing: t('cli.modePeruteanTitle')"); expect(kamusId['cli.modePeruteanTitle']).toBe('Perutean failover dinamis ke aturan rute');
+    expect(src).toContain("combo: t('cli.modeComboTitle')"); expect(kamusId['cli.modeComboTitle']).toBe('Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)');
   });
 
   it('label tombol mode yang terlihat ("1. Model"/"2. Perutean"/"3. Combo")', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
-    expect(src).toContain("{t('cli.modeModelTombol')}"); expect(kamusId['cli.modeModelTombol']).toBe('1. Model');
-    expect(src).toContain("{t('cli.modePeruteanTombol')}"); expect(kamusId['cli.modePeruteanTombol']).toBe('2. Perutean');
-    expect(src).toContain("{t('cli.modeComboTombol')}"); expect(kamusId['cli.modeComboTombol']).toBe('3. Combo');
+    expect(src).toContain("t('cli.modeModelTombol')"); expect(kamusId['cli.modeModelTombol']).toBe('1. Model');
+    expect(src).toContain("t('cli.modePeruteanTombol')"); expect(kamusId['cli.modePeruteanTombol']).toBe('2. Perutean');
+    expect(src).toContain("t('cli.modeComboTombol')"); expect(kamusId['cli.modeComboTombol']).toBe('3. Combo');
   });
 });
 
@@ -200,8 +200,7 @@ describe('Batas MR-4 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () =>
     expect(src).toContain('Smart Tiered Cascade:');
   });
 
-  it('"Auto-Failover" sebagai label alur kaskade CLIToolCard dipertahankan', () => {
-    const src = baca('components/cli/CLIToolCard.tsx');
-    expect(src).toContain('Auto-Failover');
+  it('tahap 4: glos "Auto-Failover" CLIToolCard dibuang bersama diagram hiasnya', () => {
+    expect(baca('components/cli/CLIToolCard.tsx')).not.toContain('Auto-Failover');
   });
 });

@@ -981,6 +981,7 @@ describe('B-1613 CLIIntegrations — judul toast salin skrip kosong', () => {
   it('skrip ekspor kosong → judul "Tidak Ada Teks"', async () => {
     render(<CLIIntegrations />);
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Panduan Shell' }));
     fireEvent.click(await screen.findByRole('button', { name: /Lihat Skrip Penuh/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Salin Skrip/ }));
 

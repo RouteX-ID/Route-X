@@ -1,5 +1,5 @@
 import type { CLITool, Model, RoutingRule } from '../../types';
-import { parsePipeline } from '../../lib/rulePipeline';
+import { LABEL_STRATEGI, parsePipeline } from '../../lib/rulePipeline';
 import { t, type NilaiInterpolasi } from '../../lib/bahasa/inti';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
@@ -33,6 +33,15 @@ export interface ComboOption {
   description: string;
 }
 
+// Label strategi mengikuti bahasa aktif; strategi tak dikenal tampil
+// mentah apa adanya.
+export const labelStrategiRute = (strategi: string): string => {
+  if (strategi === 'capability') return t('perutean.strategiKemampuan');
+  return Object.prototype.hasOwnProperty.call(LABEL_STRATEGI, strategi)
+    ? t(LABEL_STRATEGI[strategi as keyof typeof LABEL_STRATEGI].label)
+    : strategi;
+};
+
 export const extractDynamicComboOptions = (rules: RoutingRule[]): ComboOption[] => {
   const comboRules = rules.filter((r) => {
     if (parsePipeline(r) !== null) return true;
@@ -51,7 +60,7 @@ export const extractDynamicComboOptions = (rules: RoutingRule[]): ComboOption[] 
 
     let description = t('cli.deskripsiComboKaskade');
     if (pipe && pipe.models && pipe.models.length > 0) {
-      description = `Combo (${pipe.strategy}): ${pipe.models.join(' -> ')}`;
+      description = `Combo (${labelStrategiRute(pipe.strategy)}): ${pipe.models.join(' -> ')}`;
     } else {
       const cleanDesc = (r.description || '')
         .replace(/\[combo:[^\]]+\]/g, '')

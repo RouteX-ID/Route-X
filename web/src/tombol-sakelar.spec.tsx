@@ -30,7 +30,7 @@ const kelompok: Array<{ berkas: string; penanda: string[]; atribut?: string }> =
   // B-1639: entri CLIEnvBanner DIBUANG dari daftar ini — sakelar
   // konteks Server/Laptop di banner itu dihapus (Integrasi CLI murni
   // Server Host; konteks klien pindah ke halaman Client).
-  { berkas: 'components/cli/CLIFilterToolbar.tsx', penanda: ["setMainTab('installed')", "setMainTab('all')"] },
+  { berkas: 'components/cli/CLIFilterToolbar.tsx', penanda: ['setMainTab(nilai)'] },
   // B-1878: tab kode QuickStartGuide kini tab sejati (tabpanel berganti).
   { berkas: 'components/dashboard/QuickStartGuide.tsx', penanda: ['setActiveCodeTab(tab)'], atribut: 'aria-selected={' },
   // B-1876: tab drawer Cloud kini tab sejati (tabpanel berganti).
@@ -80,8 +80,6 @@ describe('tombol sakelar 9 kelompok — aria-pressed per tombol (B-930; diperlua
       <CLIFilterToolbar
         mainTab="installed"
         setMainTab={vi.fn()}
-        installedCount={5}
-        totalCount={11}
         searchQuery=""
         setSearchQuery={vi.fn()}
         selectedCategory="all"

@@ -235,10 +235,10 @@ describe('B-1183: "IP publik default" menjadi "IP publik bawaan"', () => {
 });
 
 describe('B-1184: "(test token)" menjadi "(token uji)"', () => {
-  it('tooltip uji sambungan CLI memakai "(token uji)"', () => {
+  it('keterangan uji sambungan CLI memakai "(token uji)"', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('Uji sambungan inferensi nyata (test token) ke endpoint Route-X');
-    expect(src).toContain("title={t('cli.ujiSambunganTitle')}"); expect(kamusId['cli.ujiSambunganTitle']).toBe('Uji sambungan inferensi nyata (token uji) ke endpoint Route-X');
+    expect(src).toContain("{t('cli.ujiSambunganTitle')}"); expect(kamusId['cli.ujiSambunganTitle']).toContain('(token uji) ke endpoint Route-X');
   });
 });
 

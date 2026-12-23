@@ -62,8 +62,9 @@ describe('B-1708-A6: input formulir Tambah Parameter Runtime berlantai formulir'
 
 describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
   const src = baca('components/cli/CLIFilterToolbar.tsx');
-  it('kedua tab utama (CLI Terpasang, Katalog Lengkap) ber-whitespace-nowrap', () => {
-    expect(hitung(src, 'gap-1.5 whitespace-nowrap transition-all')).toBe(2);
+  it('tab utama memakai segmen baku (whitespace-nowrap) dan ikon tak menyusut', () => {
+    expect(src).toContain('kelasSegmen(mainTab === nilai');
+    expect(hitung(src, 'w-3.5 h-3.5 shrink-0')).toBe(2);
   });
   it('grup tab membungkus di lebar sangat sempit, bukan digulir (lebar-konsol 320px)', () => {
     // Pembaruan sadar penjaga: pola lama gulir mendatar (Codex P2)
@@ -73,11 +74,8 @@ describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
     // flex-wrap: di 320px tab kedua turun baris utuh, sedangkan
     // di 390px total ~326px < wadah 330px sehingga tetap satu
     // baris persis seperti B-1712, dan desktop tidak berubah.
-    expect(src).toContain('flex flex-wrap gap-2 p-1 bg-bg-surface-2 rounded-inner border border-border min-w-0');
+    expect(src).toContain('${kelasTrekSegmen} flex-wrap');
     expect(src).not.toContain('overflow-x-auto min-w-0');
-  });
-  it('kedua tab memakai px-2 ponsel agar muat 330px di 390px (ronde 1 Neon, terpotong 12px)', () => {
-    expect(hitung(src, 'px-2 sm:px-3 py-1.5 min-h-[44px]')).toBe(2);
   });
 });
 

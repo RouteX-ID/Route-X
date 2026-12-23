@@ -280,7 +280,7 @@ describe('B-1630 butir 1 — perjalanan mode Configure pulang-pergi bersih', () 
     // Panel konfigurasi target dibuka dulu (pola fase35) agar tab
     // Mode ter-render.
     fireEvent.click(
-      await screen.findByRole('button', { name: /Buka konfigurasi target/ }),
+      await screen.findByRole('button', { name: /^Ubah target/ }),
     );
     await screen.findByRole('button', { name: '1. Model' });
     // Beri kesempatan potret awal (toolConfigsAwal) terisi dari muatan.

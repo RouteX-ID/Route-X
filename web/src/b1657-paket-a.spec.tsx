@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
-import { CLIEnvBanner } from './components/cli/CLIEnvBanner';
+import { PanduanShellCli } from './components/cli/PanduanShellCli';
 import { ToastProvider } from './context/ToastContext';
 import { bacaSumber as baca } from './test/mock-bersama';
 
@@ -86,21 +86,21 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
 });
 
 describe('B-1661 — satu tombol Pindai Ulang', () => {
-  it('banner CLI tidak lagi memuat tombol Pindai Ulang', () => {
+  it('panduan shell CLI tidak memuat tombol Pindai Ulang', () => {
     render(
-      <CLIEnvBanner
-        installedCount={3}
-        totalCount={11}
+      <PanduanShellCli
+        isOpen
+        onClose={vi.fn()}
         publicBaseURL="https://contoh.invalid"
         copiedKey={null}
         onCopy={vi.fn()}
-        onOpenExportModal={vi.fn()}
+        onBukaSkrip={vi.fn()}
       />,
     );
     expect(screen.queryByRole('button', { name: /Pindai Ulang/ })).toBeNull();
     // Prop pemicu pindai ikut dibuang dari banner (sumber tidak lagi
     // mengenal onRefresh — satu-satunya pemicu tinggal di halaman).
-    expect(baca('components/cli/CLIEnvBanner.tsx')).not.toContain('onRefresh');
+    expect(baca('components/cli/PanduanShellCli.tsx')).not.toContain('onRefresh');
   });
 });
 

@@ -140,10 +140,10 @@ describe('CLIApiKeyToolbar — tombol mata kunci 44px di ponsel (B-1833)', () =>
     const kelas = tombol.className.split(/\s+/);
     expect(kelas).toContain('min-h-[44px]');
     expect(kelas).toContain('min-w-[44px]');
-    expect(kelas).toContain('sm:min-h-0');
-    expect(kelas).toContain('sm:min-w-0');
-    expect(kelas).toContain('sm:h-7');
-    expect(kelas).toContain('sm:w-7');
+    expect(kelas).toContain('sm:pointer-fine:min-h-0');
+    expect(kelas).toContain('sm:pointer-fine:min-w-0');
+    expect(kelas).toContain('sm:pointer-fine:h-7');
+    expect(kelas).toContain('sm:pointer-fine:w-7');
     // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama).
     expect(kelas).not.toContain('h-7');
     expect(kelas).not.toContain('w-7');
@@ -156,9 +156,9 @@ describe('CLIApiKeyToolbar — tombol mata kunci 44px di ponsel (B-1833)', () =>
     // Input sudah 44px/38px (B-1743); pr-12 (48px) ponsel menampung
     // tombol 44px + right 1px = 45px; desktop kembali pr-8 (32px).
     expect(kelas).toContain('min-h-[44px]');
-    expect(kelas).toContain('sm:min-h-[38px]');
+    expect(kelas).toContain('sm:pointer-fine:min-h-[38px]');
     expect(kelas).toContain('pr-12');
-    expect(kelas).toContain('sm:pr-8');
+    expect(kelas).toContain('sm:pointer-fine:pr-8');
     expect(kelas).not.toContain('pr-8');
   });
 });

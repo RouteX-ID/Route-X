@@ -3,18 +3,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { CLIFilterToolbar } from './CLIFilterToolbar';
 
-// B-851: lencana hitung di dalam tab filter aktif (bg-accent) dulu memakai
-// teks hitam di atas latar biru efektif #005AB3 — kontras 3,11:1, gagal
-// WCAG AA. Teks lencana aktif kini putih (6,75:1), sejajar konstruksi
-// B-819; keadaan tak-aktif tetap token permukaan standar.
-
 const renderToolbar = (mainTab: 'installed' | 'all') =>
   render(
     <CLIFilterToolbar
       mainTab={mainTab}
       setMainTab={vi.fn()}
-      installedCount={5}
-      totalCount={11}
       searchQuery=""
       setSearchQuery={vi.fn()}
       selectedCategory="all"
@@ -23,33 +16,20 @@ const renderToolbar = (mainTab: 'installed' | 'all') =>
     />,
   );
 
-describe('CLIFilterToolbar — lencana hitung tab (B-851)', () => {
-  it('tab "CLI Terpasang" aktif: lencana hitungan berteks putih, bukan hitam', () => {
-    renderToolbar('installed');
-
-    const lencanaAktif = screen.getByText('5');
-    expect(lencanaAktif.className).toContain('text-white');
-    expect(lencanaAktif.className).not.toContain('text-black');
-    expect(lencanaAktif.className).toContain('bg-black/20');
-
-    const lencanaPasif = screen.getByText('11');
-    expect(lencanaPasif.className).toContain('bg-bg-surface-3');
-    expect(lencanaPasif.className).toContain('text-text-secondary');
-    expect(lencanaPasif.className).not.toContain('text-black');
-  });
-
-  it('tab "Katalog Lengkap" aktif: lencana hitungan berteks putih, bukan hitam', () => {
-    renderToolbar('all');
-
-    const lencanaAktif = screen.getByText('11');
-    expect(lencanaAktif.className).toContain('text-white');
-    expect(lencanaAktif.className).not.toContain('text-black');
-    expect(lencanaAktif.className).toContain('bg-black/20');
-
-    const lencanaPasif = screen.getByText('5');
-    expect(lencanaPasif.className).toContain('bg-bg-surface-3');
-    expect(lencanaPasif.className).toContain('text-text-secondary');
-    expect(lencanaPasif.className).not.toContain('text-black');
+// Tahap 4 (menggantikan B-851): tab terpilih memakai segmen netral, bukan
+// aksen penuh, dan hitungan perkakas hanya ada di strip KPI.
+describe('CLIFilterToolbar — tab segmen netral tanpa hitungan', () => {
+  it.each(['installed', 'all'] as const)('tab %s terpilih: surface-3 + teks primer, tanpa aksen', (aktif) => {
+    renderToolbar(aktif);
+    const [terpasang, katalog] = screen.getAllByRole('button').slice(0, 2);
+    const terpilih = aktif === 'installed' ? terpasang : katalog;
+    const lain = aktif === 'installed' ? katalog : terpasang;
+    expect(terpilih).toHaveAttribute('aria-pressed', 'true');
+    expect(terpilih.className).toContain('bg-bg-surface-3 text-text-primary');
+    expect(terpilih.className).not.toContain('bg-accent');
+    expect(lain).toHaveAttribute('aria-pressed', 'false');
+    expect(terpasang.textContent).toBe('CLI Terpasang');
+    expect(katalog.textContent).toBe('Katalog Lengkap');
   });
 });
 
@@ -66,18 +46,8 @@ describe('CLIFilterToolbar — nama aksesibel kolom cari (B-906)', () => {
   });
 });
 
-// B-1704: tab utama halaman CLI ("CLI Terpasang" / "Katalog Lengkap")
-// berlantai sentuh 44px di ponsel (DS-10 Opsi A, kontrol utama).
-// Bukti ukur render (Playwright, Chromium, viewport 390px):
-// tinggi alami tombol ini ~31px (satu baris, terukur 30,66px di lebar
-// 500px); di 390px ia tampak 44px HANYA karena label membungkus dua
-// baris — rapuh bila bungkus itu hilang (font, hitungan lencana).
-// Lantai eksplisit min-h-[44px] menguncinya; sm:min-h-0 mengembalikan
-// tinggi alami desktop ~31px (B-1671 butir 4, sudah tercatat, TIDAK
-// disentuh). Pola korpus: Settings.tsx (min-h-[44px] lg:min-h-0),
-// APIKeyCard.tsx (min-h-[44px] sm:min-h-0). jsdom tidak menghitung
-// gaya Tailwind, jadi bukti berupa kelas yang dirender (preseden
-// B-819, B-1703).
+// B-1704: tab utama berlantai sentuh 44px; lantai desktop 30px hanya
+// untuk pointer halus (tahap 4).
 describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
   const kelasTab = (nama: RegExp) => {
     renderToolbar('installed');
@@ -85,13 +55,13 @@ describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
   };
 
   it.each([/CLI Terpasang/, /Katalog Lengkap/])(
-    'tab "%s" punya lantai 44px di ponsel, tinggi alami tetap di desktop',
+    'tab "%s" punya lantai 44px di ponsel, 30px di desktop pointer halus',
     (nama) => {
       const kelas = kelasTab(nama);
       // Lantai 44px di ponsel (tanpa prefiks sm:).
       expect(kelas).toContain('min-h-[44px]');
-      // Desktop kembali ke tinggi alami (~31px, B-1671 butir 4).
-      expect(kelas).toContain('sm:min-h-0');
+      expect(kelas).toContain('sm:pointer-fine:min-h-[30px]');
+      expect(kelas).not.toContain('sm:min-h-0');
       // Tidak ada lagi lantai di bawah 44px tanpa prefiks (keadaan lama).
       expect(kelas).not.toContain('min-h-[28px]');
       expect(kelas).not.toContain('min-h-[30px]');

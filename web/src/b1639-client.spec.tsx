@@ -5,7 +5,7 @@
  * Yang dikunci:
  *  LAMA HILANG — Integrasi CLI murni Server Host: tidak ada state
  *    envContext, tidak ada sakelar/teks "Laptop/PC"/"Klien Remote"/
- *    "Ekspor Cepat" di CLIIntegrations.tsx maupun CLIEnvBanner.tsx.
+ *    "Ekspor Cepat" di CLIIntegrations.tsx maupun PanduanShellCli.tsx.
  *  BARU ADA — menu Client di grup "Penyedia AI & Perutean" tepat
  *    sesudah Integrasi CLI; rute + judul di App; halaman Client dengan
  *    alur kunci khusus perangkat (bawaan buat-baru scope inference,
@@ -129,8 +129,8 @@ describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
     expect(src).toContain("t('cli.deskripsiHalaman')"); expect(kamusId['cli.deskripsiHalaman']).toContain('di server ini dan kelola konfigurasinya');
   });
 
-  it('CLIEnvBanner.tsx: murni server — tanpa sakelar, tanpa cabang remote', () => {
-    const src = baca('components/cli/CLIEnvBanner.tsx');
+  it('PanduanShellCli.tsx: murni server — tanpa sakelar, tanpa cabang remote', () => {
+    const src = baca('components/cli/PanduanShellCli.tsx');
     expect(src).not.toContain('envContext');
     expect(src).not.toContain('setEnvContext');
     expect(src).not.toContain('Laptop/PC');

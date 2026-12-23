@@ -4,7 +4,7 @@ import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetr
 import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import { ProviderCard } from './components/providers/ProviderCard';
 import { EgressPoolCard } from './components/egress/EgressPoolCard';
-import { CLIEnvBanner, type CLIEnvBannerProps } from './components/cli/CLIEnvBanner';
+import { PanduanShellCli, type PanduanShellCliProps } from './components/cli/PanduanShellCli';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
 import { ToastProvider } from './context/ToastContext';
 import { kamusId } from './lib/bahasa/kamus-id';
@@ -170,17 +170,18 @@ describe('P-13 — umpan permintaan Dasbor', () => {
 describe('P-15 — banner lingkungan CLI bebas emoji', () => {
   // Anotasi tipe eksplisit (arahan review otomatis PR #14): kontrak
   // prop yang berubah tertangkap tsc, bukan lolos lewat spread.
-  const props: CLIEnvBannerProps = {
-    installedCount: 3,
-    totalCount: 11,
+  const props: PanduanShellCliProps = {
+    isOpen: true,
+    onClose: vi.fn(),
     publicBaseURL: 'https://contoh.id',
     copiedKey: null,
     onCopy: vi.fn(),
-    onOpenExportModal: vi.fn(),
+    onBukaSkrip: vi.fn(),
   };
 
   it('banner server: tanpa 🟢 dan tanpa 💡', () => {
-    const { container } = render(<CLIEnvBanner {...props} />);
+    render(<PanduanShellCli {...props} />);
+    const container = screen.getByRole('dialog');
     expect(container.textContent).toContain('Mode Host Server');
     expect(container.textContent).not.toContain('🟢');
     expect(container.textContent).not.toContain('💡');

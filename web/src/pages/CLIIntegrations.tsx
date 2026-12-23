@@ -13,10 +13,12 @@ import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { Skeleton } from '../components/common/Skeleton';
 import type { ToolConfig, DiagStatus } from '../components/cli/types';
 import { extractDynamicComboOptions } from '../components/cli/types';
-import { CLIEnvBanner } from '../components/cli/CLIEnvBanner';
+import { PanduanShellCli } from '../components/cli/PanduanShellCli';
+import { RingkasanCli } from '../components/cli/RingkasanCli';
+import { kelasPanelDaftar } from '../components/common/kelasDaftar';
 import { CLIApiKeyToolbar } from '../components/cli/CLIApiKeyToolbar';
 import { CLIFilterToolbar } from '../components/cli/CLIFilterToolbar';
-import { statusKonfigurasiTool, verifikasiHasilApply } from '../components/cli/statusTool';
+import { verifikasiHasilApply } from '../components/cli/statusTool';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { CLIToolCard } from '../components/cli/CLIToolCard';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
@@ -73,6 +75,13 @@ function jawabanInferensiSah(dialekAnthropic: boolean, nilai: unknown): boolean 
     'function_call',
     'audio',
   ].some((kunci) => kunci in pesan);
+}
+
+function tanpaKunci<T>(peta: Record<string, T>, id: string): Record<string, T> {
+  if (!(id in peta)) return peta;
+  const sisa = { ...peta };
+  delete sisa[id];
+  return sisa;
 }
 
 const CATEGORIES = [
@@ -206,16 +215,29 @@ export const CLIIntegrations: React.FC = () => {
   // CL01: nomor urut pindai — hasil pindai lama yang selesai
   // belakangan tidak boleh menimpa hasil pindai yang lebih baru.
   const urutanPindaiRef = useRef(0);
+  // Nomor urut per panggilan cli.detected — pindai penuh DAN pindai
+  // verifikasi sesudah apply. Hasil yang diminta lebih dulu tetapi tiba
+  // belakangan tidak menimpa hasil yang diminta lebih akhir.
+  const nomorDeteksiRef = useRef(0);
+  const deteksiTerpasangRef = useRef<{ nomor: number; data: CLIDetectedResponse } | null>(null);
+  const pasangDeteksi = (nomor: number, hasil: CLIDetectedResponse): CLIDetectedResponse => {
+    const terpasang = deteksiTerpasangRef.current;
+    if (terpasang && terpasang.nomor > nomor) return terpasang.data;
+    deteksiTerpasangRef.current = { nomor, data: hasil };
+    setData(hasil);
+    return hasil;
+  };
 
   // B-1233: kotor per tool = field mode/target/apiKey form berbeda
   // dari potret awalnya. Terdaftar selama halaman terpasang lewat
   // hook bersama penjaga navigasi (Putaran #27).
-  const adaToolKotor = Object.keys(toolConfigs).some((toolId) => {
+  const toolKotor = (toolId: string): boolean => {
     const awal = toolConfigsAwal[toolId];
     if (!awal) return false;
     const kini = toolConfigs[toolId];
     return kini.mode !== awal.mode || kini.target !== awal.target || kini.apiKey !== awal.apiKey;
-  });
+  };
+  const adaToolKotor = Object.keys(toolConfigs).some(toolKotor);
   useDaftarkanPemeriksaKotor(true, adaToolKotor);
   // CL02 (B-1931): himpunan ID tool yang sedang menerapkan —
   // slot tunggal lama membuat klik kartu B membebaskan penjaga
@@ -264,9 +286,11 @@ export const CLIIntegrations: React.FC = () => {
 
   // Modal skrip ekspor global
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [panduanTerbuka, setPanduanTerbuka] = useState(false);
 
   const loadData = async () => {
     const urutanPindai = ++urutanPindaiRef.current;
+    const nomorDeteksi = ++nomorDeteksiRef.current;
     try {
       setRefreshing(true);
       const [cliRes, modelsRes, rulesRes, apiKeysRes] = await Promise.allSettled([
@@ -314,11 +338,11 @@ export const CLIIntegrations: React.FC = () => {
       setSumberGagal(gagal);
 
       if (cliRes.status === 'fulfilled' && cliRes.value) {
-        setData(cliRes.value);
+        const hasilDeteksi = pasangDeteksi(nomorDeteksi, cliRes.value);
 
         const comboOpts = extractDynamicComboOptions(rulesList);
         const initialConfigs: Record<string, ToolConfig> = {};
-        cliRes.value.tools.forEach((t: CLITool) => {
+        hasilDeteksi.tools.forEach((t: CLITool) => {
           const mode = t.active_mode || 'model_only';
           const fallback =
             mode === 'routing'
@@ -348,7 +372,7 @@ export const CLIIntegrations: React.FC = () => {
         const mergedAwal: Record<string, ToolConfig> = {};
         const konflikBaru: Record<string, { mode: ToolConfig['mode']; target: string }> = {};
         const ingatanBaru = { ...targetPerModeRef.current };
-        cliRes.value.tools.forEach((t: CLITool) => {
+        hasilDeteksi.tools.forEach((t: CLITool) => {
           const server = initialConfigs[t.id];
           const prev = prevConfigs[t.id];
           const awal = prevAwal[t.id];
@@ -402,7 +426,7 @@ export const CLIIntegrations: React.FC = () => {
         setKonflikPindai(konflikBaru);
         setTargetPerMode(ingatanBaru);
         setLoadError(null);
-      } else {
+      } else if ((deteksiTerpasangRef.current?.nomor ?? 0) < nomorDeteksi) {
         if (cliRes.status === 'rejected') {
           const err = cliRes.reason;
           setLoadError({ galat: err });
@@ -426,9 +450,36 @@ export const CLIIntegrations: React.FC = () => {
     void loadData();
   }, []);
 
+  // Hasil uji hanya berlaku untuk mode/target/kunci saat uji dimulai:
+  // begitu salah satunya berubah, uji yang berjalan dibatalkan dan
+  // hasil lamanya dibuang. Tanpa toolId = semua alat (kunci bersama).
+  const kontrolerUjiRef = useRef(new Map<string, AbortController>());
+  const buangHasilUji = (toolId?: string) => {
+    const daftar = toolId ? [toolId] : [...kontrolerUjiRef.current.keys()];
+    daftar.forEach((id) => {
+      const kontroler = kontrolerUjiRef.current.get(id);
+      kontrolerUjiRef.current.delete(id);
+      kontroler?.abort();
+    });
+    setDiagStatus((prev) => (toolId ? tanpaKunci(prev, toolId) : {}));
+  };
+  const buangHasilTerapkan = (toolId: string) => {
+    setApplyWarning((prev) => tanpaKunci(prev, toolId));
+    setApplySuccess((prev) => tanpaKunci(prev, toolId));
+  };
+  useEffect(() => {
+    const kontroler = kontrolerUjiRef.current;
+    return () => {
+      kontroler.forEach((k) => k.abort());
+      kontroler.clear();
+    };
+  }, []);
+
   const handleModeChange = (toolId: string, mode: 'model_only' | 'routing' | 'combo') => {
     const current = toolConfigs[toolId];
-    if (!current) return;
+    if (!current || current.mode === mode) return;
+    buangHasilUji(toolId);
+    buangHasilTerapkan(toolId);
     // B-1630: catat target mode yang ditinggalkan ke ingatan per
     // mode, lalu tentukan target mode tujuan: dari ingatan bila
     // mode itu pernah dikunjungi, dari potret awal bila modenya
@@ -471,6 +522,8 @@ export const CLIIntegrations: React.FC = () => {
   };
 
   const handleTargetChange = (toolId: string, target: string) => {
+    buangHasilUji(toolId);
+    buangHasilTerapkan(toolId);
     setToolConfigs((prev) => ({
       ...prev,
       [toolId]: {
@@ -488,7 +541,13 @@ export const CLIIntegrations: React.FC = () => {
     }
   };
 
+  const handleKunciGlobalChange = (kunci: string) => {
+    buangHasilUji();
+    setUserApiKey(kunci);
+  };
+
   const handleApiKeyChange = (toolId: string, apiKey: string) => {
+    buangHasilUji(toolId);
     setToolConfigs((prev) => ({
       ...prev,
       [toolId]: {
@@ -515,6 +574,8 @@ export const CLIIntegrations: React.FC = () => {
     // B-712 (Fase 36): simetri per mode — target routing/combo
     // berasal dari rules; rules gagal berarti target basi.
     if ((config.mode === 'routing' || config.mode === 'combo') && sumberGagal.includes('cli.sumberAturanRouting')) return;
+    // Target kosong tidak dikirim (tombolnya pun nonaktif di baris).
+    if (!config.target) return;
 
     // CL02: klaim ID sendiri sesudah validasi, sebelum await.
     applyingToolsRef.current.add(toolId);
@@ -553,8 +614,9 @@ export const CLIIntegrations: React.FC = () => {
           kunci: 'cli.pindaianUlangTidakTersedia',
         };
         try {
+          const nomorDeteksi = ++nomorDeteksiRef.current;
           const segar = await api.cli.detected();
-          setData(segar);
+          pasangDeteksi(nomorDeteksi, segar);
           // B-553: pindaian ulang verifikasi adalah muatan SEGAR
           // sumber utama yang BERHASIL — banner basi sumber itu
           // (dari Pindai Ulang yang gagal sebelumnya) dibersihkan,
@@ -611,12 +673,18 @@ export const CLIIntegrations: React.FC = () => {
           setApplyWarning((prev) => ({ ...prev, [toolId]: alasanVerifikasi }));
           toast.warn(
             t('cli.konfigurasiTersimpanVerifikasiGagal', {
-              tool: toolId,
+              tool: res.tool?.name || toolId,
               pesan: t(alasanVerifikasi.kunci, alasanVerifikasi.nilai),
             }),
             t('cli.verifikasiKonfigurasiJudul'),
           );
         }
+      } else {
+        // Backend menjawab 2xx tetapi menolak: jangan diam.
+        toast.error(
+          t('cli.gagalMenerapkanKonfigurasi', { pesan: res.message || t('cli.galatTidakDiketahui') }),
+          t('cli.gagalKonfigurasiJudul'),
+        );
       }
     } catch (err: unknown) {
       const msg = pesanGalatMentah(err);
@@ -680,6 +748,13 @@ export const CLIIntegrations: React.FC = () => {
     // timeout — gateway yang menggantung membuat status "menguji..." tidak
     // pernah selesai. 20 detik cukup untuk ping max_tokens=5.
     const kontroler = new AbortController();
+    kontrolerUjiRef.current.set(toolId, kontroler);
+    // Hasil hanya dicatat selama uji ini masih yang berlaku.
+    const catatHasil = (hasil: DiagStatus) => {
+      if (kontrolerUjiRef.current.get(toolId) !== kontroler) return;
+      kontrolerUjiRef.current.delete(toolId);
+      setDiagStatus((prev) => ({ ...prev, [toolId]: hasil }));
+    };
     const timerBatal = setTimeout(() => kontroler.abort(), 20_000);
     try {
       const headers: Record<string, string> = {
@@ -729,16 +804,13 @@ export const CLIIntegrations: React.FC = () => {
         // batas waktu); kegagalan baca lain adalah respons tidak
         // sah — badan mentah tidak dipantulkan ke operator.
         if (err instanceof Error && err.name === 'AbortError') throw err;
-        setDiagStatus((prev) => ({
-          ...prev,
-          [toolId]: {
+        catatHasil({
             testing: false,
             latency: Math.round(performance.now() - start),
             ok: false,
             kunci: 'cli.ujiResponsTidakSah',
             nilai: { status: res.status },
-          },
-        }));
+        });
         return;
       }
       const latency = Math.round(performance.now() - start);
@@ -753,9 +825,8 @@ export const CLIIntegrations: React.FC = () => {
         const sah =
           (jenisKonten.includes('application/json') || jenisKonten.includes('+json')) &&
           jawabanInferensiSah(toolId === 'claude', terurai);
-        setDiagStatus((prev) => ({
-          ...prev,
-          [toolId]: sah
+        catatHasil(
+          sah
             ? {
                 testing: false,
                 latency,
@@ -769,28 +840,23 @@ export const CLIIntegrations: React.FC = () => {
                 kunci: 'cli.ujiResponsTidakSah' as const,
                 nilai: { status: res.status },
               },
-        }));
+        );
       } else {
         // CL03 (sensus zip kedua): HTTP gagal tidak menampilkan
         // pesan mentah badan respons — simpan status aktual dan
         // tampilkan lewat kunci kamus, sama seperti cabang
         // respons tidak sah di atas.
-        setDiagStatus((prev) => ({
-          ...prev,
-          [toolId]: {
+        catatHasil({
             testing: false,
             latency,
             ok: false,
             status: res.status,
             kunci: 'cli.ujiGagalHttp' as const,
             nilai: { status: res.status },
-          },
-        }));
+        });
       }
     } catch (err: unknown) {
-      setDiagStatus((prev) => ({
-        ...prev,
-        [toolId]: {
+      catatHasil({
           testing: false,
           // B-592: cabang `catch` (galat jaringan/abort/timeout) tidak
           // pernah mengukur latensi — `latency` dibiarkan undefined
@@ -803,8 +869,7 @@ export const CLIIntegrations: React.FC = () => {
             : err instanceof Error
               ? { message: err.message }
               : { kunci: 'cli.koneksiGagal' as const }),
-        },
-      }));
+        });
     } finally {
       clearTimeout(timerBatal);
     }
@@ -824,45 +889,46 @@ export const CLIIntegrations: React.FC = () => {
     }
   };
 
-  const installedCount = useMemo(
-    () => (data?.tools || []).filter((t) => t.installed).length,
-    [data],
-  );
-  const totalCount = useMemo(() => (data?.tools || []).length, [data]);
-
-  const filteredTools = useMemo(() => {
+  // Cocok dengan pencarian + kategori di seluruh katalog; tab
+  // "CLI Terpasang" menyaringnya lagi ke yang terpasang.
+  const cocokFilter = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return (data?.tools || []).filter((tool) => {
-      const q = searchQuery.toLowerCase();
       const matchesSearch =
         (tool.name || '').toLowerCase().includes(q) ||
         (tool.id || '').toLowerCase().includes(q) ||
         (tool.description || '').toLowerCase().includes(q);
-
       const matchesCategory =
         selectedCategory === 'all' ||
         (tool.category || '').toLowerCase() === selectedCategory.toLowerCase();
-
-      const matchesTab = mainTab === 'all' || tool.installed;
-
-      return matchesSearch && matchesCategory && matchesTab;
+      return matchesSearch && matchesCategory;
     });
-  }, [data, searchQuery, selectedCategory, mainTab]);
+  }, [data, searchQuery, selectedCategory]);
+  const filteredTools = useMemo(
+    () => (mainTab === 'all' ? cocokFilter : cocokFilter.filter((tool) => tool.installed)),
+    [cocokFilter, mainTab],
+  );
+  const adaFilter = searchQuery.trim() !== '' || selectedCategory !== 'all';
+  const bersihkanFilter = () => {
+    setSearchQuery('');
+    setSelectedCategory('all');
+  };
 
-  // W3-13: loading bukan spinner layar-penuh — skeleton daftar
-  // baris yang bentuknya sama dengan daftar finalnya.
+  // W3-13: loading bukan spinner layar-penuh — kerangka halaman yang
+  // bentuknya sama dengan bentuk finalnya.
   if (loading && !data) {
     return (
       <div className="space-y-6">
         <PageHeader description={t('cli.deskripsiHalaman')} />
-        <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label={t('cli.memindaiPerkakasAria')}>
+        <RingkasanCli tools={null} publicBaseURL={publicBaseURL} menyegarkan />
+        <div className={`${kelasPanelDaftar} animate-pulse`} role="status" aria-label={t('cli.memindaiPerkakasAria')}>
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex items-center gap-3 py-5">
-              <Skeleton className="w-10 h-10 rounded-inner shrink-0" />
-              <div className="space-y-1.5 flex-1">
+            <div key={i} className="flex items-center gap-6 p-3 sm:px-5 sm:py-4">
+              <div className="space-y-2 flex-1">
                 <Skeleton className="h-4 w-1/4" />
                 <Skeleton className="h-3 w-1/2" />
               </div>
-              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-8 w-40 max-sm:hidden" />
             </div>
           ))}
         </div>
@@ -877,6 +943,33 @@ export const CLIIntegrations: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <PageHeader
+        description={t('cli.deskripsiHalaman')}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadData()}
+              isLoading={refreshing}
+              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              className="max-sm:flex-1 justify-center"
+            >
+              {t('cli.pindaiUlang')}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setPanduanTerbuka(true)}
+              icon={<Terminal className="w-3.5 h-3.5" />}
+              aria-haspopup="dialog"
+              className="max-sm:flex-1 justify-center"
+            >
+              {t('cli.panduanShell')}
+            </Button>
+          </>
+        }
+      />
       {sumberTerpotong.length > 0 && (
         <PeringatanDaftarTerpotong sumber={sumberTerpotong.map((k) => t(k)).join(', ')} />
       )}
@@ -918,37 +1011,12 @@ export const CLIIntegrations: React.FC = () => {
       {loadError && !data && (
         <QueryError message={'kunci' in loadError ? t(loadError.kunci) : getErrorMessage(loadError.galat)} onRetry={() => void loadData()} />
       )}
-      <PageHeader
-        description={t('cli.deskripsiHalaman')}
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void loadData()}
-            disabled={refreshing}
-            className="gap-1.5 h-8 text-xs"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            {t('cli.pindaiUlang')}
-          </Button>
-        }
-      />
-
-      {/* Top Banner: keadaan perkakas di server ini (B-1639: murni
-          Server Host; konteks klien luar tinggal di halaman Client) */}
-      <CLIEnvBanner
-        installedCount={installedCount}
-        totalCount={totalCount}
-        publicBaseURL={publicBaseURL}
-        copiedKey={copiedKey}
-        onCopy={handleCopy}
-        onOpenExportModal={() => setIsExportModalOpen(true)}
-      />
+      <RingkasanCli tools={data?.tools ?? null} publicBaseURL={publicBaseURL} menyegarkan={refreshing} />
 
       {/* Global API Key Helper Toolbar dengan Pilihan Cepat */}
       <CLIApiKeyToolbar
         userApiKey={userApiKey}
-        setUserApiKey={setUserApiKey}
+        setUserApiKey={handleKunciGlobalChange}
         showGlobalKey={showGlobalKey}
         setShowGlobalKey={setShowGlobalKey}
         registeredKeys={registeredKeys}
@@ -958,21 +1026,11 @@ export const CLIIntegrations: React.FC = () => {
       <CLIFilterToolbar
         mainTab={mainTab}
         setMainTab={setMainTab}
-        installedCount={installedCount}
-        totalCount={totalCount}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         selectedCategory={selectedCategory}
         setSelectedCategory={setSelectedCategory}
         categories={CATEGORIES}
-        statusCounts={{
-          terkonfigurasi: (data?.tools ?? []).filter(
-            (t) => statusKonfigurasiTool(t) === 'terkonfigurasi-routex',
-          ).length,
-          belumDikonfigurasi: (data?.tools ?? []).filter(
-            (t) => statusKonfigurasiTool(t) === 'belum-dikonfigurasi',
-          ).length,
-        }}
       />
 
       {/* B-1004: pengumum live sopan JUMLAH hasil pencarian/filter
@@ -987,9 +1045,10 @@ export const CLIIntegrations: React.FC = () => {
           : tJamak('cli.perkakasDitampilkanSatu', 'cli.perkakasDitampilkanLain', filteredTools.length)}
       </span>
 
-      {/* Daftar Baris Perkakas CLI (W3-06: baris polos berpemisah
-          garis; konfigurasi baris aktif mengembang ke bawah) */}
-      <div className="divide-y divide-border/60 border-y border-border/60">
+      {/* Daftar perkakas: satu panel, baris berpemisah garis; pengaturan
+          tiap baris ada di drawer-nya. */}
+      {filteredTools.length > 0 && (
+      <div className={kelasPanelDaftar}>
         {filteredTools.map((tool) => (
           <CLIToolCard
             key={tool.id}
@@ -1009,6 +1068,7 @@ export const CLIIntegrations: React.FC = () => {
             userApiKey={userApiKey}
             publicBaseURL={publicBaseURL}
             isApplying={applyingTools.has(tool.id)}
+            belumDiterapkan={toolKotor(tool.id)}
             konflikPindai={konflikPindai[tool.id]}
             successMsg={applySuccess[tool.id]}
             warningMsg={applyWarning[tool.id]}
@@ -1023,40 +1083,49 @@ export const CLIIntegrations: React.FC = () => {
           />
         ))}
       </div>
+      )}
 
       {/* Tampilan Kosong Jika Tidak Ada Perkakas yang Cocok */}
       {filteredTools.length === 0 && !(loadError && !data) && (
-        // B-863: dimigrasikan ke primitif EmptyState bersama (skala
-        // baku p-6/sm:p-8, kotak ikon aksen, judul H3 text-sm,
-        // deskripsi text-secondary) — judul/deskripsi/aksi kedua mode
-        // dipertahankan kata per kata dari kartu kustom lama.
+        // B-863: primitif EmptyState bersama. "Belum terpasang" hanya
+        // diklaim tanpa pencarian/kategori aktif; bila filter yang
+        // mengosongkan daftar, itulah yang dikatakan.
         <EmptyState
           icon={<Terminal className="w-5 h-5" />}
           title={
-            mainTab === 'installed'
+            mainTab === 'installed' && !adaFilter
               ? t('cli.belumAdaPerkakasTerpasang')
               : t('cli.tidakAdaPerkakasCocok')
           }
           description={
-            mainTab === 'installed'
+            mainTab === 'installed' && !adaFilter
               ? t('cli.periksaTabKatalog')
               : t('cli.ubahKataKunciAtauKategori')
           }
           action={
-            mainTab === 'installed' ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setMainTab('all')}
-                className="text-xs gap-1.5"
-              >
-                <Terminal className="w-3.5 h-3.5" />
-                {t('cli.bukaKatalogLengkap', { jumlah: totalCount })}
+            mainTab === 'installed' && (!adaFilter || cocokFilter.length > 0) ? (
+              <Button variant="secondary" size="sm" onClick={() => setMainTab('all')}>
+                {adaFilter
+                  ? t('cli.cariDiKatalog')
+                  : t('cli.bukaKatalogLengkap', { jumlah: data?.tools.length ?? 0 })}
+              </Button>
+            ) : adaFilter ? (
+              <Button variant="secondary" size="sm" onClick={bersihkanFilter}>
+                {t('cli.hapusFilter')}
               </Button>
             ) : undefined
           }
         />
       )}
+
+      <PanduanShellCli
+        isOpen={panduanTerbuka}
+        onClose={() => setPanduanTerbuka(false)}
+        publicBaseURL={publicBaseURL}
+        copiedKey={copiedKey}
+        onCopy={handleCopy}
+        onBukaSkrip={() => setIsExportModalOpen(true)}
+      />
 
       {/* Modal Skrip Ekspor Gabungan */}
       <CLIExportModal

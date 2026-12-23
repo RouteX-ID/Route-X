@@ -171,8 +171,8 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     expect(s).not.toContain('py-3.5 flex flex-col');
   });
 
-  it('CLIEnvBanner: kotak perintah p-3', () => {
-    const s = baca('components/cli/CLIEnvBanner.tsx');
+  it('PanduanShellCli: kotak perintah p-3', () => {
+    const s = baca('components/cli/PanduanShellCli.tsx');
     expect(s).toContain('border-border/60 p-3 rounded-lg');
     expect(s).not.toContain('border-border/60 p-2.5 rounded-lg');
   });

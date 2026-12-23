@@ -138,8 +138,8 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
     expect(baca('pages/Egress.tsx')).toContain('egress.belumAdaPool'); expect(kamusId['egress.belumAdaPool']).toContain('Belum Ada Pool Proksi Egress');
     // Refaktor UI/UX Des 2026: pil "Pemantauan Berkala Aktif/Nonaktif" menjadi Toggle berlabel tetap.
     expect(baca('pages/Requests.tsx')).toContain("t('permintaan.segarkanOtomatis')"); expect(kamusId['permintaan.segarkanOtomatis']).toBe('Segarkan otomatis');
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('berkas konfigurasi');
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.urlGateway')"); expect(kamusId['cli.urlGateway']).toBe('URL Gateway:');
+    expect(baca('components/cli/PanduanShellCli.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('berkas konfigurasi');
+    expect(baca('components/cli/PanduanShellCli.tsx')).toContain("t('cli.urlGateway')"); expect(kamusId['cli.urlGateway']).toBe('URL Gateway:');
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointOpenAi')");
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointAnthropic')");
     expect(baca('components/settings/AdvancedSettingsTab.tsx')).toContain("t('pengaturan.parameterKosongDeskripsi')"); expect(kamusId['pengaturan.parameterKosongDeskripsi']).toContain('penanda fitur dan batas waktu');
@@ -155,7 +155,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
   });
 
   it('keluarga berkas yang sama tidak menyisakan istilah lama', () => {
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('menjaga berkas');
+    expect(baca('components/cli/PanduanShellCli.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('menjaga berkas');
     expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain("t('pengaturan.targetBasisDataLabel')"); expect(kamusId['pengaturan.targetBasisDataLabel']).toBe('Target Basis Data:');
     expect(baca('pages/Egress.tsx')).toContain('egress.hapusPoolJudul'); expect(kamusId['egress.hapusPoolJudul']).toContain('Hapus Pool Egress?');
     expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('egress.tambahPoolJudul'); expect(kamusId['egress.tambahPoolJudul']).toContain('Tambah Pool Proksi Egress');

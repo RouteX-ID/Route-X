@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { CLIIntegrations } from './CLIIntegrations';
 import { api } from '../api/client';
 import type { CLIDetectedResponse, Model, RoutingRule, APIKey } from '../types';
@@ -268,7 +268,7 @@ describe('CLIIntegrations — uji koneksi tanpa model karangan (B-227)', () => {
         expect(screen.getByText('Claude Code')).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByTitle(/Uji sambungan inferensi nyata/i));
+      fireEvent.click(screen.getByRole('button', { name: 'Uji sambungan Claude Code' }));
 
       expect(
         await screen.findByText(/belum ada model terdaftar di katalog untuk diuji/i),
@@ -301,7 +301,7 @@ describe('CLIIntegrations — uji koneksi tanpa model karangan (B-227)', () => {
         expect(screen.getByText('Claude Code')).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByTitle(/Uji sambungan inferensi nyata/i));
+      fireEvent.click(screen.getByRole('button', { name: 'Uji sambungan Claude Code' }));
 
       expect(
         await screen.findByText(/daftar model gagal dimuat, jadi keadaan katalog belum dapat dipastikan/i),
@@ -329,7 +329,7 @@ describe('CLIIntegrations — uji koneksi tanpa model karangan (B-227)', () => {
         expect(screen.getByText('Claude Code')).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByTitle(/Uji sambungan inferensi nyata/i));
+      fireEvent.click(screen.getByRole('button', { name: 'Uji sambungan Claude Code' }));
 
       await waitFor(() => {
         expect(fetchSpy).toHaveBeenCalled();
@@ -498,7 +498,7 @@ describe('CLIIntegrations — rekonsiliasi pindai ulang (CL01/B-1930)', () => {
     expect(await screen.findByText(/\(model-a\)/)).toBeInTheDocument();
 
     // Draf operator: ganti mode ke routing (target aturan bawaan).
-    fireEvent.click(screen.getByRole('button', { name: /Buka konfigurasi target/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ubah target/ }));
     fireEvent.click(screen.getByRole('button', { name: /Perutean|Routing/i }));
     expect(await screen.findByText(/\(smart-failover\)/)).toBeInTheDocument();
 
@@ -508,7 +508,7 @@ describe('CLIIntegrations — rekonsiliasi pindai ulang (CL01/B-1930)', () => {
     // Konflik menyebut nilai host baru; draf tidak ditimpa diam-diam.
     expect(await screen.findByText(/Konflik pindai ulang.*model-b/)).toBeInTheDocument();
     expect(screen.getByText(/\(smart-failover\)/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke CLI/i }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Terapkan ke CLI/i }));
     await waitFor(() => {
       expect(vi.mocked(api.cli.configure)).toHaveBeenCalledWith(
         expect.objectContaining({ tool_id: 'claude', mode: 'routing', target: 'smart-failover' }),
@@ -526,7 +526,7 @@ describe('CLIIntegrations — rekonsiliasi pindai ulang (CL01/B-1930)', () => {
     render(<CLIIntegrations />);
     expect(await screen.findByText(/\(model-a\)/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Buka konfigurasi target/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ubah target/ }));
     fireEvent.click(screen.getByRole('button', { name: /Perutean|Routing/i }));
     expect(await screen.findByText(/\(smart-failover\)/)).toBeInTheDocument();
 
@@ -538,7 +538,7 @@ describe('CLIIntegrations — rekonsiliasi pindai ulang (CL01/B-1930)', () => {
     expect(await screen.findByText(/\(model-b\)/)).toBeInTheDocument();
     expect(screen.queryByText(/\(model-a\)/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Konflik pindai ulang/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke CLI/i }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Terapkan ke CLI/i }));
     await waitFor(() => {
       expect(vi.mocked(api.cli.configure)).toHaveBeenCalledWith(
         expect.objectContaining({ tool_id: 'claude', mode: 'model_only', target: 'model-b' }),
@@ -564,7 +564,7 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
     await waitFor(() => {
       expect(screen.getByText('Claude Code')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByTitle(/Uji sambungan inferensi nyata/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Uji sambungan Claude Code' }));
   }
 
   const kasusTidakSah: Array<[string, () => Response, RegExp]> = [
@@ -719,7 +719,7 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       await renderDanKlikUji();
       // CL06 (B-1953): latensi hanya label kanan, bukan di kalimat.
       expect(await screen.findByText(/201 • Terhubung$/)).toBeInTheDocument();
-      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
+      expect(screen.getByText(/^Latensi \d+ ms$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -752,7 +752,7 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
         screen.getByRole('button', { name: 'Uji sambungan OpenCode Interpreter' }),
       );
       expect(await screen.findByText(/200 OK • Terhubung$/)).toBeInTheDocument();
-      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
+      expect(screen.getByText(/^Latensi \d+ ms$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -891,8 +891,9 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       screen.queryByText(`${window.location.origin}/v1`),
     ).not.toBeInTheDocument();
     // Cuplikan salin Claude (tanpa /v1) dari basis yang sama.
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah target Claude Code' }));
     expect(
-      screen.getByText("export ANTHROPIC_BASE_URL='https://gateway.example.test'"),
+      screen.getByText(/export ANTHROPIC_BASE_URL='https:\/\/gateway\.example\.test'/),
     ).toBeInTheDocument();
   });
 
@@ -906,8 +907,9 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       expect(screen.getByText('Claude Code')).toBeInTheDocument();
     });
     expect(screen.getByText('https://gateway.example.test/v1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah target Claude Code' }));
     expect(
-      screen.getByText("export ANTHROPIC_BASE_URL='https://gateway.example.test'"),
+      screen.getByText(/export ANTHROPIC_BASE_URL='https:\/\/gateway\.example\.test'/),
     ).toBeInTheDocument();
   });
 

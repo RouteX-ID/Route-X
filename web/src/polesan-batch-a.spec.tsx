@@ -4,7 +4,7 @@ import { RequestTableRow } from './components/requests/RequestTableRow';
 import { RequestCardMobile } from './components/requests/RequestCardMobile';
 import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
 import { TrafficChart } from './components/dashboard/TrafficChart';
-import { CLIEnvBanner } from './components/cli/CLIEnvBanner';
+import { PanduanShellCli } from './components/cli/PanduanShellCli';
 import type { RequestLog, TimeSeriesPoint } from './types';
 
 // Spec pengunci Batch Polesan A (Putaran Polesan UI/UX #1, kandidat
@@ -139,26 +139,23 @@ describe('P-02: kendali tersegmentasi Dasbor dua baris di bawah lebar kartu 510p
   });
 });
 
-describe('P-04 & P-05: kartu Konektivitas CLI dan cuplikan kode', () => {
+describe('P-04 & P-05: panduan shell CLI dan cuplikan kode', () => {
   const renderBanner = () =>
     render(
-      <CLIEnvBanner
-        installedCount={3}
-        totalCount={11}
+      <PanduanShellCli
+        isOpen
+        onClose={vi.fn()}
         publicBaseURL="https://contoh.invalid"
         copiedKey={null}
-        onCopy={() => {}}
-        onOpenExportModal={() => {}}
+        onCopy={vi.fn()}
+        onBukaSkrip={vi.fn()}
       />,
     );
 
-  it('P-04: kepala kartu vertikal — label satu baris nowrap', () => {
+  it('P-04: tanpa kartu Konektivitas; judul panduan ada di kepala drawer (tahap 4)', () => {
     renderBanner();
-    const label = screen.getByText('Konektivitas CLI');
-    expect(label.className).toContain('whitespace-nowrap');
-    // Wadah kepala menumpuk vertikal (bukan sebaris berebut ruang).
-    expect(label.parentElement?.className).toContain('flex-col');
-    // B-1639: sakelar konteks Server/Laptop TIDAK ada lagi di banner.
+    expect(screen.getByRole('dialog')).toHaveTextContent('Pemuatan-Otomatis Shell Host');
+    // B-1639: sakelar konteks Server/Laptop TIDAK ada lagi.
     expect(screen.queryByRole('button', { name: /Server Host|Laptop\/PC/ })).not.toBeInTheDocument();
   });
 
