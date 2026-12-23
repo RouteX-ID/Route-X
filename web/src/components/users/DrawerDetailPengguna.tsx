@@ -248,7 +248,7 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
                   aria-describedby={galatKelolaNama ? 'kelola-nama-galat' : undefined}
                   // B-1708-A4 (ronde 1 Neon): input Kelola Pengguna ikut
                   // pola lantai formulir seperti 3 input Tambah Pengguna.
-                  className="flex-1 min-w-0 px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                  className="min-w-0 flex-1 px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                 />
                 <Button
                   variant="secondary"
