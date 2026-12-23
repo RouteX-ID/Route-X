@@ -518,6 +518,7 @@ describe('Blacksmith ronde 2 temuan 4 — invalidasi kuota terikat sesi asal', (
       useState<Record<string, KeadaanKuotaSesi>>(kuotaAwal);
     usePenerimaRekonsiliasiPenyedia(PROVIDER.id, {
       muatUlangRincian: async () => {},
+      penyediaDihapus: () => {},
       invalidasiKuota: (sessionId) => {
         generasiKuotaRef.current.set(
           sessionId,

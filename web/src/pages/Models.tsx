@@ -308,19 +308,26 @@ export const Models: React.FC<ModelsProps> = ({ onNavigate }) => {
         </div>
       )}
 
+      {/* Sapuan ronde 3 temuan 5: drawer harga menyegarkan
+          kunci harga pemetaannya sendiri (cancel +
+          invalidate terarah) — callback segarkanHarga
+          halaman di sini adalah jalur kedua atas kunci
+          yang sama dan keduanya saling membatalkan. */}
       <PricingDrawer
         mapping={terpilih?.pemetaan ?? null}
         provider={terpilih?.penyedia ?? null}
         onClose={() => setTerpilih(null)}
-        onHargaBerubah={(id) => void katalog.segarkanHarga(id)}
       />
 
+      {/* Ronde 3 temuan 5: tanpa loadProviderDetails —
+          halaman katalog tidak punya rincian drawer
+          penyedia; modal menyegarkan kanonis + pemetaan
+          penyedia tujuan saja. */}
       <AddModelModal
         isOpen={tambahTerbuka}
         onClose={() => setTambahTerbuka(false)}
         selectedProvider={null}
         pilihanPenyedia={penyedia}
-        loadProviderDetails={katalog.segarkanSemua}
         toast={toast}
         api={api}
       />

@@ -19,6 +19,7 @@ import {
 import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import { identitasSesiKini } from './identitasSesi';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
+import { umumkanEntitasTerhapus } from './entitasTerhapus';
 
 // B-1904 R7 Providers tahap 3: data + handler toggle/sync/hapus
 // halaman Providers dipindah utuh dari Providers.tsx ke hook ini.
@@ -160,6 +161,28 @@ export function useDataProviders(opsi: {
   const pilihProvider = (prov: Provider) => {
     providerAktifIdRef.current = prov.id;
     setSelectedProvider(prov);
+  };
+  // Review Blacksmith PR h-black01#1 ronde 3 temuan 4:
+  // terapkan penghapusan penyedia yang terkonfirmasi
+  // sukses pada instance halaman INI — halaman
+  // mendaftarkannya sebagai callback penyediaDihapus
+  // penerima rekonsiliasi, jadi DELETE yang selesai
+  // sesudah remount menutup drawer halaman baru yang
+  // membuka kembali penyedia itu, bukan hanya memberi
+  // tahu instance lama. Hanya seleksi yang masih
+  // menunjuk penyedia terhapus yang dibersihkan (drawer
+  // penyedia lain tidak ikut tertutup); rincian
+  // tertundanya dibatalkan nomor permintaannya agar
+  // respons yang tiba belakangan tidak menghidupkan
+  // rincian penyedia yang sudah hilang.
+  const terapkanPenghapusanProvider = (providerId: string) => {
+    const masihAktif = providerAktifIdRef.current === providerId;
+    opsi.onProviderDihapus(providerId, masihAktif);
+    if (masihAktif) {
+      providerAktifIdRef.current = null;
+      providerDetailsReqRef.current += 1;
+      setSelectedProvider(null);
+    }
   };
 
   // Data Child untuk Selected Provider
@@ -417,13 +440,18 @@ export function useDataProviders(opsi: {
       // ke pemrakarsanya — bila operator sudah membuka provider
       // lain selagi DELETE berjalan, seleksi + laci provider itu
       // tidak boleh ikut tertutup/terkosongkan oleh hapus ini.
-      const masihAktif = providerAktifIdRef.current === prov.id;
-      opsi.onProviderDihapus(prov.id, masihAktif);
-      if (masihAktif) {
-        // B-1916: panel aktif terhapus; muat ulang tertunda untuknya diabaikan.
-        providerAktifIdRef.current = null;
-        setSelectedProvider(null);
-      }
+      // Review ronde 3 temuan 4: penerima halaman aktif
+      // (terikat sesi asal) yang menerapkan penghapusan
+      // itu — drawer hasil remount yang membuka kembali
+      // penyedia ini ikut tertutup; tanpa penerima
+      // (penyedia lain yang terpilih / drawer tertutup)
+      // instance ini yang menerapkannya lokal. Drawer
+      // tidak pernah ditutup hanya karena ID tidak
+      // ditemukan di daftar (daftar bisa terpotong);
+      // keberhasilan DELETE inilah bukti definitifnya.
+      const penerima = penerimaRekonsiliasiAktif(sesiAsal, prov.id);
+      if (penerima) penerima.penyediaDihapus(prov.id);
+      else terapkanPenghapusanProvider(prov.id);
       await loadData();
     } catch (err) {
       toast.error(t('penyedia.gagalHapusPenyedia', { pesan: pesanGalatMentah(err) }));
@@ -535,6 +563,11 @@ export function useDataProviders(opsi: {
 
       await api.providers.deleteModel(provId, modelMapping.id);
       opsi.onModelDihapus(provId, modelMapping.id);
+      // Sapuan ronde 3 temuan 4: drawer harga pemetaan
+      // ini (pintu katalog / tab Model hasil remount)
+      // tidak boleh bertahan sesudah DELETE terkonfirmasi
+      // — umumkan ke registry entitas terhapus.
+      umumkanEntitasTerhapus('pemetaanModel', modelMapping.id, sesiAsal);
       toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
       // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
       // kartu — invalidasi query kanonis katalog seperti sinkron,
@@ -590,6 +623,7 @@ export function useDataProviders(opsi: {
     loadData,
     loadProviderDetails,
     pilihProvider,
+    terapkanPenghapusanProvider,
     handleToggleProvider,
     handleSyncModels,
     handleDeleteProvider,

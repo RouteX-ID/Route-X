@@ -232,6 +232,7 @@ const mockCredentialsList = vi.fn(async (_id: string) => ({ items: [] as Credent
 const mockListOAuthSessions = vi.fn(async (_id: string) => ({ items: [] as OAuthSession[] }));
 const mockRefreshOAuth = vi.fn(async (_provId: string, _sessionId: string) => ({}));
 const mockDeleteModel = vi.fn(async (_provId: string, _modelId: string) => ({}));
+const mockAddModel = vi.fn(async (_provId: string, _nama: string) => ({}));
 const mockCredentialToggle = vi.fn(async (_provId: string, _credId: string, _enabled: boolean) => ({}));
 const mockSetEgressPool = vi.fn(async (_provId: string, _credId: string, _poolId: string | null) => ({}));
 const mockOAuthSessionQuota = vi.fn(
@@ -266,6 +267,8 @@ vi.mock('../api/client', async () => {
         ) => mockOAuthSessionQuota(provId, sessionId, refresh, signal),
         deleteModel: (provId: string, modelId: string) =>
           mockDeleteModel(provId, modelId),
+        addModel: (provId: string, nama: string) =>
+          mockAddModel(provId, nama),
         models: (id: string) => mockModels(id),
         probe: (id: string) => mockProbe(id),
         testModel: (id: string, nama: string) => mockTestModel(id, nama),
@@ -286,6 +289,11 @@ vi.mock('../api/client', async () => {
       models: {
         listAll: () => mockModelsListAll(),
         pricingHistory: async () => ({ items: [] }),
+        pricingReference: async () => ({
+          available: false,
+          provider_kind: 'openai',
+          upstream_model: 'model-alpha',
+        }),
       },
       egress: {
         list: () => mockEgressList(),
@@ -2288,17 +2296,22 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     unmount();
 
     // AddModelModal: invalidasi katalog menggantung — reload
-    // rincian tetap jalan.
+    // rincian tetap jalan. Review Blacksmith ronde 3
+    // temuan 6: segarkanKatalogPemetaan menginvalidasi
+    // DUA kunci paralel — satu gerbang promise bersama
+    // untuk keduanya, bukan resolver tunggal yang
+    // tertimpa panggilan kedua (promise pertama tidak
+    // pernah selesai dan finally handler tidak tercapai).
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     let selesaikanInvalidasi!: () => void;
-    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(
-      () =>
-        new Promise<void>((res) => {
-          selesaikanInvalidasi = res;
-        }) as never,
-    );
+    const gerbangInvalidasi = new Promise<void>((resolve) => {
+      selesaikanInvalidasi = resolve;
+    });
+    const mataInvalidasi = vi
+      .spyOn(queryClient, 'invalidateQueries')
+      .mockImplementation((() => gerbangInvalidasi) as never);
     const loadModal = vi.fn(async () => {});
     render(
       <QueryClientProvider client={queryClient}>
@@ -2319,10 +2332,27 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     });
     fireEvent.click(screen.getByRole('button', { name: /Simpan Model/ }));
     await act(async () => {});
+    // Kedua kunci katalog diinvalidasi, reload rincian
+    // sudah mulai sebelum gerbang dilepas, dan pending
+    // simpan masih menahan tombolnya.
+    expect(mataInvalidasi).toHaveBeenCalledWith({
+      queryKey: ['katalogModel', 'kanonik'],
+    });
+    expect(mataInvalidasi).toHaveBeenCalledWith({
+      queryKey: ['katalogModel', 'pemetaan', 'prov-a'],
+    });
     expect(loadModal).toHaveBeenCalledWith('prov-a');
+    expect(screen.getByRole('button', { name: /Simpan Model/ })).toBeDisabled();
     await act(async () => {
       selesaikanInvalidasi();
     });
+    // Gerbang selesai: handler benar-benar tuntas dan
+    // pending dilepas, bukan menggantung di Promise.all.
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Simpan Model/ }),
+      ).not.toBeDisabled(),
+    );
   });
 
   it('hapus model: reload rincian paralel dengan invalidasi katalog yang menggantung', async () => {
@@ -2340,29 +2370,52 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     });
     const muatSebelum = mockModels.mock.calls.length;
     // Invalidasi katalog menggantung sesudah DELETE berhasil.
+    // Ronde 3 temuan 6: satu gerbang bersama untuk kedua
+    // kunci katalog; kunci nonkatalog tetap delegasi ke
+    // invalidasi asli.
     let selesaikanInvalidasi!: () => void;
+    const gerbangInvalidasi = new Promise<void>((resolve) => {
+      selesaikanInvalidasi = resolve;
+    });
     const invalidasiAsli = queryClient.invalidateQueries.bind(queryClient);
-    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(((
-      opsi: { queryKey?: unknown[] },
-    ) => {
-      if (opsi?.queryKey?.[0] === 'katalogModel') {
-        return new Promise<void>((res) => {
-          selesaikanInvalidasi = res;
-        });
-      }
-      return invalidasiAsli(opsi as never);
-    }) as never);
+    const mataInvalidasi = vi
+      .spyOn(queryClient, 'invalidateQueries')
+      .mockImplementation(((
+        opsi: { queryKey?: unknown[] },
+      ) => {
+        if (opsi?.queryKey?.[0] === 'katalogModel') {
+          return gerbangInvalidasi;
+        }
+        return invalidasiAsli(opsi as never);
+      }) as never);
     await act(async () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Hapus model model-alpha' }),
       );
     });
     expect(mockDeleteModel).toHaveBeenCalledWith('prov-a', 'pm-a');
-    // Rincian sudah dimuat ulang walau refetch katalog belum selesai.
+    // Kedua kunci katalog diinvalidasi dan rincian sudah
+    // dimuat ulang walau refetch katalog belum selesai;
+    // pending hapus masih menahan tombolnya.
+    expect(mataInvalidasi).toHaveBeenCalledWith({
+      queryKey: ['katalogModel', 'kanonik'],
+    });
+    expect(mataInvalidasi).toHaveBeenCalledWith({
+      queryKey: ['katalogModel', 'pemetaan', 'prov-a'],
+    });
     expect(mockModels.mock.calls.length).toBeGreaterThan(muatSebelum);
+    expect(
+      screen.getByRole('button', { name: 'Hapus model model-alpha' }),
+    ).toBeDisabled();
     await act(async () => {
       selesaikanInvalidasi();
     });
+    // Gerbang selesai: pending hapus benar-benar dilepas.
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Hapus model model-alpha' }),
+      ).not.toBeDisabled(),
+    );
   });
 
   it('simpan URL bersamaan preset egress: snapshot lama tidak menimpa pool baru', async () => {
@@ -7108,5 +7161,574 @@ describe('Blacksmith PR h-black01#1 ronde 2 — no_changes eksternal, penerima h
         name: 'Atur harga model-alpha di Provider Alpha',
       }),
     ).toBeNull();
+  });
+});
+
+// Review Blacksmith PR h-black01#1 ronde 3 (7973421341):
+// 1. no_changes form URL + GET konfirmasi gagal: bukti
+//    endpoint lama gugur, Pengaturan tetap URL server.
+// 2. Pemetaan terhapus + penyegaran katalog gagal: baris
+//    + aksi harga hilang di bawah alert, Coba Lagi
+//    terarah memulihkan sesuai respons terbaru.
+// 3. Tambah model manual selesai sesudah remount penuh
+//    Providers: drawer aktif menampilkan model baru.
+// 4. DELETE penyedia selesai sesudah remount + drawer
+//    dibuka kembali: drawer terhapus tertutup, drawer
+//    penyedia lain tetap terbuka.
+// Sapuan pola sama: preset egress no_changes + GET
+// gagal, drawer edit pool egress terhapus sesudah
+// remount, drawer harga pemetaan terhapus sesudah
+// remount.
+describe('Blacksmith PR h-black01#1 ronde 3 — no_changes GET gagal, katalog galat, penerima tambah/hapus, drawer entitas terhapus', () => {
+  const modelAlpha: ProviderModel = {
+    id: 'pm-a',
+    model_id: 'model-a',
+    provider_id: 'prov-a',
+    upstream_model_name: 'model-alpha',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  };
+  const modelBeta: ProviderModel = {
+    id: 'pm-b',
+    model_id: 'model-b',
+    provider_id: 'prov-b',
+    upstream_model_name: 'model-beta',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [modelAlpha] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockUpdateProvider.mockResolvedValue({});
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    mockAddModel.mockResolvedValue({});
+    mockDeleteProvider.mockResolvedValue({});
+    mockDeleteModel.mockResolvedValue({});
+    mockEgressDelete.mockResolvedValue({});
+  });
+
+  const bukaDrawer = async (nama: string) => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Kelola model dan akun penyedia ${nama}`,
+      }),
+    );
+  };
+  const bukaDrawerAlpha = async () => {
+    await bukaDrawer('Provider Alpha');
+    return screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+  };
+
+  it('temuan 1: no_changes form URL + GET konfirmasi gagal — bukti URL lama gugur, buka ulang Pengaturan tetap URL server sesudah daftar pulih', async () => {
+    render(bungkus(<Providers />));
+    const tombolUji = await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(tombolUji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: 'https://api-eksternal.example.com/v9' },
+    });
+    mockUpdateProvider.mockRejectedValueOnce(
+      new ApiError(400, 'no_changes', 'tidak ada perubahan yang diminta'),
+    );
+    // GET daftar konfirmasi gagal: data daftar lama (URL
+    // A) dipertahankan cache, tetapi nilai form yang
+    // ditolak no_changes sudah terkonfirmasi di server.
+    mockListAll.mockRejectedValueOnce(new Error('daftar tak terjangkau'));
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Konfigurasi' }),
+      );
+    });
+    expect(
+      await screen.findByText(/tidak ada perubahan yang diminta/),
+    ).toBeInTheDocument();
+    // Bukti inferensi endpoint lama tidak tampil sebagai
+    // bukti kini walau daftar belum bisa dibaca ulang.
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull(),
+    );
+
+    // Daftar pulih membawa URL server; membuka ulang
+    // Pengaturan tetap menampilkan URL itu.
+    mockListAll.mockResolvedValue({
+      items: [
+        { ...PROV_A, base_url: 'https://api-eksternal.example.com/v9' },
+        PROV_B,
+      ],
+    });
+    const laci = await screen.findByRole('dialog');
+    fireEvent.click(within(laci).getByRole('button', { name: 'Tutup panel' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Coba Lagi' }));
+    });
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Buka pengaturan penyedia Provider Alpha',
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        (screen.getByLabelText('URL Dasar Endpoint') as HTMLInputElement)
+          .value,
+      ).toBe('https://api-eksternal.example.com/v9'),
+    );
+  });
+
+  it('sapuan temuan 1: preset egress no_changes (konsol lain mendahului) + GET konfirmasi gagal — bukti jalur lama gugur, ubin ikut server', async () => {
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    render(bungkus(<Providers />));
+    const tombolUji = await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(tombolUji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    const ubin = await screen.findByRole('button', { name: /Pool Alpha/ });
+    expect(ubin).toHaveAttribute('aria-pressed', 'false');
+    mockUpdateProvider.mockRejectedValueOnce(
+      new ApiError(400, 'no_changes', 'tidak ada perubahan yang diminta'),
+    );
+    mockListAll.mockRejectedValueOnce(new Error('daftar tak terjangkau'));
+    await act(async () => {
+      fireEvent.click(ubin);
+    });
+    expect(mockUpdateProvider).toHaveBeenCalledWith('prov-a', {
+      egress_pool_id: 'pool-a',
+    });
+    // Ubin menunjukkan jalur terkonfirmasi server walau
+    // daftar gagal dibaca ulang, dan bukti jalur lama
+    // (Direct) tidak lagi diklaim bukti kini.
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Pool Alpha/ }),
+      ).toHaveAttribute('aria-pressed', 'true'),
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull(),
+    );
+  });
+
+  it('temuan 2: DELETE pemetaan sukses lalu GET pemetaan A gagal — alert A, baris + aksi harga A hilang, B tetap, Coba Lagi terarah pulih', async () => {
+    let terhapus = false;
+    let gagalPemetaanA = false;
+    mockModels.mockImplementation(async (id: string) => {
+      if (id === 'prov-a') {
+        if (gagalPemetaanA) throw new Error('pemetaan tak terjangkau');
+        return { items: terhapus ? [] : [modelAlpha] };
+      }
+      return { items: [modelBeta] };
+    });
+    mockModelsListAll.mockImplementation(async () => ({
+      items: [
+        ...(terhapus
+          ? []
+          : [
+              {
+                id: 'model-a',
+                model_id: 'model-alpha',
+                providers: [{ provider_id: 'prov-a' }],
+              } as unknown as Model,
+            ]),
+        {
+          id: 'model-b',
+          model_id: 'model-beta',
+          providers: [{ provider_id: 'prov-b' }],
+        } as unknown as Model,
+      ],
+    }));
+    let selesaikanDelete!: () => void;
+    mockDeleteModel.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanDelete = () => {
+            terhapus = true;
+            gagalPemetaanA = true;
+            res({});
+          };
+        }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>,
+    );
+    await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hapus model model-alpha' }),
+      );
+    });
+    expect(mockDeleteModel).toHaveBeenCalledWith('prov-a', 'pm-a');
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Models onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId('baris-model-pm-a')).toBeInTheDocument();
+    expect(await screen.findByTestId('baris-model-pm-b')).toBeInTheDocument();
+
+    await act(async () => {
+      selesaikanDelete();
+    });
+    // Alert menamai A dan baris + aksi harganya benar-
+    // benar hilang (data cache lama tidak membentuk
+    // baris yang bisa diaksi); baris B tetap tampil.
+    const alertA = await screen.findByText(
+      /Model dari Provider Alpha belum dapat dimuat/,
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByTestId('baris-model-pm-a')).toBeNull(),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: 'Atur harga model-alpha di Provider Alpha',
+      }),
+    ).toBeNull();
+    expect(screen.getByTestId('baris-model-pm-b')).toBeInTheDocument();
+
+    // Coba Lagi hanya menyegarkan pemetaan A yang gagal;
+    // respons terbaru (kosong) memulihkan tanpa
+    // menghidupkan baris terhapus dan tanpa membatalkan
+    // bacaan pemetaan B.
+    const panggilanB = mockModels.mock.calls.filter(
+      (c) => c[0] === 'prov-b',
+    ).length;
+    const panggilanA = mockModels.mock.calls.filter(
+      (c) => c[0] === 'prov-a',
+    ).length;
+    gagalPemetaanA = false;
+    await act(async () => {
+      fireEvent.click(
+        within(alertA.closest('div') as HTMLElement).getByRole('button', {
+          name: 'Coba Lagi',
+        }),
+      );
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByText(/Model dari Provider Alpha belum dapat dimuat/),
+      ).toBeNull(),
+    );
+    expect(screen.queryByTestId('baris-model-pm-a')).toBeNull();
+    expect(screen.getByTestId('baris-model-pm-b')).toBeInTheDocument();
+    expect(
+      mockModels.mock.calls.filter((c) => c[0] === 'prov-a').length,
+    ).toBeGreaterThan(panggilanA);
+    expect(
+      mockModels.mock.calls.filter((c) => c[0] === 'prov-b').length,
+    ).toBe(panggilanB);
+  });
+
+  it('temuan 3: tambah model manual selesai sesudah remount penuh Providers — satu POST, hitungan kartu naik, baris baru tampil di drawer aktif tanpa dibuka ulang', async () => {
+    const modelBaru: ProviderModel = {
+      id: 'pm-baru',
+      model_id: 'model-baru-id',
+      provider_id: 'prov-a',
+      upstream_model_name: 'model-baru',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+    };
+    let ditambah = false;
+    mockModels.mockImplementation(async (id: string) => ({
+      items:
+        id === 'prov-a'
+          ? ditambah
+            ? [modelAlpha, modelBaru]
+            : [modelAlpha]
+          : [],
+    }));
+    mockModelsListAll.mockImplementation(async () => ({
+      items: [
+        {
+          id: 'model-a',
+          model_id: 'model-alpha',
+          providers: [{ provider_id: 'prov-a' }],
+        } as unknown as Model,
+        ...(ditambah
+          ? [
+              {
+                id: 'model-baru-id',
+                model_id: 'model-baru',
+                providers: [{ provider_id: 'prov-a' }],
+              } as unknown as Model,
+            ]
+          : []),
+      ],
+    }));
+    let selesaikanPost!: () => void;
+    mockAddModel.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPost = () => {
+            ditambah = true;
+            res({});
+          };
+        }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    const pertama = render(halaman);
+    await bukaDrawerAlpha();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tambah model manual' }),
+    );
+    fireEvent.change(await screen.findByLabelText(/ID Model/), {
+      target: { value: 'model-baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Model/ }));
+    expect(mockAddModel).toHaveBeenCalledTimes(1);
+    expect(mockAddModel).toHaveBeenCalledWith('prov-a', 'model-baru');
+
+    // Tutup modal selagi POST tertahan, pindah halaman,
+    // kembali (remount penuh), buka drawer A lagi.
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    pertama.unmount();
+    render(halaman);
+    await bukaDrawerAlpha();
+    expect(screen.queryByText('model-baru')).toBeNull();
+    expect(screen.getAllByText('1 model').length).toBeGreaterThan(0);
+
+    await act(async () => {
+      selesaikanPost();
+    });
+    // Drawer aktif menampilkan baris model baru tanpa
+    // dibuka ulang dan hitungan kartu ikut naik.
+    expect(await screen.findByText('model-baru')).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.getAllByText('2 model').length).toBeGreaterThan(0),
+    );
+    expect(mockAddModel).toHaveBeenCalledTimes(1);
+  });
+
+  const buatSkenarioHapusProviderTertahan = async () => {
+    let terhapus = false;
+    mockListAll.mockImplementation(async () => ({
+      items: terhapus ? [PROV_B] : [PROV_A, PROV_B],
+    }));
+    let selesaikanDeleteMentah!: () => void;
+    mockDeleteProvider.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanDeleteMentah = () => {
+            terhapus = true;
+            res({});
+          };
+        }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    const pertama = render(halaman);
+    await bukaDrawerAlpha();
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Hapus penyedia' }),
+      );
+    });
+    expect(mockDeleteProvider).toHaveBeenCalledWith('prov-a');
+    pertama.unmount();
+    return {
+      halaman,
+      selesaikanDelete: async () => {
+        await act(async () => {
+          selesaikanDeleteMentah();
+        });
+      },
+    };
+  };
+
+  it('temuan 4: DELETE penyedia selesai sesudah remount + drawer A dibuka kembali — drawer A tertutup, kartu A hilang', async () => {
+    const skenario = await buatSkenarioHapusProviderTertahan();
+    render(skenario.halaman);
+    await bukaDrawer('Provider Alpha');
+    const laci = await screen.findByRole('dialog');
+    expect(within(laci).getAllByText('Provider Alpha').length).toBeGreaterThan(0);
+
+    await skenario.selesaikanDelete();
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('dialog')).toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: 'Kelola model dan akun penyedia Provider Alpha',
+        }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Beta',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('temuan 4 kontrol: DELETE A selesai sesudah remount selagi drawer B terbuka — drawer B tetap terbuka', async () => {
+    const skenario = await buatSkenarioHapusProviderTertahan();
+    render(skenario.halaman);
+    await bukaDrawer('Provider Beta');
+    const laci = await screen.findByRole('dialog');
+    expect(within(laci).getAllByText('Provider Beta').length).toBeGreaterThan(0);
+
+    await skenario.selesaikanDelete();
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: 'Kelola model dan akun penyedia Provider Alpha',
+        }),
+      ).toBeNull(),
+    );
+    const laciSesudah = screen.getByRole('dialog');
+    expect(
+      within(laciSesudah).getAllByText('Provider Beta').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('sapuan temuan 4: DELETE pool egress selesai sesudah remount + drawer edit dibuka kembali — drawer tertutup, kartu pool hilang', async () => {
+    let terhapus = false;
+    mockEgressList.mockImplementation(async () => ({
+      items: terhapus ? [POOL_B] : [POOL_A, POOL_B],
+    }));
+    let selesaikanDelete!: () => void;
+    mockEgressDelete.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanDelete = () => {
+            terhapus = true;
+            res({});
+          };
+        }),
+    );
+    const halaman = bungkus(<Egress />);
+    const pertama = render(halaman);
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const hapus = screen.getAllByRole('button', { name: /Hapus/ });
+    await act(async () => {
+      fireEvent.click(hapus[0]);
+    });
+    expect(mockEgressDelete).toHaveBeenCalledWith('pool-a');
+
+    pertama.unmount();
+    render(halaman);
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const ubah = screen.getAllByRole('button', { name: 'Ubah' });
+    fireEvent.click(ubah[0]);
+    expect(await screen.findByLabelText('Nama Pool *')).toBeInTheDocument();
+
+    await act(async () => {
+      selesaikanDelete();
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByLabelText('Nama Pool *')).toBeNull(),
+    );
+    expect(screen.queryByText('Pool Alpha')).toBeNull();
+    expect(screen.getByText('Pool Beta')).toBeInTheDocument();
+  });
+
+  it('sapuan temuan 4: DELETE pemetaan selesai sesudah remount ke katalog + drawer harga dibuka — drawer harga tertutup, baris hilang', async () => {
+    let terhapus = false;
+    mockModels.mockImplementation(async (id: string) => ({
+      items: id === 'prov-a' && !terhapus ? [modelAlpha] : [],
+    }));
+    mockModelsListAll.mockImplementation(async () => ({
+      items: terhapus
+        ? []
+        : [
+            {
+              id: 'model-a',
+              model_id: 'model-alpha',
+              providers: [{ provider_id: 'prov-a' }],
+            } as unknown as Model,
+          ],
+    }));
+    let selesaikanDelete!: () => void;
+    mockDeleteModel.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanDelete = () => {
+            terhapus = true;
+            res({});
+          };
+        }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const pertama = render(
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>,
+    );
+    await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hapus model model-alpha' }),
+      );
+    });
+    expect(mockDeleteModel).toHaveBeenCalledWith('prov-a', 'pm-a');
+
+    pertama.unmount();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Models onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId('baris-model-pm-a')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Atur harga model-alpha di Provider Alpha',
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: /Harga — model-alpha/ }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      selesaikanDelete();
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: /Harga — model-alpha/ }),
+      ).toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByTestId('baris-model-pm-a')).toBeNull(),
+    );
   });
 });

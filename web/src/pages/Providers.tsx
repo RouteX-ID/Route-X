@@ -357,6 +357,7 @@ export const Providers: React.FC = () => {
     loadData,
     loadProviderDetails,
     pilihProvider,
+    terapkanPenghapusanProvider,
     handleToggleProvider,
     handleSyncModels,
     handleDeleteProvider,
@@ -409,6 +410,10 @@ export const Providers: React.FC = () => {
   };
   usePenerimaRekonsiliasiPenyedia(selectedProvider?.id, {
     muatUlangRincian: loadProviderDetails,
+    // Ronde 3 temuan 4: DELETE terkonfirmasi dari
+    // instance lama menutup drawer halaman ini bila
+    // penyedia terhapus yang sedang terbuka di sini.
+    penyediaDihapus: terapkanPenghapusanProvider,
     invalidasiKuota: invalidasiKuotaSesiSendiri,
     rekonsiliasi: async (providerId) => {
       invalidasiHasilUjiProvider(providerId);
@@ -1427,8 +1432,22 @@ export const Providers: React.FC = () => {
       // memilih preset yang sudah aktif ditolak 400
       // no_changes — terbukti tidak diterapkan, bukti uji
       // jalur kini tidak diinvalidasi karenanya (bacaan
-      // konfirmasi tetap berjalan).
-      if (!galatTanpaPerubahan(err)) {
+      // konfirmasi tetap berjalan). Sapuan ronde 3
+      // temuan 1: no_changes juga membuktikan server
+      // SUDAH bernilai preset tujuan — bila konsol lain
+      // memasang preset itu selagi snapshot lokal masih
+      // jalur lama, catat nilai terkonfirmasi itu
+      // sebagai sidik SEBELUM refetch; refetch yang
+      // gagal mempertahankan daftar lama dan tanpa
+      // pencatatan ini bukti jalur lama tampil sebagai
+      // bukti jalur kini. Preset yang memang sudah aktif
+      // bernilai sama dengan sidik tercatat, jadi bukti
+      // tidak ikut gugur.
+      if (galatTanpaPerubahan(err)) {
+        catatPerubahanKonfigurasi(provId, {
+          egress_pool_id: poolId ?? undefined,
+        });
+      } else {
         invalidasiHasilUjiProvider(provId);
       }
       await refetchProviders();

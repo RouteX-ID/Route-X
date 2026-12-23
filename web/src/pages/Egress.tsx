@@ -23,6 +23,11 @@ import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { getErrorMessage } from '../utils/error';
 import { segarkanDaftarProvider } from '../lib/daftarProvider';
 import { segarkanRingkasanPool } from '../lib/useDataProviders';
+import { identitasSesiKini } from '../lib/identitasSesi';
+import {
+  umumkanEntitasTerhapus,
+  useEntitasTerhapus,
+} from '../lib/entitasTerhapus';
 
 export const Egress: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -230,6 +235,29 @@ export const Egress: React.FC = () => {
       return berikut;
     });
   };
+  // Sapuan ronde 3 temuan 4: DELETE pool yang
+  // terkonfirmasi sukses dari instance halaman lama
+  // (sesudah remount, drawer edit pool itu dibuka
+  // kembali) menutup drawer edit + membuang kartu +
+  // panel probe pool itu di halaman yang kini tampil —
+  // daftar lokal halaman ini tidak disegarkan reload
+  // instance lama. Penanda terhapus ikut dicatat agar
+  // probe yang sedang berjalan di halaman ini tidak
+  // memasang panel pool yang sudah hilang. Instance
+  // pemrakarsa DELETE melewati pengumumannya sendiri:
+  // kartu + panelnya dibersihkan jalur hapusnya sendiri
+  // sesudah reload diterapkan (perilaku lama yang
+  // dikunci tes probe pool terhapus), bukan seketika
+  // oleh registry.
+  const pengumumanSendiriRef = useRef<Set<string>>(new Set());
+  useEntitasTerhapus('poolEgress', (poolId) => {
+    if (pengumumanSendiriRef.current.delete(poolId)) return;
+    poolTerhapusRef.current.set(poolId, probeSeqRef.current);
+    hapusProbeFeedbackPool(poolId);
+    poolsRef.current = poolsRef.current.filter((p) => p.id !== poolId);
+    setPools((prev) => prev.filter((p) => p.id !== poolId));
+    setEditingPool((prev) => (prev?.id === poolId ? null : prev));
+  });
   const tandaiProbeFeedbackHistoris = (poolId: string) => {
     tetapkanProbeFeedbackPerPool((prev) => {
       const entri = prev.get(poolId);
@@ -616,6 +644,7 @@ export const Egress: React.FC = () => {
     if (deletingPoolIdRef.current !== null) return;
     deletingPoolIdRef.current = id;
     setDeletingPoolId(id);
+    const sesiAsal = identitasSesiKini();
     try {
       const ok = await confirmModal({
         title: t('egress.hapusPoolJudul'),
@@ -633,6 +662,12 @@ export const Egress: React.FC = () => {
       // ini sebelum memasang panel, karena poolsRef belum
       // berubah sampai reload sesudah hapus diterapkan.
       poolTerhapusRef.current.set(id, probeSeqRef.current);
+      // Sapuan ronde 3 temuan 4: umumkan penghapusan
+      // terkonfirmasi ini ke halaman Egress yang kini
+      // tampil (hasil remount) — drawer edit + kartu
+      // pool ini di sana ikut dibersihkan.
+      pengumumanSendiriRef.current.add(id);
+      umumkanEntitasTerhapus('poolEgress', id, sesiAsal);
       toast.success(t('egress.poolDihapusPesan', { nama: name }), t('egress.egressDihapusJudul'));
       // FE-12: hasil ping milik pool yang baru dihapus tidak boleh
       // tertinggal tampil.

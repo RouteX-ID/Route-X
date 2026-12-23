@@ -222,8 +222,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // menentukan invalidasi (sama = bukti tetap sah, beda
       // = konfigurasi server memang berubah). Galat ambigu
       // (timeout/jaringan) tetap rekonsiliasi seperti
-      // sebelumnya.
+      // sebelumnya. Review ronde 3 temuan 1: nilai form
+      // yang ditolak no_changes adalah nilai yang SUDAH
+      // terkonfirmasi di server — catat sebagai sidik
+      // SEBELUM refetch, sejajar sakelar system_as_user
+      // di bawah. Refetch yang gagal mempertahankan data
+      // daftar lama (URL A), jadi tanpa pencatatan ini
+      // sidik tetap URL lama dan bukti inferensinya
+      // tampil sebagai bukti endpoint kini. Nilai yang
+      // memang sama tidak menggugurkan bukti:
+      // catatPerubahanKonfigurasi membandingkan sidiknya.
       if (galatTanpaPerubahan(err)) {
+        onSidikKonfigurasiBerubah?.(provId, { ...configForm });
         await refetchProviders?.();
       } else {
         onGalatMutasiKonfigurasi?.(provId);

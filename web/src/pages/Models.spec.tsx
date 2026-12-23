@@ -83,6 +83,8 @@ const mockProviderModels = vi.fn();
 const mockModelsListAll = vi.fn();
 const mockPricingHistory = vi.fn();
 const mockPricingReference = vi.fn();
+const mockAddModel = vi.fn(async (_provId: string, _nama: string) => ({}));
+const mockSetPrice = vi.fn(async (_id: string, _data: unknown) => ({}));
 
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
@@ -94,13 +96,13 @@ vi.mock('../api/client', async () => {
       providers: {
         listAll: () => mockProvidersListAll(),
         models: (id: string) => mockProviderModels(id),
-        addModel: vi.fn(async () => ({})),
+        addModel: (id: string, nama: string) => mockAddModel(id, nama),
       },
       models: {
         listAll: () => mockModelsListAll(),
         pricingHistory: (id: string) => mockPricingHistory(id),
         pricingReference: (id: string) => mockPricingReference(id),
-        setPrice: vi.fn(async () => ({})),
+        setPrice: (id: string, data: unknown) => mockSetPrice(id, data),
         pricingReferenceCatalog: vi.fn(async () => ({ items: [], note: '' })),
       },
     },
@@ -133,6 +135,8 @@ describe('Models — katalog Model & Harga (Refaktor UI/UX Des 2026)', () => {
     mockModelsListAll.mockResolvedValue({ items: [GPT, CLAUDE] });
     mockPricingHistory.mockImplementation(async (id: string) => ({ items: RIWAYAT[id] ?? [] }));
     mockPricingReference.mockResolvedValue({ available: false, provider_kind: 'openai', upstream_model: 'x' });
+    mockAddModel.mockResolvedValue({});
+    mockSetPrice.mockResolvedValue({});
   });
 
   it('merakit satu baris per pemetaan: nama kanonis, penyedia, ID upstream, harga efektif', async () => {
@@ -293,5 +297,131 @@ describe('Models — katalog Model & Harga (Refaktor UI/UX Des 2026)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Penyedia')).toBeInTheDocument();
     expect(within(dialog).getByText('Pilih penyedia')).toBeInTheDocument();
+  });
+
+  it('tambah model dari katalog hanya menyegarkan kanonis + pemetaan penyedia tujuan; pemetaan + harga penyedia lain tidak dibatalkan (Blacksmith ronde 3 temuan 5)', async () => {
+    let ditambah = false;
+    const pemetaanBaru = buatPemetaan('map-baru', 'prov-openai', 'm-baru', 'model-baru-upstream');
+    mockProviderModels.mockImplementation(async (id: string) => ({
+      items:
+        id === 'prov-openai' && ditambah
+          ? [...PEMETAAN[id], pemetaanBaru]
+          : (PEMETAAN[id] ?? []),
+    }));
+    mockModelsListAll.mockImplementation(async () => ({
+      items: ditambah
+        ? [GPT, CLAUDE, buatModel('m-baru', 'model-baru', 'Model Baru')]
+        : [GPT, CLAUDE],
+    }));
+    mockAddModel.mockImplementation(async () => {
+      ditambah = true;
+      return {};
+    });
+    renderHalaman();
+    await screen.findByTestId('katalog-model-tabel');
+    await waitFor(() => expect(within(tabel()).getByText('$2.5')).toBeInTheDocument());
+
+    const hitung = (mock: typeof mockProviderModels, id: string) =>
+      mock.mock.calls.filter((c) => c[0] === id).length;
+    const awal = {
+      kanonis: mockModelsListAll.mock.calls.length,
+      pemetaanA: hitung(mockProviderModels, 'prov-openai'),
+      pemetaanB: hitung(mockProviderModels, 'prov-anthropic'),
+      hargaB: hitung(mockPricingHistory, 'map-claude'),
+    };
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Model' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Penyedia/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /OpenAI Utama/ }));
+    fireEvent.change(within(dialog).getByLabelText(/ID Model/), {
+      target: { value: 'model-baru-upstream' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Simpan Model/ }));
+
+    expect(mockAddModel).toHaveBeenCalledWith('prov-openai', 'model-baru-upstream');
+    // Baris model baru tampil dari penyegaran terarah.
+    expect(await screen.findByTestId('baris-model-map-baru')).toBeInTheDocument();
+    expect(within(tabel()).getByText('Model Baru')).toBeInTheDocument();
+    // Hanya kanonis + pemetaan A yang disegarkan;
+    // pemetaan + harga B tidak dimuat ulang/dibatalkan.
+    expect(mockModelsListAll.mock.calls.length).toBeGreaterThan(awal.kanonis);
+    expect(hitung(mockProviderModels, 'prov-openai')).toBeGreaterThan(awal.pemetaanA);
+    expect(hitung(mockProviderModels, 'prov-anthropic')).toBe(awal.pemetaanB);
+    expect(hitung(mockPricingHistory, 'map-claude')).toBe(awal.hargaB);
+  });
+
+  it('kanonis refetch gagal (data lama + isError): nama/status tidak diklaim dari cache basi, ID upstream tampil + peringatan (sapuan ronde 3)', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <Models onNavigate={onNavigate} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('katalog-model-tabel');
+    expect(within(tabel()).getByText('GPT-5')).toBeInTheDocument();
+
+    mockModelsListAll.mockRejectedValue(new Error('kanonis tak terjangkau'));
+    await queryClient.invalidateQueries({
+      queryKey: ['katalogModel', 'kanonik'],
+    });
+    expect(
+      await screen.findByText(/Nama model kanonis belum dapat dimuat/),
+    ).toBeInTheDocument();
+    // Baris pemetaan terverifikasi tetap tampil dengan ID
+    // upstream; nama kanonis lama tidak diklaim.
+    expect(within(tabel()).getByTestId('baris-model-map-gpt')).toBeInTheDocument();
+    expect(within(tabel()).queryByText('GPT-5')).toBeNull();
+    expect(
+      within(within(tabel()).getByTestId('baris-model-map-gpt')).getAllByText(
+        'gpt-5-2026-01',
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('pasang harga dari katalog menyegarkan sel harga baris itu (satu jalur invalidasi drawer, sapuan ronde 3 temuan 5)', async () => {
+    let hargaBaru = false;
+    mockPricingHistory.mockImplementation(async (id: string) => ({
+      items:
+        id === 'map-gpt' && hargaBaru
+          ? [buatHarga('map-gpt', '4', '12', '2')]
+          : (RIWAYAT[id] ?? []),
+    }));
+    mockSetPrice.mockImplementation(async () => {
+      hargaBaru = true;
+      return {};
+    });
+    renderHalaman();
+    await screen.findByTestId('katalog-model-tabel');
+    await waitFor(() => expect(within(tabel()).getByText('$2.5')).toBeInTheDocument());
+    fireEvent.click(
+      within(tabel()).getByRole('button', {
+        name: 'Atur harga GPT-5 di OpenAI Utama',
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: /Harga — gpt-5-2026-01/ }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Input \(USD/), {
+      target: { value: '4' },
+    });
+    fireEvent.change(screen.getByLabelText(/Output \(USD/), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pasang harga' }));
+    expect(mockSetPrice).toHaveBeenCalledWith(
+      'map-gpt',
+      expect.objectContaining({
+        input_per_1m_usd: '4',
+        output_per_1m_usd: '12',
+      }),
+    );
+    const baris = within(tabel()).getByTestId('baris-model-map-gpt');
+    await waitFor(() => expect(within(baris).getByText('$4')).toBeInTheDocument());
+    expect(within(baris).getByText('$12')).toBeInTheDocument();
   });
 });

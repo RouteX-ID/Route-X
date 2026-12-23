@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from '../../utils/error';
 import { formatUSD } from '../../utils/money';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -72,11 +73,14 @@ export interface PricingDrawerProps {
   mapping: ProviderModel | null;
   provider: Provider | null;
   onClose: () => void;
-  // Refaktor UI/UX Des 2026: drawer ini kini punya DUA pintu masuk —
+  // Refaktor UI/UX Des 2026: drawer ini punya DUA pintu masuk —
   // tab Model di laci Penyedia (konteks satu penyedia) dan katalog
-  // Model & Harga (semua penyedia). Katalog memakai callback ini untuk
-  // menyegarkan sel harga baris yang baru dipasang harganya.
-  onHargaBerubah?: (idPemetaan: string) => void;
+  // Model & Harga (semua penyedia). Sapuan ronde 3 temuan 5:
+  // tidak ada callback penyegaran halaman — drawer ini
+  // menyegarkan kunci ['hargaPemetaan', id] sendiri
+  // (cancel + invalidate terarah) dan sel harga katalog
+  // membaca kunci yang sama; callback halaman atas kunci
+  // itu adalah jalur kedua yang saling membatalkan.
 }
 
 // PricingDrawer menampilkan, untuk SATU pemetaan provider–model:
@@ -89,7 +93,7 @@ export interface PricingDrawerProps {
 // Endpoint reference di sini bersifat per-pemetaan; katalog acuan global
 // (B-090) kini tampil di halaman Model & Harga (DrawerKatalogAcuan),
 // bukan di drawer satu pemetaan ini.
-export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose, onHargaBerubah }) => {
+export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose }) => {
   const { t } = useBahasa();
   // Opsional: uji unit tanpa QueryClientProvider tetap sah.
   const queryClient = useContext(QueryClientContext);
@@ -121,6 +125,14 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   const muatReqRef = useRef(0);
   const mappingIdRef = useRef<string | undefined>(undefined);
   mappingIdRef.current = mappingId;
+
+  // Sapuan ronde 3 temuan 4: DELETE pemetaan yang
+  // terkonfirmasi sukses (dari instance halaman lama
+  // sesudah remount pun) menutup drawer harga pemetaan
+  // itu — snapshot-nya tidak lagi bisa dipasangi harga.
+  useEntitasTerhapus('pemetaanModel', (id) => {
+    if (mappingIdRef.current === id) onClose();
+  });
 
   const muat = useCallback(async () => {
     if (!mappingId) return;
@@ -215,8 +227,8 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         setOutput('');
         setCached('');
       }
-      onHargaBerubah?.(mapping.id);
-      // Kedua pintu masuk drawer menyegarkan katalog Model & Harga.
+      // Kedua pintu masuk drawer menyegarkan katalog Model
+      // & Harga lewat kunci harga pemetaan ini saja.
       void queryClient
         ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
@@ -233,7 +245,6 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       // bacaan harga terbang seperti jalur sukses di atas —
       // invalidasi saja memakai ulang promise pra-simpan itu
       // dan harga lama tampil sebagai harga kini.
-      onHargaBerubah?.(mapping.id);
       void queryClient
         ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));

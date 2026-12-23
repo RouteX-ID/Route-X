@@ -11,12 +11,21 @@ import { Plus } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { segarkanKatalogPemetaan } from '../models/useKatalogModel';
+import { identitasSesiKini } from '../../lib/identitasSesi';
+import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
 
 export interface AddModelModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedProvider: Provider | null;
-  loadProviderDetails: (providerId: string) => Promise<void>;
+  // Review Blacksmith PR h-black01#1 ronde 3 temuan 5:
+  // opsional — halaman katalog Model & Harga tidak
+  // memiliki rincian drawer penyedia; penyegaran
+  // katalog terarah di bawah sudah mencakup baris +
+  // hitungannya, dan meneruskan penyegaran global
+  // katalog sebagai callback ini membatalkan pemetaan
+  // + harga penyedia lain.
+  loadProviderDetails?: (providerId: string) => Promise<void>;
   toast: {
     success: (msg: string, title?: string) => void;
     error: (msg: string, title?: string) => void;
@@ -100,8 +109,29 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
 
     setIsSavingModel(true);
     const sesiSimpan = sesiModalRef.current;
+    // Review Blacksmith PR h-black01#1 ronde 3 temuan 3:
+    // tangkap sesi asal + penyedia tujuan SEBELUM POST —
+    // penyelesaian yang tiba sesudah halaman Penyedia
+    // remount (modal ditutup, pindah halaman, kembali,
+    // drawer dibuka lagi) wajib menyegarkan rincian
+    // halaman yang kini tampil lewat penerima aktifnya,
+    // bukan loadProviderDetails instance lama. sesiModalRef
+    // di atas tetap menjaga draf modal berikutnya;
+    // keduanya menyelesaikan masalah yang berbeda.
+    const sesiAsal = identitasSesiKini();
+    const providerId = penyediaTujuan.id;
+    const segarkanSesudahMutasi = async () => {
+      const penerima = penerimaRekonsiliasiAktif(sesiAsal, providerId);
+      await Promise.all([
+        queryClient
+          ? segarkanKatalogPemetaan(queryClient, providerId)
+          : undefined,
+        penerima?.muatUlangRincian(providerId) ??
+          loadProviderDetails?.(providerId),
+      ]);
+    };
     try {
-      await api.providers.addModel(penyediaTujuan.id, trimmed);
+      await api.providers.addModel(providerId, trimmed);
       toast.success(t('penyedia.modelDidaftarkan', { nama: trimmed }), t('penyedia.modelDitambahkan'));
       if (modalTerbukaRef.current && sesiModalRef.current === sesiSimpan) {
         setNewModelName('');
@@ -112,23 +142,14 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       // sesudah mutasi, reload rincian paralel dengannya —
       // tidak menunggu refetch katalog selesai. Ronde 2
       // temuan 3: kanonis + pemetaan penyedia tujuan.
-      await Promise.all([
-        queryClient
-          ? segarkanKatalogPemetaan(queryClient, penyediaTujuan.id)
-          : undefined,
-        loadProviderDetails(penyediaTujuan.id),
-      ]);
+      await segarkanSesudahMutasi();
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahModel', { pesan: errMsg }));
       // Sapuan review 6447791558: tambah model yang gagal bisa
-      // terapan di server — katalog + rincian dimuat ulang.
-      await Promise.all([
-        queryClient
-          ? segarkanKatalogPemetaan(queryClient, penyediaTujuan.id)
-          : undefined,
-        loadProviderDetails(penyediaTujuan.id),
-      ]);
+      // terapan di server — katalog + rincian dimuat ulang,
+      // lewat penerima aktif yang sama (galat ambigu).
+      await segarkanSesudahMutasi();
     } finally {
       setIsSavingModel(false);
     }

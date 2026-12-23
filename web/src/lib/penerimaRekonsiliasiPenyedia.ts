@@ -39,6 +39,15 @@ export interface PenerimaRekonsiliasiPenyedia {
   // hasil uji — untuk penyelesaian hook data yang
   // invalidasi query-nya sendiri sudah global.
   muatUlangRincian: (providerId: string) => Promise<void>;
+  // Review Blacksmith PR h-black01#1 ronde 3 temuan 4:
+  // DELETE penyedia yang terkonfirmasi sukses adalah
+  // bukti definitif penyedia itu hilang — halaman
+  // penerima menutup drawer-nya bila penyedia itu yang
+  // sedang terbuka di sana (drawer hasil remount tidak
+  // lagi bertahan di atas kartu yang sudah hilang).
+  // Sengaja BUKAN diturunkan dari ID yang tidak
+  // ditemukan di daftar: daftar bisa terpotong.
+  penyediaDihapus: (providerId: string) => void;
 }
 
 const penerimaPerKunci = new Map<
@@ -98,6 +107,7 @@ export function usePenerimaRekonsiliasiPenyedia(
       invalidasiKuota: (sessionId) =>
         callbackRef.current.invalidasiKuota(sessionId),
       muatUlangRincian: (id) => callbackRef.current.muatUlangRincian(id),
+      penyediaDihapus: (id) => callbackRef.current.penyediaDihapus(id),
     };
   }
   useEffect(() => {

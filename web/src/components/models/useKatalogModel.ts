@@ -112,14 +112,36 @@ export function useKatalogModel() {
   const gagalPer: Record<string, string> = {};
   penyedia.forEach((p, i) => {
     const q = qPemetaanList[i];
-    if (q?.data !== undefined) perPenyedia[p.id] = q.data;
-    if (q?.isError) gagalPer[p.id] = pesanGalatMentah(q.error);
+    // Review Blacksmith PR h-black01#1 ronde 3 temuan 2:
+    // refetch pemetaan yang gagal mempertahankan data
+    // cache lama bersamaan dengan isError — baris dari
+    // data yang belum terverifikasi itu tidak boleh
+    // dibentuk (pemetaan yang baru dihapus tetap bisa
+    // diaksi Atur harga di bawah alert yang menyatakan
+    // barisnya tidak tampil). Galat menang atas data
+    // lama; penyedia lain yang sehat tetap tampil.
+    if (q?.isError) {
+      gagalPer[p.id] = pesanGalatMentah(q.error);
+    } else if (q?.data !== undefined) {
+      perPenyedia[p.id] = q.data;
+    }
   });
   const pemetaanMemuat = penyedia.length > 0 && qPemetaanList.some((q) => q.isLoading);
 
   const qKanonik = useModelKanonik();
 
-  const baris: BarisKatalog[] = susunBaris(penyedia, perPenyedia, qKanonik.data?.items ?? []);
+  // Sapuan ronde 3 (pola temuan 2): kanonis data+isError
+  // bersamaan adalah cache yang gagal diverifikasi —
+  // nama/status baris tidak diklaim darinya; kolom Model
+  // jujur memakai ID upstream + status tidak diketahui
+  // dan peringatan kanonikGagal tampil, sama seperti
+  // muat pertama yang gagal. Baris + aksi harganya
+  // sendiri dibentuk pemetaan yang terverifikasi.
+  const baris: BarisKatalog[] = susunBaris(
+    penyedia,
+    perPenyedia,
+    qKanonik.isError ? [] : (qKanonik.data?.items ?? []),
+  );
 
   const qHarga = useQueries({
     queries: baris.map((b) => ({
@@ -167,22 +189,13 @@ export function useKatalogModel() {
     await queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', idPemetaan] });
   };
 
-  const segarkanSemua = async () => {
-    // Sapuan review Blacksmith ronde 2 temuan 5: penyegaran
-    // sesudah mutasi (tambah model dari katalog) tidak boleh
-    // memakai ulang promise bacaan pra-mutasi yang masih
-    // terbang — batalkan dulu ketiga sumbernya, baru
-    // invalidasi memaksa bacaan pascamutasi.
-    const saringan = [
-      { queryKey: ['providers'] },
-      { queryKey: ['katalogModel'] },
-      { queryKey: ['hargaPemetaan'] },
-    ];
-    await Promise.all(saringan.map((f) => queryClient.cancelQueries(f)));
-    await Promise.all(
-      saringan.map((f) => queryClient.invalidateQueries(f)),
-    );
-  };
+  // Review Blacksmith PR h-black01#1 ronde 3 temuan 5:
+  // tidak ada lagi segarkanSemua global — tambah model
+  // dari katalog menyegarkan kanonis + pemetaan penyedia
+  // tujuannya saja lewat segarkanKatalogPemetaan di
+  // modalnya; penyegaran global di sini membatalkan
+  // pemetaan + harga penyedia lain tanpa perlu dan
+  // saling membatalkan dengan penyegaran terarah itu.
 
   return {
     penyedia,
@@ -193,22 +206,34 @@ export function useKatalogModel() {
     pemetaanMemuat,
     pemetaanGagalTotal: null,
     pemetaanGagalPer: gagalPer,
-    muatUlangPemetaan: () =>
-      // Sapuan temuan 5 yang sama: coba lagi sesudah galat
+    muatUlangPemetaan: () => {
+      // Sapuan temuan 5 ronde 2: coba lagi sesudah galat
       // tidak memakai ulang bacaan pemetaan yang terbang.
-      void queryClient
-        .cancelQueries({ queryKey: ['katalogModel', 'pemetaan'] })
-        .then(() =>
-          queryClient.invalidateQueries({
-            queryKey: ['katalogModel', 'pemetaan'],
-          }),
+      // Sapuan ronde 3 (pola temuan 5): Coba Lagi alert
+      // pemetaan hanya menyegarkan penyedia yang gagal —
+      // membatalkan + menginvalidasi pemetaan semua
+      // penyedia ikut membatalkan bacaan penyedia sehat
+      // yang sedang terbang tanpa perlu.
+      const gagalIds = Object.keys(gagalPer);
+      const saringan =
+        gagalIds.length > 0
+          ? gagalIds.map((id) => ({
+              queryKey: ['katalogModel', 'pemetaan', id],
+            }))
+          : [{ queryKey: ['katalogModel', 'pemetaan'] }];
+      void Promise.all(
+        saringan.map((f) => queryClient.cancelQueries(f)),
+      ).then(() =>
+        Promise.all(
+          saringan.map((f) => queryClient.invalidateQueries(f)),
         ),
+      );
+    },
     kanonikMemuat: qKanonik.isLoading,
-    kanonikGagal: qKanonik.isError && !qKanonik.data,
+    kanonikGagal: qKanonik.isError,
     kanonikTerpotong: !!qKanonik.data?.terpotong,
     baris,
     hargaUntuk,
     segarkanHarga,
-    segarkanSemua,
   };
 }
