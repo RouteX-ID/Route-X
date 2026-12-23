@@ -509,6 +509,8 @@ const IsiEgress: React.FC = () => {
   // rekonsiliasi yang daftar segarnya memastikan pool absen.
   const loadPools = async (rekonsiliasiProbe = false) => {
     const seq = ++loadSeqRef.current;
+    const sesiAwalLoad = identitasSesiKini();
+    const urutanLoad = Date.now();
     setIsLoading(true);
     try {
       const res = await api.egress.list();
@@ -726,7 +728,9 @@ const IsiEgress: React.FC = () => {
       });
       poolsRef.current = res.items || [];
       setPools(res.items || []);
-      catatSidikDefinisiPool(identitasSesiKini(), res.items || [], true);
+      if (identitasSesiKini() === sesiAwalLoad) {
+        catatSidikDefinisiPool(sesiAwalLoad, res.items || [], true, urutanLoad);
+      }
       // Ronde 7 temuan 10: proses hasil probe tertunda
       // terhadap daftar yang baru diterapkan ini —
       // pool terbukti ada: panel historis terpasang;

@@ -27,11 +27,35 @@ let versiPengukuran = 0;
 const kunciPenanda = (sesi: string | null, providerId: string) =>
   JSON.stringify([sesi, providerId]);
 
+let kedalamanBatch = 0;
+let batchPenanda = false;
+let batchPengukuran = false;
 const umumkan = (penanda = true, pengukuran = false) => {
+  if (kedalamanBatch > 0) {
+    batchPenanda ||= penanda;
+    batchPengukuran ||= pengukuran;
+    return;
+  }
   if (penanda) versiPenanda += 1;
   if (pengukuran) versiPengukuran += 1;
   for (const fn of [...pendengar]) fn();
 };
+// Ronde 19 temuan 11: satu daftar = satu publikasi.
+export function denganBatchKesehatan(fn: () => void): void {
+  kedalamanBatch += 1;
+  try {
+    fn();
+  } finally {
+    kedalamanBatch -= 1;
+    if (kedalamanBatch === 0 && (batchPenanda || batchPengukuran)) {
+      const p = batchPenanda;
+      const u = batchPengukuran;
+      batchPenanda = false;
+      batchPengukuran = false;
+      umumkan(p, u);
+    }
+  }
+}
 const umumkanPengukuran = () => umumkan(false, true);
 
 export function tandaiKesehatanBelumTerverifikasi(
@@ -75,7 +99,7 @@ export function catatPerubahanKonfigurasiKesehatan(
   const kunci = kunciPenanda(sesi, providerId);
   generasiPerKunci.set(kunci, (generasiPerKunci.get(kunci) ?? 0) + 1);
   pengukuranPerKunci.delete(kunci);
-  tandaiKesehatanBelumTerverifikasi(sesi, providerId);
+  penandaPerKunci.add(kunci);
   umumkan(true, true);
 }
 
@@ -89,11 +113,12 @@ export interface FieldPengukuranKesehatan {
   egress_pool_id?: string | null;
   credential_strategy?: string;
   system_as_user?: boolean;
+  dialek?: string;
 }
 const sidikPerKunci = new Map<string, Record<string, string>>();
 const FIELD_PENGUKURAN = [
   'base_url', 'kind', 'egress_pool_id',
-  'credential_strategy', 'system_as_user',
+  'credential_strategy', 'system_as_user', 'dialek',
 ] as const;
 
 // Versi definisi pool + versi yang sudah diterapkan ke
@@ -349,6 +374,8 @@ export function usePengukuranKesehatan(): ReadonlyMap<
 // menangkap versi poolnya.
 const dependensiPoolPerKunci = new Map<string, Set<string>>();
 const pemetaanEntitasPoolPerKunci = new Map<string, Map<string, string>>();
+const sumberDependensiPerKunci = new Map<string, Map<string, Map<string, string>>>();
+const urutanSidikPoolPerSesi = new Map<string, number>();
 const urutanDependensiPerKunci = new Map<string, number>();
 let penghitungUrutanDependensi = 0;
 const sidikDefinisiPoolPerKunci = new Map<string, string | null>();
@@ -386,47 +413,63 @@ export function catatDependensiPoolPenyedia(
     if (opsi.urutan < tersimpan) return;
     urutanDependensiPerKunci.set(kunci, opsi.urutan);
   }
-  const setBaru = new Set(poolIds.filter((id): id is string => !!id));
-  const setLama = dependensiPoolPerKunci.get(kunci);
-  const set = opsi.parsial && setLama
-    ? new Set([...setLama, ...setBaru])
-    : setBaru;
-  dependensiPoolPerKunci.set(kunci, set);
   let berubah = false;
-  if (opsi.pemetaanEntitas) {
-    const lama = pemetaanEntitasPoolPerKunci.get(kunci);
-    const baru = opsi.parsial && lama ? new Map(lama) : new Map<string, string>();
-    // Penghapusan dari sumber lengkap.
-    if (lama && opsi.awalanLengkap) {
-      for (const entitas of [...lama.keys()]) {
-        if (
-          opsi.awalanLengkap.some((a) => entitas.startsWith(a)) &&
-          !(entitas in opsi.pemetaanEntitas)
-        ) {
-          baru.delete(entitas);
+  // Ronde 19 temuan 7: baseline per sumber. Sumber
+  // lengkap kosong adalah baseline sah; sumber yang
+  // belum pernah terbaca tidak dianggap kosong.
+  const sumberPerKunci =
+    sumberDependensiPerKunci.get(kunci) ??
+    new Map<string, Map<string, string>>();
+  const pemetaan = opsi.pemetaanEntitas ?? {};
+  for (const awalan of ['cred:', 'oauth:']) {
+    const lengkap = opsi.awalanLengkap?.includes(awalan) ?? false;
+    const entri = Object.entries(pemetaan).filter(([e]) =>
+      e.startsWith(awalan),
+    );
+    if (!lengkap && entri.length === 0) continue;
+    const lamaSumber = sumberPerKunci.get(awalan);
+    if (!lamaSumber) {
+      sumberPerKunci.set(
+        awalan,
+        new Map(entri.map(([e, v]) => [e, v ?? ''])),
+      );
+      continue;
+    }
+    if (lengkap) {
+      const baruSumber = new Map(entri.map(([e, v]) => [e, v ?? '']));
+      const sama =
+        lamaSumber.size === baruSumber.size &&
+        [...baruSumber].every(([e, v]) => lamaSumber.get(e) === v);
+      if (!sama) berubah = true;
+      sumberPerKunci.set(awalan, baruSumber);
+    } else {
+      for (const [e, v] of entri) {
+        const nilai = v ?? '';
+        if (lamaSumber.has(e) && lamaSumber.get(e) !== nilai) {
           berubah = true;
         }
+        lamaSumber.set(e, nilai);
       }
     }
-    for (const [entitas, poolId] of Object.entries(opsi.pemetaanEntitas)) {
-      const nilai = poolId ?? '';
-      if (lama?.has(entitas) && lama.get(entitas) !== nilai) berubah = true;
-      // Entitas baru sesudah baseline sumber lengkap
-      // adalah perubahan jalur; baseline pertama tidak.
-      if (
-        lama &&
-        !lama.has(entitas) &&
-        opsi.awalanLengkap?.some((a) => entitas.startsWith(a)) &&
-        [...lama.keys()].some((e) =>
-          opsi.awalanLengkap?.some((a) => e.startsWith(a)),
-        )
-      ) {
-        berubah = true;
-      }
-      baru.set(entitas, nilai);
-    }
-    pemetaanEntitasPoolPerKunci.set(kunci, baru);
   }
+  sumberDependensiPerKunci.set(kunci, sumberPerKunci);
+  // Gabungan pemetaan + Set dibangun ulang dari sumber.
+  const gabungan = new Map<string, string>();
+  for (const peta of sumberPerKunci.values()) {
+    for (const [e, v] of peta) gabungan.set(e, v);
+  }
+  pemetaanEntitasPoolPerKunci.set(kunci, gabungan);
+  const set = new Set<string>();
+  if (poolIds[0]) set.add(poolIds[0]);
+  for (const nilai of gabungan.values()) {
+    const poolId = nilai.split('|')[0];
+    if (poolId) set.add(poolId);
+  }
+  // Tanpa pemetaan (panggilan lama): pakai poolIds apa adanya.
+  if (!opsi.pemetaanEntitas) {
+    for (const id of poolIds) if (id) set.add(id);
+  }
+  dependensiPoolPerKunci.set(kunci, set);
   for (const poolId of set) {
     const versiPool = versiPoolKesehatan(sesi, poolId);
     const kunciPool = kunciPoolPenyedia(sesi, providerId, poolId);
@@ -436,6 +479,25 @@ export function catatDependensiPoolPenyedia(
     }
   }
   if (berubah) catatPerubahanKonfigurasiKesehatan(sesi, providerId);
+}
+
+// Ronde 19 temuan 8: mutasi lokal terkonfirmasi
+// memperbarui baseline semantik tanpa generasi kedua.
+export function catatBaselineEntitasPool(
+  sesi: string | null,
+  providerId: string,
+  entitas: string,
+  nilai: string,
+): void {
+  const kunci = kunciPenanda(sesi, providerId);
+  const awalan = entitas.startsWith('oauth:') ? 'oauth:' : 'cred:';
+  const sumber =
+    sumberDependensiPerKunci.get(kunci) ??
+    new Map<string, Map<string, string>>();
+  const peta = sumber.get(awalan) ?? new Map<string, string>();
+  peta.set(entitas, nilai);
+  sumber.set(awalan, peta);
+  sumberDependensiPerKunci.set(kunci, sumber);
 }
 
 export function versiDependensiPoolPenyedia(
@@ -508,7 +570,14 @@ export function catatSidikDefinisiPool(
     masked_hint?: string | null;
   }>,
   lengkap = true,
+  urutan?: number,
 ): void {
+  if (urutan !== undefined) {
+    const kunciSesi = JSON.stringify(sesi);
+    const tersimpan = urutanSidikPoolPerSesi.get(kunciSesi) ?? 0;
+    if (urutan < tersimpan) return;
+    urutanSidikPoolPerSesi.set(kunciSesi, urutan);
+  }
   const terlihat = new Set<string>();
   for (const pool of pools) {
     terlihat.add(pool.id);
@@ -538,8 +607,10 @@ export function catatSidikDefinisiPool(
   for (const kunci of [...sidikDefinisiPoolPerKunci.keys()]) {
     const [sesiKunci, poolId] = JSON.parse(kunci) as [string | null, string];
     if (sesiKunci !== sesi || terlihat.has(poolId)) continue;
+    const pending = sidikDefinisiPoolPerKunci.get(kunci) === null;
     sidikDefinisiPoolPerKunci.delete(kunci);
-    naikkanVersiDefinisiPool(sesi, poolId, false);
+    // Konfirmasi DELETE lokal: versi sudah naik saat mutasi.
+    if (!pending) naikkanVersiDefinisiPool(sesi, poolId, false);
   }
 }
 
@@ -571,6 +642,7 @@ export function bersihkanRegistriKesehatanSesi(sesi: string | null): void {
     pemetaanEntitasPoolPerKunci,
     urutanDependensiPerKunci,
     sidikDefinisiPoolPerKunci,
+    sumberDependensiPerKunci,
   ] as Array<Map<string, unknown>>) {
     for (const kunci of [...peta.keys()]) {
       if (milikSesi(kunci)) peta.delete(kunci);

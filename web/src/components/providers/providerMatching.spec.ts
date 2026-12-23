@@ -209,3 +209,26 @@ describe('ronde 18 — protokol non-Google + reverse proxy path', () => {
     expect(matchExistingProvider(gem, [p])).toBeNull();
   });
 });
+
+// Blacksmith ronde 19 temuan 3-5.
+describe('ronde 19 — Azure/OpenAI + arah kebalikan + kapital dialek', () => {
+  const buat = (o: Record<string, unknown>) => o as unknown as Provider;
+  it('OpenAI saja tidak dipilih untuk Azure dan sebaliknya', () => {
+    const openai = KNOWN_PROVIDERS.find((x) => x.id === 'openai')!;
+    const azure = KNOWN_PROVIDERS.find((x) => x.id === 'azure')!;
+    const o = buat({ id: 'o', name: 'openai-main', display_name: 'OpenAI', kind: 'openai', base_url: 'https://api.openai.com/v1' });
+    const a = buat({ id: 'a', name: 'azure-openai', display_name: 'Azure', kind: 'openai', base_url: 'https://res.openai.azure.com/openai/deployments/d' });
+    expect(matchExistingProvider(azure, [o])).toBeNull();
+    expect(matchExistingProvider(openai, [a])).toBeNull();
+    expect(matchExistingProvider(azure, [o, a])?.id).toBe('a');
+    expect(matchExistingProvider(openai, [a, o])?.id).toBe('o');
+  });
+  it('anthropic bernama openai-main memperoleh preset anthropic', () => {
+    const p = buat({ id: 'x', name: 'openai-main', display_name: 'OpenAI', kind: 'anthropic', base_url: 'https://api.anthropic.com/v1' });
+    expect(matchPresetForProvider(p)?.id).toBe('anthropic');
+  });
+  it('path CLOUDCODE kapital bukan Antigravity efektif', () => {
+    const p = buat({ id: 'y', name: 'corp', display_name: 'Corp', kind: 'google', base_url: 'https://proxy.example/v1/CLOUDCODE-PA.GOOGLEAPIS.COM' });
+    expect(matchPresetForProvider(p)?.id).toBe('google');
+  });
+});

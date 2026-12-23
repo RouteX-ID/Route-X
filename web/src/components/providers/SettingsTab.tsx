@@ -373,7 +373,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     if (payloadPenuh.display_name !== potret.display_name.trim()) {
       payload.display_name = payloadPenuh.display_name;
     }
-    if (payloadPenuh.base_url !== normalisasiHostUrl(potret.base_url.trim())) {
+    if (payloadPenuh.base_url !== potret.base_url.trim()) {
       payload.base_url = payloadPenuh.base_url;
     }
     if (payloadPenuh.priority !== potret.priority) {

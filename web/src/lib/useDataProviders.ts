@@ -22,6 +22,7 @@ import {
   catatDependensiPoolPenyedia,
   catatSidikDefinisiPool,
   urutanDependensiBerikutnya,
+  catatBaselineEntitasPool,
 } from './kesehatanPenyedia';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
@@ -204,9 +205,9 @@ export function useDataProviders(opsi: {
   const egressPools: EgressPool[] = poolsData ?? [];
   useEffect(() => {
     if (poolsData && !isPoolsError) {
-      catatSidikDefinisiPool(identitasSesiKini(), poolsData, true);
+      catatSidikDefinisiPool(identitasSesiKini(), poolsData, true, poolsDataUpdatedAt);
     }
-  }, [poolsData, isPoolsError]);
+  }, [poolsData, isPoolsError, poolsDataUpdatedAt]);
 
   // Ringkasan Pool Terpadu (Kredensial & Sesi OAuth untuk setiap Provider).
   // Kegagalan memuat salah satu sumber TIDAK lagi ditelan menjadi daftar
@@ -362,6 +363,8 @@ export function useDataProviders(opsi: {
   // Error sesi OAuth TERPISAH dari daftarnya: kegagalan memuat tidak boleh
   // lagi ditelan menjadi daftar kosong (audit3 V-FJ-15).
   const [oauthSessionsError, setOauthSessionsError] = useState<string | null>(null);
+  const [urutanRincian, setUrutanRincian] = useState(0);
+  const [oauthRincianSiap, setOauthRincianSiap] = useState(false);
   // Ronde 13 temuan 3: DELETE Pool Egress terkonfirmasi
   // memperbarui assignment akun yang SEDANG tampil di
   // rincian ini (kredensial standar + sesi OAuth +
@@ -579,6 +582,10 @@ export function useDataProviders(opsi: {
     // aktif di atas tidak menyentuh kuota provider mana pun.
     opsi.onReloadRincianDimulai(providerId);
     const reqId = ++providerDetailsReqRef.current;
+    setUrutanRincian(
+      urutanDependensiBerikutnya(identitasSesiKini(), providerId),
+    );
+    setOauthRincianSiap(false);
     // Ronde 12 temuan 8: kepemilikan muatan = nomor
     // permintaan + sesi asal; tahap OAuth, penerapan
     // hasil/galat, dan pelepasan indikator hanya berjalan
@@ -631,6 +638,7 @@ export function useDataProviders(opsi: {
     try {
       const oauthRes = await api.providers.listOAuthSessions(providerId);
       if (!masihMilikRincian()) return;
+      setOauthRincianSiap(true);
       setOauthSessions(
         lepaskanPoolTerhapusSesudah(
           oauthRes.items || [],
@@ -641,6 +649,7 @@ export function useDataProviders(opsi: {
     } catch (err) {
       if (!masihMilikRincian()) return;
       setOauthSessions([]);
+      setOauthRincianSiap(true);
       setOauthSessionsError(pesanGalatMentah(err));
     }
     if (masihMilikRincian()) setProviderDetailsLoading(false);
@@ -845,6 +854,12 @@ export function useDataProviders(opsi: {
     const sesiAsal = identitasSesiKini();
     try {
       await api.credentials.toggle(provId, cred.id, !cred.enabled);
+      catatBaselineEntitasPool(
+        sesiAsal,
+        provId,
+        `cred:${cred.id}`,
+        `${cred.egress_pool_id ?? ''}|${!cred.enabled ? 1 : 0}`,
+      );
       invalidasiKonfigurasiAktif(provId, sesiAsal);
       if (identitasSesiKini() !== sesiAsal) return;
       toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
@@ -1018,6 +1033,8 @@ export function useDataProviders(opsi: {
     providerDetailsLoading,
     detailsProviderId,
     oauthSessionsError,
+    urutanRincian,
+    oauthRincianSiap,
     togglingProviderIds: togglingProvider.ids,
     syncingIds,
     togglingKeyIds: togglingKey.ids,

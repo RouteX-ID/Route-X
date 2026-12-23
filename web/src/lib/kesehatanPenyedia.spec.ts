@@ -270,3 +270,24 @@ describe('kesehatanPenyedia — dependensi semantik + sidik pool (ronde 18)', ()
     expect(versiDependensiPoolPenyedia(sesi, 'prov-r18-base', null)).toBe(sebelum);
   });
 });
+
+// Blacksmith ronde 19 temuan 7.
+describe('kesehatanPenyedia — baseline per sumber (ronde 19)', () => {
+  it('baseline kosong lalu tambah kredensial invalidasi; OAuth pertama baseline', () => {
+    const sesi = 'sesi-r19-sumber';
+    catatDependensiPoolPenyedia(sesi, 'prov-r19', [], {
+      awalanLengkap: ['cred:'], pemetaanEntitas: {},
+    });
+    const g = generasiKesehatan(sesi, 'prov-r19');
+    catatDependensiPoolPenyedia(sesi, 'prov-r19', ['pool-p'], {
+      awalanLengkap: ['cred:'],
+      pemetaanEntitas: { 'cred:c1': 'pool-p|1' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r19')).toBe(g + 1);
+    catatDependensiPoolPenyedia(sesi, 'prov-r19', ['pool-p'], {
+      parsial: true, awalanLengkap: ['oauth:'],
+      pemetaanEntitas: { 'oauth:s1': '|1|cred-1' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r19')).toBe(g + 1);
+  });
+});

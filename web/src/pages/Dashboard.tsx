@@ -39,9 +39,12 @@ import {
   usePengukuranKesehatan,
   catatSidikKesehatanAwal,
   catatSnapshotKesehatanServerBatch,
+  denganBatchKesehatan,
 } from '../lib/kesehatanPenyedia';
 import { identitasSesiKini } from '../lib/identitasSesi';
 import { QueryClientContext } from '@tanstack/react-query';
+import { muatDaftarProvider } from '../lib/daftarProvider';
+import { presetGoogleEfektif } from '../components/providers/providerMatching';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
 // bahasa mengubah banner yang sudah tampil; pesan backend mentah
@@ -263,7 +266,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         const [sumRes, serRes, provRes, overRes, reqRes] = await Promise.allSettled([
           api.observability.summary(timeWindow),
           api.observability.series(metricType, timeWindow),
-          api.providers.listAll(),
+          muatDaftarProvider(),
           api.system.overview(),
           api.requests.list({ limit: 6 }),
         ]);
@@ -330,33 +333,46 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         }
 
         if (provOk && provRes.status === 'fulfilled') {
-          const pItems = Array.isArray(provRes.value) ? provRes.value : provRes.value.items;
-          setProviders(pItems || []);
-          // Ronde 18 temuan 1: baris Dasbor lebih baru
-          // digabung ke cache Penyedia agar kartu/drawer
-          // tidak membuka form dari URL lama.
+          const pItems = provRes.value.items || [];
+          setProviders(pItems);
+          // Ronde 19 temuan 2: penerimaan daftar bersama
+          // berversi. Daftar lengkap mengganti keanggotaan
+          // (hapus terbukti), daftar terpotong digabung
+          // konservatif, bacaan lebih tua dilewati.
           queryClientDasbor?.setQueryData(
             ['providers'],
             (lama: { items: Provider[]; terpotong?: boolean; versiPermintaan?: number } | undefined) => {
-              if (!lama?.items) return lama;
-              const peta = new Map(lama.items.map((x) => [x.id, x]));
-              let berubah = false;
-              for (const baru of pItems || []) {
-                const ada = peta.get(baru.id);
-                if (
-                  !ada ||
-                  Date.parse(baru.updated_at || '') >
-                    Date.parse(ada.updated_at || '')
-                ) {
-                  peta.set(baru.id, baru);
-                  berubah = true;
-                }
+              if (!lama?.items) return undefined;
+              if ((lama.versiPermintaan ?? 0) > provRes.value.versiPermintaan) {
+                return undefined;
               }
-              return berubah ? { ...lama, items: [...peta.values()] } : lama;
+              const petaLama = new Map(lama.items.map((x) => [x.id, x]));
+              const pilihBaris = (baru: Provider): Provider => {
+                const ada = petaLama.get(baru.id);
+                return ada &&
+                  Date.parse(ada.updated_at || '') >
+                    Date.parse(baru.updated_at || '')
+                  ? ada
+                  : baru;
+              };
+              if (!provRes.value.terpotong) {
+                return {
+                  items: pItems.map(pilihBaris),
+                  terpotong: false,
+                  versiPermintaan: provRes.value.versiPermintaan,
+                };
+              }
+              const peta = new Map(lama.items.map((x) => [x.id, x]));
+              for (const baru of pItems) peta.set(baru.id, pilihBaris(baru));
+              return {
+                items: [...peta.values()],
+                terpotong: true,
+                versiPermintaan: provRes.value.versiPermintaan,
+              };
             },
           );
           setProvidersPernahDimuat(true);
-          setProvidersTerpotong(!Array.isArray(provRes.value) && !!provRes.value.terpotong);
+          setProvidersTerpotong(provRes.value.terpotong);
         } else {
           failedEndpoints.push('dasbor.sumberPenyedia');
         }
@@ -740,6 +756,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const pengukuranKesehatan = usePengukuranKesehatan();
   useEffect(() => {
     const sesi = identitasSesiKini();
+    denganBatchKesehatan(() => {
     catatSnapshotKesehatanServerBatch(sesi, providers);
     for (const p of providers) {
       catatSidikKesehatanAwal(
@@ -751,10 +768,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           egress_pool_id: p.egress_pool_id ?? '',
           credential_strategy: p.credential_strategy ?? '',
           system_as_user: p.system_as_user ?? false,
+          dialek: presetGoogleEfektif(p)?.id ?? '',
         },
         p.updated_at,
       );
     }
+    });
   }, [providers]);
   const healthyProvidersCount = providers.filter(
     (p) => statusKesehatanEfektif(p, penandaKesehatan, pengukuranKesehatan) === 'healthy',

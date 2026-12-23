@@ -10829,6 +10829,7 @@ describe('Blacksmith ronde 14 — probe gagal, historis ambigu, hostname upperca
     const { identitasSesiKini } = await import('../lib/identitasSesi');
     act(() => {
       umumkanKonfigurasiAktif(identitasSesiKini(), 'prov-a', {
+        base_url: 'https://api-baru-r19.example.com/v2',
       });
     });
     await vi.waitFor(() =>

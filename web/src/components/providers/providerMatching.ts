@@ -32,7 +32,7 @@ export const presetGoogleEfektif = (
   // kemunculan hostname Cloud Code pada seluruh BaseURL
   // (reverse proxy berbasis path ikut Antigravity).
   // Kelayakan OAuth tetap hostname persis terpisah.
-  if (mentah.toLowerCase().includes('cloudcode-pa.googleapis.com')) {
+  if (mentah.includes('cloudcode-pa.googleapis.com')) {
     return antigravity;
   }
   try {
@@ -41,6 +41,22 @@ export const presetGoogleEfektif = (
   } catch {
     return null;
   }
+};
+
+const kompatibelProtokol = (
+  preset: KnownProviderPreset,
+  provider: Provider,
+): boolean => {
+  if (preset.id === 'google' || preset.id === 'antigravity') {
+    return provider.kind === 'google';
+  }
+  if (['openai_compatible', 'custom'].includes(preset.kind)) {
+    return (
+      ['openai_compatible', 'custom'].includes(provider.kind) ||
+      (preset.id === 'ollama' && provider.kind === 'ollama')
+    );
+  }
+  return provider.kind === preset.kind;
 };
 
 export const matchPresetForProvider = (
@@ -59,6 +75,7 @@ export const matchPresetForProvider = (
   // Pass 2: Kecocokan Persis (Exact Match)
   const byExact = KNOWN_PROVIDERS.find((p) => {
     if (p.id === 'google' || p.id === 'antigravity') return false;
+    if (!kompatibelProtokol(p, provider)) return false;
     const pName = p.name.toLowerCase();
     const pId = p.id.toLowerCase();
     const pDisplay = p.displayName.toLowerCase();
@@ -77,6 +94,7 @@ export const matchPresetForProvider = (
   const byPrefix = KNOWN_PROVIDERS.find((p) => {
     if (!provName) return false;
     if (p.id === 'google' || p.id === 'antigravity') return false;
+    if (!kompatibelProtokol(p, provider)) return false;
     const pName = p.name.toLowerCase();
     const pId = p.id.toLowerCase();
     return (
@@ -92,7 +110,7 @@ export const matchPresetForProvider = (
     const byBaseUrl = KNOWN_PROVIDERS.find((p) => {
       const pBase = (p.baseUrl || '').trim().replace(/\/+$/, '');
       if (!pBase || pBase !== provBaseUrl) return false;
-      return true;
+      return kompatibelProtokol(p, provider);
     });
     if (byBaseUrl) return byBaseUrl;
   }
@@ -257,15 +275,17 @@ export const matchExistingProvider = (
   // Ronde 18 temuan 2: kompatibilitas protokol disaring
   // sebelum nama/URL/prefix pada semua preset; endpoint
   // resmi kompatibel didahulukan dari nama persis.
-  const generik = ['openai_compatible', 'custom'].includes(preset.kind);
-  const kandidat = preset.kind
-    ? daftar.filter((p) =>
-        generik
-          ? ['openai_compatible', 'custom'].includes(p.kind) ||
-            (preset.id === 'ollama' && p.kind === 'ollama')
-          : p.kind === preset.kind,
-      )
-    : daftar;
+  const kandidat = daftar.filter((p) => {
+    if (!kompatibelProtokol(preset, p)) return false;
+    const host = (() => {
+      try { return new URL(p.base_url || '').hostname.toLowerCase(); }
+      catch { return ''; }
+    })();
+    const azure = host.endsWith('.openai.azure.com') || p.name === 'azure-openai';
+    if (preset.id === 'azure') return azure;
+    if (preset.id === 'openai') return !azure;
+    return true;
+  });
   const byBaseUrl = kandidat.find(cocokEndpoint);
   if (byBaseUrl) return byBaseUrl;
   const byExactName = kandidat.find(cocokNamaPersis);
@@ -273,7 +293,12 @@ export const matchExistingProvider = (
   const byPrefix = kandidat.find(cocokPrefix);
   if (byPrefix) return byPrefix;
   if (preset.kind && !['openai_compatible', 'custom'].includes(preset.kind)) {
-    return kandidat[0] ?? null;
+    // Kind yang mewakili beberapa vendor (openai:
+    // OpenAI + Azure) tidak boleh fallback kandidat[0].
+    const berbagiKind = KNOWN_PROVIDERS.filter(
+      (p) => p.kind === preset.kind,
+    ).length > 1;
+    return berbagiKind ? null : kandidat[0] ?? null;
   }
   return null;
 };

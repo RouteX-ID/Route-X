@@ -17,6 +17,7 @@ import {
   apakahPenyediaManual,
   matchPresetForProvider,
   matchExistingProvider,
+  presetGoogleEfektif,
 } from '../components/providers/providerMatching';
 import { DrawerProvider } from '../components/providers/DrawerProvider';
 import { CreateProviderModal } from '../components/providers/CreateProviderModal';
@@ -72,9 +73,9 @@ import {
   catatSidikKesehatanAwal,
   catatSnapshotKesehatanServer,
   catatSnapshotKesehatanServerBatch,
+  denganBatchKesehatan,
   epochResetKesehatan,
   stempelKesehatanTerbaru,
-  urutanDependensiBerikutnya,
   generasiKesehatan,
   statusKesehatanEfektif,
   tandaiKesehatanBelumTerverifikasi,
@@ -232,7 +233,6 @@ const IsiProviders: React.FC = () => {
     melewatiReloadBelumTerverifikasi: boolean;
   }
   const sidikTerujiRef = useRef<Map<string, SidikTeruji>>(new Map());
-  const tandaDependensiRincianRef = useRef<string>('');
   // Keadaan terbaca terakhir per provider/model dari reload
   // rincian/egress — penyelesaian uji yang tiba sesudah reload
   // membaca keadaan berbeda dibuang, bukan disimpan di samping
@@ -498,6 +498,8 @@ const IsiProviders: React.FC = () => {
     providerDetailsLoading,
     detailsProviderId,
     oauthSessionsError,
+    urutanRincian,
+    oauthRincianSiap,
     togglingProviderIds,
     syncingIds,
     togglingKeyIds,
@@ -903,6 +905,7 @@ const IsiProviders: React.FC = () => {
     const fieldDiterima = new Map<string, FieldProviderTermutasi>();
     if (providersVersiPermintaan >= versiDaftarTerprosesRef.current) {
       versiDaftarTerprosesRef.current = providersVersiPermintaan;
+      denganBatchKesehatan(() => {
       catatSnapshotKesehatanServerBatch(identitasSesiKini(), providers);
       for (const p of providers) {
         const komponen = komponenSidik(p);
@@ -952,6 +955,7 @@ const IsiProviders: React.FC = () => {
             egress_pool_id: komponen.egress_pool_id,
             credential_strategy: komponen.credential_strategy,
             system_as_user: komponen.system_as_user,
+            dialek: presetGoogleEfektif(p)?.id ?? '',
           },
           p.updated_at,
         );
@@ -959,6 +963,7 @@ const IsiProviders: React.FC = () => {
           invalidasiHasilUjiProvider(p.id);
         }
       }
+      });
     }
     // Objek terpilih hanya sumber pencatatan AWAL (provider yang
     // belum teramati daftar, mis. baru dibuat): sesudah sidik
@@ -982,6 +987,7 @@ const IsiProviders: React.FC = () => {
           egress_pool_id: komponenAwal.egress_pool_id,
           credential_strategy: komponenAwal.credential_strategy,
           system_as_user: komponenAwal.system_as_user,
+          dialek: presetGoogleEfektif(selectedProvider)?.id ?? '',
         },
         selectedProvider.updated_at,
       );
@@ -1178,15 +1184,7 @@ const IsiProviders: React.FC = () => {
           ]),
         ),
       };
-      const tandaDependensi = JSON.stringify([
-        provId,
-        selectedProvider?.egress_pool_id ?? '',
-        Boolean(providerDetailsError),
-        Boolean(oauthSessionsError),
-        pemetaan,
-      ]);
-      if (tandaDependensiRincianRef.current !== tandaDependensi) {
-        tandaDependensiRincianRef.current = tandaDependensi;
+      {
         catatDependensiPoolPenyedia(
           identitasSesiKini(),
           provId,
@@ -1197,10 +1195,10 @@ const IsiProviders: React.FC = () => {
           ],
           {
             parsial: Boolean(providerDetailsError || oauthSessionsError),
-            urutan: urutanDependensiBerikutnya(identitasSesiKini(), provId),
+            urutan: urutanRincian,
             awalanLengkap: [
               ...(providerDetailsError ? [] : ['cred:']),
-              ...(oauthSessionsError ? [] : ['oauth:']),
+              ...(oauthRincianSiap && !oauthSessionsError ? ['oauth:'] : []),
             ],
             pemetaanEntitas: pemetaan,
           },
