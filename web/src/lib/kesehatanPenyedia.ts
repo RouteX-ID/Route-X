@@ -85,18 +85,55 @@ const FIELD_PENGUKURAN = [
   'credential_strategy', 'system_as_user',
 ] as const;
 
+// Versi definisi pool + versi yang sudah diterapkan ke
+// tiap penyedia. Catatan diterapkan mencegah invalidasi
+// ganda, tetapi perubahan pool yang terjadi sebelum
+// dependensi penyedia diketahui tetap diterapkan saat
+// dependensi itu pertama terbaca.
+const versiPoolPerKunci = new Map<string, number>();
+const versiPoolSidikDiterapkan = new Map<string, number>();
+const versiDependensiDiterapkan = new Map<string, Map<string, number>>();
+
+function versiPoolKesehatan(
+  sesi: string | null,
+  poolId: string | null | undefined,
+): number {
+  if (!poolId) return 0;
+  return versiPoolPerKunci.get(kunciPenanda(sesi, poolId)) ?? 0;
+}
+
+const kunciPoolPenyedia = (
+  sesi: string | null,
+  providerId: string,
+  poolId: string,
+) => JSON.stringify([sesi, providerId, poolId]);
+
 export function catatSidikKesehatanAwal(
   sesi: string | null,
   providerId: string,
   field: FieldPengukuranKesehatan,
 ): void {
   const kunci = kunciPenanda(sesi, providerId);
-  const lama = sidikPerKunci.get(kunci) ?? {};
-  const baru = { ...lama };
+  const lama = sidikPerKunci.get(kunci);
+  const baru = { ...(lama ?? {}) };
+  let berubah = false;
   for (const k of FIELD_PENGUKURAN) {
-    if (Object.prototype.hasOwnProperty.call(field, k)) baru[k] = String(field[k] ?? '');
+    if (!Object.prototype.hasOwnProperty.call(field, k)) continue;
+    const nilai = String(field[k] ?? '');
+    if (lama && lama[k] !== undefined && lama[k] !== nilai) berubah = true;
+    baru[k] = nilai;
+  }
+  const poolUtama = baru.egress_pool_id;
+  if (poolUtama) {
+    const kunciPool = kunciPoolPenyedia(sesi, providerId, poolUtama);
+    const versiPool = versiPoolKesehatan(sesi, poolUtama);
+    if (versiPoolSidikDiterapkan.get(kunciPool) !== versiPool) {
+      versiPoolSidikDiterapkan.set(kunciPool, versiPool);
+      if (versiPool > 0) berubah = true;
+    }
   }
   sidikPerKunci.set(kunci, baru);
+  if (berubah) catatPerubahanKonfigurasiKesehatan(sesi, providerId);
 }
 
 // Kembalikan true bila perubahan nyata (generasi naik +
@@ -129,15 +166,20 @@ export function umumkanFieldPengukuranKesehatan(
 export interface PengukuranKesehatan {
   status: 'healthy' | 'degraded' | 'unhealthy';
   latencyMs: number;
+  waktuCatat: number;
+  waktuServerAwal?: string | null;
 }
 const pengukuranPerKunci = new Map<string, PengukuranKesehatan>();
 
 export function catatPengukuranKesehatan(
   sesi: string | null,
   providerId: string,
-  pengukuran: PengukuranKesehatan,
+  pengukuran: Omit<PengukuranKesehatan, 'waktuCatat'> & { waktuCatat?: number },
 ): void {
-  pengukuranPerKunci.set(kunciPenanda(sesi, providerId), pengukuran);
+  pengukuranPerKunci.set(kunciPenanda(sesi, providerId), {
+    ...pengukuran,
+    waktuCatat: pengukuran.waktuCatat ?? Date.now(),
+  });
   penandaPerKunci.delete(kunciPenanda(sesi, providerId));
   umumkan();
 }
@@ -188,14 +230,43 @@ export function usePengukuranKesehatan(): ReadonlyMap<
 // edit pool ID sama menginvalidasi kesehatan penyedia
 // yang sidiknya memakai pool itu + probe berjalan yang
 // menangkap versi poolnya.
-const versiPoolPerKunci = new Map<string, number>();
+const dependensiPoolPerKunci = new Map<string, Set<string>>();
 
-export function versiPoolKesehatan(
+export function catatDependensiPoolPenyedia(
   sesi: string | null,
-  poolId: string | null | undefined,
-): number {
-  if (!poolId) return 0;
-  return versiPoolPerKunci.get(kunciPenanda(sesi, poolId)) ?? 0;
+  providerId: string,
+  poolIds: Array<string | null | undefined>,
+): void {
+  const kunci = kunciPenanda(sesi, providerId);
+  const set = new Set(poolIds.filter((id): id is string => !!id));
+  dependensiPoolPerKunci.set(kunci, set);
+  let diterapkan = versiDependensiDiterapkan.get(kunci);
+  if (!diterapkan) {
+    diterapkan = new Map();
+    versiDependensiDiterapkan.set(kunci, diterapkan);
+  }
+  let berubah = false;
+  for (const poolId of set) {
+    const versiPool = versiPoolKesehatan(sesi, poolId);
+    if (diterapkan.get(poolId) !== versiPool) {
+      diterapkan.set(poolId, versiPool);
+      if (versiPool > 0) berubah = true;
+    }
+  }
+  if (berubah) catatPerubahanKonfigurasiKesehatan(sesi, providerId);
+}
+
+export function versiDependensiPoolPenyedia(
+  sesi: string | null,
+  providerId: string,
+  poolUtama?: string | null,
+): string {
+  const ids = new Set(dependensiPoolPerKunci.get(kunciPenanda(sesi, providerId)) ?? []);
+  if (poolUtama) ids.add(poolUtama);
+  return [...ids]
+    .sort()
+    .map((id) => `${id}:${versiPoolKesehatan(sesi, id)}`)
+    .join(',');
 }
 
 export function catatPerubahanDefinisiPool(
@@ -203,12 +274,33 @@ export function catatPerubahanDefinisiPool(
   poolId: string,
 ): void {
   const kunciPool = kunciPenanda(sesi, poolId);
-  versiPoolPerKunci.set(kunciPool, (versiPoolPerKunci.get(kunciPool) ?? 0) + 1);
+  const versiBaru = (versiPoolPerKunci.get(kunciPool) ?? 0) + 1;
+  versiPoolPerKunci.set(kunciPool, versiBaru);
+  const terdampak = new Set<string>();
   for (const [kunci, sidik] of sidikPerKunci) {
     const [sesiKunci, providerId] = JSON.parse(kunci) as [string | null, string];
     if (sesiKunci === sesi && sidik.egress_pool_id === poolId) {
-      catatPerubahanKonfigurasiKesehatan(sesi, providerId);
+      terdampak.add(providerId);
+      versiPoolSidikDiterapkan.set(
+        kunciPoolPenyedia(sesi, providerId, poolId),
+        versiBaru,
+      );
     }
+  }
+  for (const [kunci, deps] of dependensiPoolPerKunci) {
+    const [sesiKunci, providerId] = JSON.parse(kunci) as [string | null, string];
+    if (sesiKunci === sesi && deps.has(poolId)) {
+      terdampak.add(providerId);
+      let diterapkan = versiDependensiDiterapkan.get(kunci);
+      if (!diterapkan) {
+        diterapkan = new Map();
+        versiDependensiDiterapkan.set(kunci, diterapkan);
+      }
+      diterapkan.set(poolId, versiBaru);
+    }
+  }
+  for (const providerId of terdampak) {
+    catatPerubahanKonfigurasiKesehatan(sesi, providerId);
   }
 }
 
@@ -259,6 +351,23 @@ export function usePenandaKesehatanBelumTerverifikasi(): ReadonlySet<string> {
   );
 }
 
+const overlayMasihMenang = (
+  waktuServerMentah: string | null | undefined,
+  overlay: PengukuranKesehatan | undefined,
+): overlay is PengukuranKesehatan => {
+  if (!overlay) return false;
+  // GET pra-probe yang terlambat membawa stempel server
+  // awal yang sama; snapshot sesudah probe/worker membawa
+  // stempel berbeda dan menang atomik untuk status+latensi.
+  if ((waktuServerMentah ?? null) === (overlay.waktuServerAwal ?? null)) {
+    return true;
+  }
+  const waktuServer = waktuServerMentah
+    ? Date.parse(waktuServerMentah)
+    : NaN;
+  return !Number.isFinite(waktuServer) || waktuServer <= overlay.waktuCatat;
+};
+
 export type StatusKesehatanEfektif =
   | 'disabled'
   | 'unknown'
@@ -267,14 +376,16 @@ export type StatusKesehatanEfektif =
   | 'unhealthy';
 
 export function statusKesehatanEfektif(
-  p: Pick<Provider, 'id' | 'enabled' | 'last_health_status'>,
+  p: Pick<Provider, 'id' | 'enabled' | 'last_health_status' | 'last_health_at'>,
   penanda: ReadonlySet<string>,
   pengukuran?: ReadonlyMap<string, PengukuranKesehatan>,
 ): StatusKesehatanEfektif {
   if (!p.enabled) return 'disabled';
   if (penanda.has(p.id)) return 'unknown';
   const overlay = pengukuran?.get(p.id);
-  if (overlay) return overlay.status;
+  if (overlayMasihMenang(p.last_health_at, overlay)) {
+    return overlay.status;
+  }
   if (p.last_health_status === 'healthy') return 'healthy';
   if (p.last_health_status === 'degraded') return 'degraded';
   if (p.last_health_status === 'unhealthy') return 'unhealthy';
@@ -282,8 +393,12 @@ export function statusKesehatanEfektif(
 }
 
 export function latensiKesehatanEfektif(
-  p: Pick<Provider, 'id' | 'last_latency_ms'>,
+  p: Pick<Provider, 'id' | 'last_latency_ms' | 'last_health_at'>,
   pengukuran?: ReadonlyMap<string, PengukuranKesehatan>,
 ): number | undefined {
-  return pengukuran?.get(p.id)?.latencyMs ?? p.last_latency_ms ?? undefined;
+  const overlay = pengukuran?.get(p.id);
+  if (overlayMasihMenang(p.last_health_at, overlay)) {
+    return overlay.latencyMs;
+  }
+  return p.last_latency_ms ?? undefined;
 }

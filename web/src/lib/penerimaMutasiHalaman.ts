@@ -26,6 +26,7 @@ export type RekonsiliasiMutasiHalaman = (
   idBerubah?: string,
   termasukPenyedia?: boolean,
   idTerhapus?: string,
+  jalurBerubah?: boolean,
 ) => void;
 
 const penerimaPerKunci = new Map<
@@ -71,8 +72,8 @@ export function usePenerimaMutasiHalaman(
   callbackRef.current = callback;
   const penerimaRef = useRef<RekonsiliasiMutasiHalaman | null>(null);
   if (penerimaRef.current === null) {
-    penerimaRef.current = (idBerubah, termasukPenyedia, idTerhapus) =>
-      callbackRef.current(idBerubah, termasukPenyedia, idTerhapus);
+    penerimaRef.current = (idBerubah, termasukPenyedia, idTerhapus, jalurBerubah) =>
+      callbackRef.current(idBerubah, termasukPenyedia, idTerhapus, jalurBerubah);
   }
   useEffect(() => {
     const penerima = penerimaRef.current;

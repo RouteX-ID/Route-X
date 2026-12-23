@@ -10,6 +10,34 @@ import {
  * Mencocokkan entitas Provider ke KnownProviderPreset dengan klasifikasi multi-pass
  * dan pemisahan tegas antara Google Gemini vs Google Antigravity.
  */
+const presetGoogleDariEndpoint = (
+  provider: Provider | null | undefined,
+): KnownProviderPreset | null => {
+  if (!provider || provider.kind !== 'google') return null;
+  try {
+    const host = new URL(provider.base_url || '').hostname.toLowerCase();
+    if (host === 'daily-cloudcode-pa.googleapis.com') {
+      return KNOWN_PROVIDERS.find((p) => p.id === 'antigravity') ?? null;
+    }
+    if (host === 'generativelanguage.googleapis.com') {
+      return KNOWN_PROVIDERS.find((p) => p.id === 'google') ?? null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+const endpointTerurai = (provider: Provider): boolean => {
+  const mentah = (provider.base_url || '').trim();
+  if (!mentah) return false;
+  try {
+    return new URL(mentah).hostname !== '';
+  } catch {
+    return false;
+  }
+};
+
 export const matchPresetForProvider = (
   provider: Provider | null | undefined
 ): KnownProviderPreset | null => {
@@ -20,8 +48,18 @@ export const matchPresetForProvider = (
   const provBaseUrl = (provider.base_url || '').trim().replace(/\/+$/, '');
   const provKind = provider.kind;
 
-  // Pass 1: Prioritas Tertinggi — Deteksi Eksplisit Antigravity
-  if (provName.includes('antigravity') || provDisplay.includes('antigravity')) {
+  // Ronde 16 temuan 7: Google diklasifikasi endpoint
+  // aktual, bukan nama tampilan.
+  const presetGoogle = presetGoogleDariEndpoint(provider);
+  if (presetGoogle) return presetGoogle;
+  if (provName.includes('antigravity')) {
+    const agPreset = KNOWN_PROVIDERS.find((p) => p.id === 'antigravity');
+    if (agPreset) return agPreset;
+  }
+  // Nama tampilan hanya sinyal terakhir untuk data lama
+  // tanpa endpoint terurai; endpoint aktual yang ada
+  // selalu menang atas label merek.
+  if (!endpointTerurai(provider) && provDisplay.includes('antigravity')) {
     const agPreset = KNOWN_PROVIDERS.find((p) => p.id === 'antigravity');
     if (agPreset) return agPreset;
   }
@@ -109,6 +147,21 @@ const normalisasiEndpoint = (url: string): string => {
   }
 };
 
+const segmenCloudflareKonkret = (segmen: string): boolean => {
+  let terurai: string;
+  try {
+    terurai = decodeURIComponent(segmen);
+  } catch {
+    return false;
+  }
+  return (
+    terurai.trim() !== '' &&
+    !/\s/.test(terurai) &&
+    !terurai.includes('/') &&
+    !/[{}]/.test(terurai)
+  );
+};
+
 const endpointCocokPreset = (baseUrl: string, presetUrl: string): boolean => {
   const aktual = normalisasiEndpoint(baseUrl);
   // Ronde 14 temuan 6: URL parser meng-encode {account_id}
@@ -126,7 +179,20 @@ const endpointCocokPreset = (baseUrl: string, presetUrl: string): boolean => {
     // Segmen pengganti wajib ID konkret: tidak kosong,
     // bukan placeholder mentah/encoded yang belum diisi.
     .join('(?![^/]*(?:\\{|%7B|%20|%2F))[^/]+');
-  return new RegExp(`^${pola}$`, 'i').test(aktual);
+  if (!new RegExp(`^${pola}$`, 'i').test(aktual)) return false;
+  try {
+    const u = new URL(aktual);
+    if (u.hostname === 'api.cloudflare.com') {
+      const segmen = u.pathname.split('/');
+      const idx = segmen.indexOf('accounts');
+      if (idx >= 0 && !segmenCloudflareKonkret(segmen[idx + 1] ?? '')) {
+        return false;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return true;
 };
 
 export const apakahPenyediaManual = (
@@ -164,9 +230,13 @@ export const matchExistingProvider = (
 
   const isProvAntigravity = (p: Provider): boolean => {
     if (!p) return false;
-    const n = (p.name || '').toLowerCase();
-    const dn = (p.display_name || '').toLowerCase();
-    return n.includes('antigravity') || dn.includes('antigravity');
+    const dariEndpoint = presetGoogleDariEndpoint(p);
+    if (dariEndpoint) return dariEndpoint.id === 'antigravity';
+    if ((p.name || '').toLowerCase().includes('antigravity')) return true;
+    return (
+      !endpointTerurai(p) &&
+      (p.display_name || '').toLowerCase().includes('antigravity')
+    );
   };
 
   const passesGoogleSegregation = (p: Provider): boolean => {
@@ -306,14 +376,7 @@ export function galatUrlDasar(baseUrlMentah: string): GalatProviderBaru | null {
   ) {
     const segmen = parsed.pathname.split('/');
     const idx = segmen.indexOf('accounts');
-    const idSegmen = segmen[idx + 1] ?? '';
-    let idTerurai = '';
-    try {
-      idTerurai = decodeURIComponent(idSegmen);
-    } catch {
-      idTerurai = '';
-    }
-    if (!idTerurai.trim() || idTerurai.includes('/')) {
+    if (!segmenCloudflareKonkret(segmen[idx + 1] ?? '')) {
       return buatGalat('base_url', 'penyedia.urlDasarTidakValid', {
         url: baseUrl,
       });

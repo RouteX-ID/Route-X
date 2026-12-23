@@ -33,7 +33,7 @@ export interface EditEgressDrawerProps {
   pool: EgressPool | null;
   isOpen?: boolean;
   onClose: () => void;
-  onSuccess: (sesiAsal?: string | null, poolId?: string) => void;
+  onSuccess: (sesiAsal: string | null, poolId: string, jalurBerubah: boolean) => void;
 }
 
 const INITIAL_EDIT_FORM: EditEgressFormData = {
@@ -153,6 +153,13 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     // nilai itu, bukti konfigurasi lama tidak sah lagi).
     const formKotorSaatSubmit =
       JSON.stringify(editForm) !== JSON.stringify(potretAwal);
+    // Ronde 16 temuan 9: metadata saja tidak
+    // menginvalidasi jalur; URL proksi yang benar-benar
+    // dikirim selalu dianggap rotasi jalur.
+    const jalurBerubah =
+      editForm.kind !== potretAwal.kind ||
+      editForm.enabled !== potretAwal.enabled ||
+      editForm.proxy_url.trim() !== '';
 
     const sesiAsalSimpan = identitasSesiKini();
     const poolIdSimpan = pool.id;
@@ -182,7 +189,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       if (identitasSesiKini() === sesiAsalSimpan) {
         toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
       }
-      onSuccess(sesiAsalSimpan, poolIdSimpan);
+      onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah);
       if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalSimpan) onClose();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
@@ -206,7 +213,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       // berjalan agar bukti lama tidak diklaim bukti
       // konfigurasi baru.
       if (!galatTanpaPerubahan(err) || formKotorSaatSubmit) {
-        onSuccess(sesiAsalSimpan, poolIdSimpan);
+        onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah);
       }
     } finally {
       pendingSimpan.selesai(kunciSimpan);

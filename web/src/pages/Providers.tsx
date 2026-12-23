@@ -68,13 +68,14 @@ import {
   bersihkanPenandaKesehatan,
   catatPengukuranKesehatan,
   catatPerubahanKonfigurasiKesehatan,
+  catatDependensiPoolPenyedia,
   catatSidikKesehatanAwal,
   generasiKesehatan,
   statusKesehatanEfektif,
   tandaiKesehatanBelumTerverifikasi,
   usePenandaKesehatanBelumTerverifikasi,
   usePengukuranKesehatan,
-  versiPoolKesehatan,
+  versiDependensiPoolPenyedia,
 } from '../lib/kesehatanPenyedia';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -958,6 +959,14 @@ const IsiProviders: React.FC = () => {
       !sidikKonfigurasiRef.current.has(selectedProvider.id)
     ) {
       catatSidik(selectedProvider.id, komponenSidik(selectedProvider));
+      const komponenAwal = komponenSidik(selectedProvider);
+      catatSidikKesehatanAwal(identitasSesiKini(), selectedProvider.id, {
+        base_url: komponenAwal.base_url,
+        kind: komponenAwal.kind,
+        egress_pool_id: komponenAwal.egress_pool_id,
+        credential_strategy: komponenAwal.credential_strategy,
+        system_as_user: komponenAwal.system_as_user,
+      });
     }
     // Perbaiki objek terpilih secara parsial: field yang baru
     // diterima bacaan segar mengambil nilai server, field
@@ -1138,6 +1147,13 @@ const IsiProviders: React.FC = () => {
       return;
     }
     if (!detailsProviderId) return;
+    if (detailsProviderId) {
+      catatDependensiPoolPenyedia(identitasSesiKini(), detailsProviderId, [
+        selectedProvider?.egress_pool_id,
+        ...credentials.map((c) => c.egress_pool_id),
+        ...oauthSessions.map((sesi) => sesi.egress_pool_id),
+      ]);
+    }
     const poolKini = sidikPoolKredensial(credentials, oauthSessions);
     poolTeramatiRef.current.set(provId, poolKini);
     modelTeramatiRef.current.set(
@@ -1402,8 +1418,9 @@ const IsiProviders: React.FC = () => {
     // berlabel konfigurasi lama — bukan dibuang senyap dan bukan
     // bukti konfigurasi kini.
     const generasiProbe = generasiKesehatan(sesiAsalProbe, prov.id);
-    const versiPoolProbe = versiPoolKesehatan(
+    const versiPoolProbe = versiDependensiPoolPenyedia(
       sesiAsalProbe,
+      prov.id,
       prov.egress_pool_id,
     );
     try {
@@ -1424,8 +1441,11 @@ const IsiProviders: React.FC = () => {
       // (konfigurasi sama) tidak memasang/membersihkan.
       const generasiBerubah =
         generasiKesehatan(sesiAsalProbe, prov.id) !== generasiProbe ||
-        versiPoolKesehatan(sesiAsalProbe, prov.egress_pool_id) !==
-          versiPoolProbe;
+        versiDependensiPoolPenyedia(
+          sesiAsalProbe,
+          prov.id,
+          prov.egress_pool_id,
+        ) !== versiPoolProbe;
       if (generasiBerubah) {
         tandaiKesehatanBelumTerverifikasi(sesiAsalProbe, prov.id);
       }
@@ -1462,8 +1482,11 @@ const IsiProviders: React.FC = () => {
       if (
         !generasiBerubah &&
         generasiKesehatan(sesiAsalProbe, prov.id) === generasiProbe &&
-        versiPoolKesehatan(sesiAsalProbe, prov.egress_pool_id) ===
-          versiPoolProbe &&
+        versiDependensiPoolPenyedia(
+          sesiAsalProbe,
+          prov.id,
+          prov.egress_pool_id,
+        ) === versiPoolProbe &&
         (res.status === 'healthy' ||
           res.status === 'degraded' ||
           res.status === 'unhealthy')
@@ -1474,6 +1497,7 @@ const IsiProviders: React.FC = () => {
         catatPengukuranKesehatan(sesiAsalProbe, prov.id, {
           status: res.status,
           latencyMs: res.latency_ms,
+          waktuServerAwal: prov.last_health_at ?? null,
         });
       }
     } catch (err: unknown) {

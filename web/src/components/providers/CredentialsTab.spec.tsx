@@ -987,10 +987,10 @@ describe('CredentialsTab — tab OAuth Gemini + nama tampilan (ronde 15)', () =>
     display_name: 'Gemini migrasi Antigravity', kind: 'google',
     base_url: 'https://generativelanguage.googleapis.com',
   } as unknown as Provider;
-  const renderTab = (api: typeof ApiClient) =>
+  const renderTab = (api: typeof ApiClient, provider: Provider = gemini) =>
     render(
       <CredentialsTab
-        selectedProvider={gemini}
+        selectedProvider={provider}
         credentials={[]}
         oauthSessions={[]}
         handleToggleKey={vi.fn()}
@@ -1021,5 +1021,35 @@ describe('CredentialsTab — tab OAuth Gemini + nama tampilan (ronde 15)', () =>
       ),
     );
     expect(api.credentials.create).not.toHaveBeenCalled();
+  });
+
+  it('Gemini bernama normal: tablist + panduan OAuth + draf terpisah (ronde 16)', () => {
+    const api = buatApi();
+    const geminiNormal = {
+      ...gemini,
+      id: 'prov-gemini-r16',
+      display_name: 'Google Gemini',
+    } as Provider;
+    renderTab(api, geminiNormal);
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    const kunci = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(kunci, { target: { value: 'kunci-gemini-r16' } });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Masuk OAuth/ }));
+    expect(screen.getByRole('tab', { name: /Kunci API Manual/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Masuk OAuth/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Antigravity Tambahan/)).toBeNull();
+    const portal = screen.getByRole('link', { name: /Buka Portal/ });
+    expect(portal.getAttribute('href')).toContain('accounts.google.com/o/oauth2');
+    expect(portal.getAttribute('href')).not.toContain('aistudio.google.com');
+
+    fireEvent.change(
+      screen.getByLabelText('Salin URL redirect atau kode otorisasi'),
+      { target: { value: 'http://localhost:4567/?code=4/0A-r16' } },
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API Manual/ }));
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toHaveValue(
+      'kunci-gemini-r16',
+    );
   });
 });

@@ -319,7 +319,7 @@ export function useDataProviders(opsi: {
   });
 
   // Status Aksi toggle/sync/hapus (probe/uji model/preset proxy tetap di halaman)
-  const togglingProvider = usePendingPerId();
+  const togglingProvider = usePendingPerId('togglePenyedia');
   // Sapuan review Blacksmith PR h-black01#1 ronde 4
   // temuan 4: sinkron model memanggil upstream — pending
   // per instance hilang saat remount dan sinkron kedua
@@ -367,7 +367,7 @@ export function useDataProviders(opsi: {
     );
   // B-984: kredensial yang sedang ditoggle (PUT berjalan) —
   // diteruskan ke CredentialsTab sebagai togglingKeyIds.
-  const togglingKey = usePendingPerId();
+  const togglingKey = usePendingPerId('toggleKredensial');
   // B-1072 (Putaran #20 K-02): provider / kredensial / model
   // yang sedang dihapus — pola B-1050: ref sinkron menahan klik
   // kedua bahkan sebelum render ulang; state-nya menonaktifkan

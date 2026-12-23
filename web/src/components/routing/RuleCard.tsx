@@ -86,6 +86,8 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     : '';
 
   const isAutoDesc =
+    ruleMode.mode === 'model_only' &&
+    (
     // Deskripsi auto Model Saja (lama/Indonesia/Inggris) hanya
     // disembunyikan bila cocok persis bentuk generator untuk
     // model aturan ini — catatan kustom berawalan sama tetap tampil.
@@ -105,7 +107,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
         matchedModel?.model_id,
         entri.nama,
       ),
-    ) ||
+    )) ||
     cleanCustomDesc.startsWith('Smart Tiered Cascade:') ||
     cleanCustomDesc.startsWith('Failover multi-penyedia') ||
     // Aturan lama di basis data masih berawalan Inggris — tetap dikenali

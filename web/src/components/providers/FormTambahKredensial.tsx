@@ -14,7 +14,10 @@ import {
   ExternalLink,
   Lock,
 } from 'lucide-react';
-import type { KnownProviderPreset } from './ProviderIcons';
+import {
+  KNOWN_PROVIDERS,
+  type KnownProviderPreset,
+} from './ProviderIcons';
 import type { PetunjukEkstraksi } from '../../utils/authExtractor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { useIdsPoolSedangDihapus } from '../../lib/pendingOperasiModul';
@@ -25,6 +28,7 @@ import { useIdsPoolSedangDihapus } from '../../lib/pendingOperasiModul';
 // props eksplisit dengan nama yang sama seperti closure asalnya.
 export interface FormTambahKredensialProps {
   isAntigravity: boolean;
+  modeOAuth?: boolean;
   isCustomProvider: boolean;
   inlineAuthTab: 'apikey' | 'authlogin';
   setInlineAuthTab: React.Dispatch<React.SetStateAction<'apikey' | 'authlogin'>>;
@@ -64,6 +68,7 @@ export interface FormTambahKredensialProps {
 
 export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
   isAntigravity,
+  modeOAuth = false,
   isCustomProvider,
   inlineAuthTab,
   setInlineAuthTab,
@@ -97,6 +102,18 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
   // kiri/kanan/Home/End memindah fokus sekaligus seleksi
   // (aktivasi otomatis, panel berganti mengikuti fokus).
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  // Ronde 16 temuan 6: identitas target, metode draf,
+  // dan kontrol yang terlihat adalah tiga hal berbeda.
+  // Gemini OAuth tetap punya tablist; draf yang metodenya
+  // berubah di tengah jalan mempertahankan kontrol asalnya
+  // sampai dibuka ulang.
+  const targetAntigravityOAuth = isAntigravity && modeOAuth;
+  const tampilTablist =
+    !isCustomProvider && !isAntigravity && !metodeBerubah;
+  const panduanAuth = modeOAuth
+    ? (KNOWN_PROVIDERS.find((preset) => preset.id === 'antigravity') ??
+      matchedPreset)
+    : matchedPreset;
   const TAB_AUTH = ['apikey', 'authlogin'] as const;
   const onTabKeyDown = (e: React.KeyboardEvent, indeks: number) => {
     let tujuan: number | null = null;
@@ -113,12 +130,12 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
     <div className="p-3 sm:p-5 rounded-xl border border-accent/40 bg-accent/5 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-text-primary">
-          {isAntigravity ? t('penyedia.hubungkanAntigravityTambahan') : t('penyedia.tambahKredensialBaru')}
+          {targetAntigravityOAuth ? t('penyedia.hubungkanAntigravityTambahan') : t('penyedia.tambahKredensialBaru')}
         </span>
       </div>
 
       {/* Mode Switcher Tabs: Hanya untuk Provider Resmi NON-Antigravity */}
-      {!isAntigravity && !isCustomProvider && (
+      {tampilTablist && (
         <div role="tablist" aria-label={t('penyedia.metodeAutentikasiKredensial')} className="flex border-b border-border/60 gap-3 text-xs">
           {/* B-1878 (supersesi sadar B-952): sub-tab ini tab sejati
               (panel berganti), jadi pola tablist baku repo —
@@ -164,7 +181,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
       )}
 
       {/* Banner Khusus Google Antigravity */}
-      {isAntigravity && (
+      {targetAntigravityOAuth && (
         <div className="p-2.5 rounded-lg bg-accent/10 border border-accent/20 text-xs text-text-secondary flex items-start gap-2">
           <Shield className="w-4 h-4 text-accent-text shrink-0 mt-0.5" />
           <div>
@@ -179,7 +196,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
       <form
         noValidate
         onSubmit={handleCreateKey}
-        {...(!isAntigravity && !isCustomProvider
+        {...(tampilTablist
           ? {
               role: 'tabpanel' as const,
               id: `cred-tabpanel-${inlineAuthTab}`,
@@ -193,7 +210,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
             Batal di luar fieldset tetap bisa membuka
             draf berikutnya. */}
         <fieldset disabled={isSavingKey} className="min-w-0 border-0 p-0 m-0 space-y-2.5">
-        {!isAntigravity && (
+        {!modeOAuth && (
           <div>
             {/* B-1024: penanda wajib semu dicabut — label memang
                 opsional-oleh-perilaku (handler mengganti kosong
@@ -216,7 +233,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
           </div>
         )}
 
-        {inlineAuthTab === 'apikey' && !isAntigravity ? (
+        {inlineAuthTab === 'apikey' ? (
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="cred-secret" className="text-label font-medium text-text-secondary">{t('penyedia.kunciRahasiaApi')}</label>
@@ -276,11 +293,11 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
           </div>
         ) : (
           <div className="space-y-2 pt-0.5">
-            {matchedPreset?.authLoginUrl && (
+            {panduanAuth?.authLoginUrl && (
               <div className="flex items-center justify-between p-2 rounded-lg bg-bg-surface/80 border border-border/60">
-                <span className="text-label text-text-secondary truncate">{matchedPreset.authLoginLabelKey ? t(matchedPreset.authLoginLabelKey) : t('penyedia.bukaHalamanMasuk')}</span>
+                <span className="text-label text-text-secondary truncate">{panduanAuth.authLoginLabelKey ? t(panduanAuth.authLoginLabelKey) : t('penyedia.bukaHalamanMasuk')}</span>
                 <a
-                  href={matchedPreset.authLoginUrl}
+                  href={panduanAuth.authLoginUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="px-2.5 py-1 min-h-[44px] sm:pointer-fine:min-h-[28px] rounded bg-accent text-white font-semibold text-label flex items-center gap-1 hover:opacity-90 flex-shrink-0"
@@ -290,7 +307,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
               </div>
             )}
             <p className="text-label text-text-muted">
-              {matchedPreset?.authInstructionsKey ? t(matchedPreset.authInstructionsKey) : t('penyedia.petunjukRedirectBawaan')}
+              {panduanAuth?.authInstructionsKey ? t(panduanAuth.authInstructionsKey) : t('penyedia.petunjukRedirectBawaan')}
             </p>
             <div>
               <textarea
@@ -372,7 +389,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
             <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[30px] text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">{t('penyedia.batal')}</button>
             <button type="submit" disabled={isSavingKey || poolsTerkunci || submitTertahan || metodeBerubah || poolInlineYatim || poolInlineDihapus} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
               {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
-              {isAntigravity ? t('penyedia.verifikasiHubungkanAkun') : t('penyedia.simpanKredensial')}
+              {modeOAuth ? t('penyedia.verifikasiHubungkanAkun') : t('penyedia.simpanKredensial')}
             </button>
           </div>
         </div>

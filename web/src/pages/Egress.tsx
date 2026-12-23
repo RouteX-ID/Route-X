@@ -863,10 +863,12 @@ const IsiEgress: React.FC = () => {
   // tetap di segarkanKueriEgress.
   usePenerimaMutasiHalaman(
     'egress',
-    (poolBerubahId, termasukPenyedia, idTerhapus) => {
+    (poolBerubahId, termasukPenyedia, idTerhapus, jalurBerubah) => {
       if (poolBerubahId) {
         tandaiProbeFeedbackHistoris(poolBerubahId);
-        catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+        if (jalurBerubah !== false) {
+          catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+        }
       }
       segarkanKueriEgress(termasukPenyedia, poolBerubahId, idTerhapus);
       void loadPools();
@@ -877,6 +879,7 @@ const IsiEgress: React.FC = () => {
     poolBerubahId?: string,
     termasukPenyedia = false,
     idTerhapus?: string,
+    jalurBerubah = true,
   ) => {
     // Ronde 10 temuan 5: penyelesaian sesi lama tidak
     // menginvalidasi query bersama sesi pengganti.
@@ -886,12 +889,14 @@ const IsiEgress: React.FC = () => {
         ? penerimaMutasiHalamanAktif('egress', sesiAsal)
         : null;
     if (penerima) {
-      penerima(poolBerubahId, termasukPenyedia, idTerhapus);
+      penerima(poolBerubahId, termasukPenyedia, idTerhapus, jalurBerubah);
       return;
     }
     if (poolBerubahId) {
       tandaiProbeFeedbackHistoris(poolBerubahId);
-      catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+      if (jalurBerubah) {
+        catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+      }
     }
     segarkanKueriEgress(termasukPenyedia, poolBerubahId, idTerhapus);
     void loadPools();
@@ -959,7 +964,7 @@ const IsiEgress: React.FC = () => {
       // di server (respons hilang) — daftar + cache halaman
       // lain disegarkan membaca keadaan sebenarnya, bukan
       // menampilkan pool yang mungkin sudah terhapus.
-      tanganiMutasiPool(sesiAsal, undefined, true);
+      tanganiMutasiPool(sesiAsal, id, true);
     } finally {
       deletingPoolIdRef.current = null;
       pendingProbe.selesai(kunciHapus);
@@ -1390,13 +1395,8 @@ const IsiEgress: React.FC = () => {
       <EditEgressDrawer
         pool={editingPool}
         onClose={() => setEditingPool(null)}
-        onSuccess={(sesiAsal, poolId) =>
-          // FE-12: URL pool bisa berubah saat edit — hasil
-          // ping lama dilabeli historis oleh penerima
-          // mutasi (tandaiProbeFeedbackHistoris) dengan ID
-          // pool yang ditangkap drawer saat simpan, bukan
-          // editingPool closure yang bisa sudah berganti.
-          tanganiMutasiPool(sesiAsal, poolId)
+        onSuccess={(sesiAsal, poolId, jalurBerubah) =>
+          tanganiMutasiPool(sesiAsal, poolId, false, undefined, jalurBerubah)
         }
       />
 

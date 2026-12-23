@@ -953,11 +953,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     const res = extractAuthTokenFromInput(val);
     setAuthExtractedToken(res.token);
     setAuthExtractionHint(res.petunjuk ?? null);
-    // B-1727 (ronde 1 Neon): api_key SELALU diselaraskan dengan token
-    // hasil ekstraksi — termasuk saat textarea dikosongkan (res.token
-    // ''). Tanpa ini, token lama tetap tersimpan di newKeyForm.api_key
-    // dan bisa tersubmit dari textarea kosong.
-    setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));
+    // Ronde 16 temuan 6: draf API key dan kode OAuth
+    // terpisah. Submit tab OAuth membaca token ekstraksi/
+    // textarea ini langsung, jadi mengosongkan textarea
+    // tidak menyisakan secret OAuth di field API key dan
+    // berpindah tab tidak menimpa draf API key operator.
   };
 
   // Ronde 6 temuan 11: generasi form inline — pembukaan
@@ -3022,7 +3022,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       {/* Form Tambah Kredensial / Akun Baru Inline */}
       {isAddingKeyInline && (
         <FormTambahKredensial
-          isAntigravity={modeDrafOAuth}
+          isAntigravity={isAntigravity}
+          modeOAuth={modeDrafOAuth}
           metodeBerubah={metodeBerubah}
           poolInlineYatim={poolInlineYatim}
           poolInlineDihapus={poolInlineDihapus}

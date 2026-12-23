@@ -281,8 +281,8 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
     expect(hitung(src, 'onClick={bukaFormTambahInline}')).toBe(2);
     expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx')).not.toContain('onClick={() => setIsAddingKeyInline(true)}');
   });
-  it('api_key fallback diselaraskan tiap perubahan (termasuk saat textarea dikosongkan)', () => {
-    expect(src).toContain('setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));');
+  it('draf API key terpisah dari kode OAuth (ronde 16 temuan 6)', () => {
+    expect(src).not.toContain('setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));');
   });
 
   const ANTI = {

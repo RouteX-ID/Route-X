@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { slugNamaProvider, validasiProviderBaru, galatProviderBaru, apakahPenyediaManual, galatUrlDasar } from './providerMatching';
-import { mendukungGoogleOAuth, normalisasiHostUrl } from './ProviderIcons';
+import { slugNamaProvider, validasiProviderBaru, galatProviderBaru, apakahPenyediaManual, galatUrlDasar, matchPresetForProvider, matchExistingProvider } from './providerMatching';
+import { mendukungGoogleOAuth, normalisasiHostUrl, KNOWN_PROVIDERS } from './ProviderIcons';
 import type { Provider } from '../../types';
 
 // Audit3 V-FF-09: slug dulu diterapkan senyap saat submit; validasi nama &
@@ -127,5 +127,32 @@ describe('ronde 15 — segmen Cloudflare konkret', () => {
       expect(galatUrlDasar(url)).not.toBeNull();
     }
     expect(galatUrlDasar('https://relay.example.com/client/v4/accounts//ai/v1')).toBeNull();
+  });
+});
+
+// Blacksmith ronde 16 temuan 7 + 11.
+describe('ronde 16 — klasifikasi Google endpoint + segmen Cloudflare', () => {
+  it('display_name Antigravity + endpoint Gemini = preset Google', () => {
+    const p = {
+      id: 'prov-g', name: 'google-gemini',
+      display_name: 'Gemini migrasi Antigravity', kind: 'google',
+      base_url: 'https://generativelanguage.googleapis.com',
+    } as unknown as Provider;
+    expect(matchPresetForProvider(p)?.id).toBe('google');
+    const agy = KNOWN_PROVIDERS.find((x) => x.id === 'antigravity')!;
+    const gem = KNOWN_PROVIDERS.find((x) => x.id === 'google')!;
+    expect(matchExistingProvider(agy, [p])).toBeNull();
+    expect(matchExistingProvider(gem, [p])?.id).toBe('prov-g');
+  });
+  it('tabel segmen Cloudflare konsisten matcher + validator', () => {
+    for (const id of ['%09', '%20abc', '%7Baccount%5Fid%7D']) {
+      const url = `https://api.cloudflare.com/client/v4/accounts/${id}/ai/v1`;
+      expect(galatUrlDasar(url)).not.toBeNull();
+      const p = {
+        id: 'prov-cf', name: 'cloudflare-ai', display_name: 'Cloudflare AI',
+        kind: 'openai_compatible', base_url: url,
+      } as unknown as Provider;
+      expect(apakahPenyediaManual(p)).toBe(true);
+    }
   });
 });

@@ -37,7 +37,9 @@ import {
   statusKesehatanEfektif,
   usePenandaKesehatanBelumTerverifikasi,
   usePengukuranKesehatan,
+  catatSidikKesehatanAwal,
 } from '../lib/kesehatanPenyedia';
+import { identitasSesiKini } from '../lib/identitasSesi';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
 // bahasa mengubah banner yang sudah tampil; pesan backend mentah
@@ -705,6 +707,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // menaikkan hitungan "x/y upstream sehat".
   const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
   const pengukuranKesehatan = usePengukuranKesehatan();
+  useEffect(() => {
+    for (const p of providers) {
+      catatSidikKesehatanAwal(identitasSesiKini(), p.id, {
+        base_url: p.base_url,
+        kind: p.kind,
+        egress_pool_id: p.egress_pool_id ?? '',
+        credential_strategy: p.credential_strategy ?? '',
+        system_as_user: p.system_as_user ?? false,
+      });
+    }
+  }, [providers]);
   const healthyProvidersCount = providers.filter(
     (p) => statusKesehatanEfektif(p, penandaKesehatan, pengukuranKesehatan) === 'healthy',
   ).length;
