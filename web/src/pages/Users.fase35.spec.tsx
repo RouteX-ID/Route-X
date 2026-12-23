@@ -157,27 +157,38 @@ describe('UsersPage — kunci refresh sesudah ubah status (PR-8 ronde 2)', () =>
 
   it('respons daftar tertunda → Nonaktifkan + Hapus nonaktif, klik kedua ditolak', async () => {
     renderHalaman();
-    const tombolNonaktif = await screen.findAllByRole('button', { name: 'Nonaktifkan' });
-    expect(tombolNonaktif[0]).not.toBeDisabled();
+    // Tahap 5 Sistem: ubah status dan hapus tinggal di drawer Kelola.
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Kelola' }))[0]);
+    const tombolNonaktif = await screen.findByRole('button', { name: 'Nonaktifkan' });
+    expect(tombolNonaktif).not.toBeDisabled();
 
     // Refresh sesudah ubah status: daftar tertunda.
     let selesaikan!: (v: { items: User[] }) => void;
     mockList.mockImplementationOnce(
       () => new Promise<{ items: User[] }>((r) => { selesaikan = r; }),
     );
-    fireEvent.click(tombolNonaktif[0]);
+    fireEvent.click(tombolNonaktif);
     fireEvent.click(await screen.findByRole('button', { name: 'Ya, Nonaktifkan' }));
 
     await vi.waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     await vi.waitFor(() =>
-      screen.getAllByRole('button', { name: 'Nonaktifkan' })
-        .forEach((b) => expect(b).toBeDisabled()),
+      expect(screen.getByRole('button', { name: 'Nonaktifkan' })).toBeDisabled(),
     );
-    screen.getAllByRole('button', { name: /Hapus pengguna/ })
-      .forEach((b) => expect(b).toBeDisabled());
-    // PR-8 ronde 3 (Blacksmith): kedua tombol Kelola (tabel +
-    // kartu) ikut terkunci — openDetail menyalin nama lama ke
-    // isian rename sehingga Simpan Nama membatalkan rename.
+    expect(screen.getByRole('button', { name: /Hapus pengguna/ })).toBeDisabled();
+
+    // Klik kedua selama refresh tertunda tidak menerbitkan
+    // update/hapus atas baris basi.
+    fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan' }));
+    fireEvent.click(screen.getByRole('button', { name: /Hapus pengguna/ }));
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Ya, Hapus' })).toBeNull();
+
+    // PR-8 ronde 3 (Blacksmith): kedua tombol Kelola (tabel + daftar
+    // ponsel) ikut terkunci — openDetail menyalin nama lama ke isian
+    // rename sehingga Simpan Nama membatalkan rename.
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+    await vi.waitFor(() => expect(screen.queryByText('Kelola Pengguna')).toBeNull());
     const tombolKelola = screen.getAllByRole('button', { name: 'Kelola' });
     expect(tombolKelola.length).toBe(2);
     tombolKelola.forEach((b) => expect(b).toBeDisabled());
@@ -185,24 +196,12 @@ describe('UsersPage — kunci refresh sesudah ubah status (PR-8 ronde 2)', () =>
     expect(screen.queryByText('Kelola Pengguna')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Simpan Nama' })).toBeNull();
 
-    // Klik kedua selama refresh tertunda tidak menerbitkan
-    // update/hapus atas baris basi.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Nonaktifkan' })[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: /Hapus pengguna/ })[0]);
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
-    expect(mockDelete).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Ya, Hapus' })).toBeNull();
-
-    // Refresh selesai → kunci lepas.
+    // Refresh selesai → kunci Kelola lepas dan drawer bisa dibuka lagi.
     selesaikan({ items: [PENGGUNA_AKTIF] });
     await vi.waitFor(() =>
-      screen.getAllByRole('button', { name: 'Nonaktifkan' })
-        .forEach((b) => expect(b).not.toBeDisabled()),
+      screen.getAllByRole('button', { name: 'Kelola' }).forEach((b) => expect(b).not.toBeDisabled()),
     );
-    // Kunci Kelola lepas dan drawer bisa dibuka lagi.
-    const kelolaSegar = screen.getAllByRole('button', { name: 'Kelola' });
-    kelolaSegar.forEach((b) => expect(b).not.toBeDisabled());
-    fireEvent.click(kelolaSegar[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
     expect(await screen.findByText('Kelola Pengguna')).toBeInTheDocument();
   });
 });

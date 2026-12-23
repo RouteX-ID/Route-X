@@ -595,11 +595,11 @@ describe('B-1072 — Users: dua klik hapus pengguna dalam satu batch', () => {
     mockUsersDelete.mockImplementation(() => d.promise);
     renderDenganQuery(<UsersPage />);
     await screen.findAllByText('aktif@routex.internal');
-    // Tabel desktop + kartu mobile sama-sama dirender: tiap akun punya
-    // 2 tombol Hapus; klik ganda diuji pada tombol pertama.
-    const tombol = screen.getAllByRole('button', {
+    // Tahap 5 Sistem: Hapus tinggal di drawer Kelola, bukan di baris.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
+    const tombol = await screen.findByRole('button', {
       name: 'Hapus pengguna aktif@routex.internal',
-    })[0];
+    });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockUsersDelete).toHaveBeenCalled());
     expect(mockUsersDelete).toHaveBeenCalledTimes(1);
@@ -607,6 +607,10 @@ describe('B-1072 — Users: dua klik hapus pengguna dalam satu batch', () => {
     await act(async () => {
       d.resolve({});
     });
+    // Hapus berhasil menutup drawer; akun lain tetap bisa dikelola.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await tombolAktifLagi('Kelola');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
     await tombolAktifLagi('Hapus pengguna aktif@routex.internal');
   });
 });

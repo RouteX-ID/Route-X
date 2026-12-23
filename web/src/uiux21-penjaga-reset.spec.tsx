@@ -209,12 +209,17 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     expect(mockBreakerReset).toHaveBeenCalledTimes(0);
   });
 
+  // Tahap 5 Sistem: ubah status tinggal di drawer Kelola, bukan di baris.
+  const bukaTombolNonaktifkan = async () => {
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Kelola' }))[0]);
+    return screen.findByRole('button', { name: /^Nonaktifkan$/ });
+  };
+
   it('B1090-E Users.status: dua klik DALAM SATU act -> update 1x', async () => {
     const d = tangguh<unknown>();
     mockUsersUpdate.mockImplementation(() => d.promise);
     bungkus(<UsersPage />);
-    // Dua tombol "Nonaktifkan" (baris desktop + kartu ponsel, components/users/TabelPengguna.tsx:171,270).
-    const tombol = (await screen.findAllByRole('button', { name: /^Nonaktifkan$/ }))[0];
+    const tombol = await bukaTombolNonaktifkan();
     act(() => {
       fireEvent.click(tombol);
       fireEvent.click(tombol);
@@ -228,11 +233,11 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockUsersUpdate.mockImplementation(() => d.promise);
     bungkus(<UsersPage />);
-    const tombol = (await screen.findAllByRole('button', { name: /^Nonaktifkan$/ }))[0];
+    const tombol = await bukaTombolNonaktifkan();
     fireEvent.click(tombol);
     await klikKonfirmasi(/Ya, Nonaktifkan/);
     await waitFor(() => expect(mockUsersUpdate).toHaveBeenCalledTimes(1));
-    // Lapis 2: kedua varian tombol (desktop + ponsel) nonaktif.
+    // Lapis 2: tombolnya nonaktif selama PUT menggantung.
     const semua = await screen.findAllByRole('button', { name: /^Nonaktifkan$/ });
     for (const t of semua) expect(t.hasAttribute('disabled')).toBe(true);
     fireEvent.click(tombol);
@@ -246,7 +251,7 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockUsersUpdate.mockImplementation(() => d.promise);
     bungkus(<UsersPage />);
-    const tombol = (await screen.findAllByRole('button', { name: /^Nonaktifkan$/ }))[0];
+    const tombol = await bukaTombolNonaktifkan();
     fireEvent.click(tombol);
     await klikKonfirmasi(/Ya, Nonaktifkan/);
     await waitFor(() => expect(mockUsersUpdate).toHaveBeenCalledTimes(1));

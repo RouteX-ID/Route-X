@@ -3,12 +3,14 @@ import type { User } from '../../types';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Drawer } from '../common/Drawer';
-import { KeyRound, LogOut, Pencil, Eye, EyeOff, Shield } from 'lucide-react';
+import { KeyRound, LockOpen, LogOut, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { Select } from '../common/Select';
 import { GalatField } from '../common/GalatField';
 import { getErrorMessage } from '../../utils/error';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { labelStatusPengguna } from '../../lib/labelStatus';
 import type { GalatTampil } from './galat';
+import { sedangTerkunci, varianStatusPengguna } from './keadaanPengguna';
 
 // B-1904 R7 Users tahap 3: drawer detail/kelola pengguna
 // diekstrak utuh dari pages/Users.tsx (JSX pindah apa adanya).
@@ -43,6 +45,15 @@ export interface DrawerDetailPenggunaProps {
   handleForceReset: (u: User) => Promise<void>;
   mencabutSesi: boolean;
   handleRevokeSessions: (u: User) => Promise<void>;
+  // Tahap 5 refaktor UI/UX: ubah status dan hapus pindah dari baris
+  // tabel ke drawer ini; handler, konfirmasi, dan kuncinya tidak berubah.
+  sekarang: number;
+  membukaKunciId: string | null;
+  handleUnlock: (u: User) => Promise<void>;
+  mengubahStatusId: string | null;
+  handleStatus: (u: User, status: 'active' | 'disabled' | 'locked') => Promise<void>;
+  menghapusPenggunaId: string | null;
+  handleDelete: (u: User) => Promise<void>;
   teksGalat: (g: GalatTampil) => string;
 }
 
@@ -75,9 +86,18 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
   handleForceReset,
   mencabutSesi,
   handleRevokeSessions,
+  sekarang,
+  membukaKunciId,
+  handleUnlock,
+  mengubahStatusId,
+  handleStatus,
+  menghapusPenggunaId,
+  handleDelete,
   teksGalat,
 }) => {
   const { t } = useBahasa();
+  const pengguna = users.find((x) => x.id === detailUserId) ?? null;
+  const judulSeksi = 'block text-label font-medium uppercase tracking-wider text-text-muted';
 
   return (
       <Drawer
@@ -86,9 +106,24 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
         title={t('pengguna.kelolaJudul')}
         lebar="lebar"
         footer={
-          <Button variant="ghost" onClick={() => void mintaTutupDetail(tutupDetail)}>
-            {t('umum.tutup')}
-          </Button>
+          <>
+            <Button variant="ghost" onClick={() => void mintaTutupDetail(tutupDetail)}>
+              {t('umum.tutup')}
+            </Button>
+            {pengguna && (
+              <Button
+                variant="danger"
+                onClick={() => void handleDelete(pengguna)}
+                disabled={aksiTerkunci}
+                isLoading={menghapusPenggunaId === pengguna.id}
+                icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                className="ml-auto"
+                aria-label={t('pengguna.hapusPenggunaAria', { email: pengguna.email })}
+              >
+                {t('pengguna.hapusPengguna')}
+              </Button>
+            )}
+          </>
         }
       >
         {!detail && detailError ? (
@@ -108,31 +143,64 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
           <p className="text-xs text-text-muted py-6 text-center">{t('pengguna.memuatDetail')}</p>
         ) : (
           <div className="space-y-5 text-xs">
-            {/* B-1063: email PENUH di drawer detail — di tabel desktop
-                email terpotong dan drawer ini sebelumnya tidak
-                merender email sama sekali, jadi pada lebar desktop
-                tidak ada jalur membaca email utuh (pola permukaan
-                detail B-963; kartu mobile sudah break-all). */}
-            <div>
-              <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">{t('pengguna.labelEmailPolos')}</span>
-              <p className="font-mono text-xs text-text-primary break-all">
-                {users.find((x) => x.id === detailUserId)?.email ?? '—'}
-              </p>
-            </div>
+            {/* B-1063: email PENUH di drawer — di tabel desktop email
+                bisa terpotong. */}
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5">
+              <dt className="text-text-muted">{t('pengguna.labelEmailPolos')}</dt>
+              <dd className="font-mono text-text-primary break-all">{pengguna?.email ?? '—'}</dd>
+              <dt className="text-text-muted">{t('pengguna.tingkatAkses')}</dt>
+              <dd className="text-text-primary">
+                {detail.roles.includes('Admin') ? t('pengguna.administratorPenuh') : t('pengguna.penggunaBiasa')}
+              </dd>
+            </dl>
 
-            <div className="flex items-center justify-between p-3 bg-bg-surface-2 border border-border rounded-nav">
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-accent-text" />
-                <span className="text-text-primary font-semibold">{t('pengguna.tingkatAkses')}</span>
+            {pengguna && (
+              <div className="pt-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className={judulSeksi}>{t('pengguna.statusAkun')}</span>
+                  <Badge variant={varianStatusPengguna(pengguna.status)}>{labelStatusPengguna(pengguna.status)}</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  {sedangTerkunci(pengguna, sekarang) && (
+                    <Button
+                      variant="secondary"
+                      disabled={aksiTerkunci}
+                      isLoading={membukaKunciId === pengguna.id}
+                      onClick={() => void handleUnlock(pengguna)}
+                      icon={<LockOpen className="w-3.5 h-3.5" />}
+                    >
+                      {t('pengguna.bukaKunci')}
+                    </Button>
+                  )}
+                  {/* FE-27: "Aktifkan" hanya untuk disabled. Akun
+                      locked tidak menampilkannya — SetStatus tidak
+                      membersihkan locked_until, jadi mengaktifkan
+                      akun terkunci adalah aksi semu; jalurnya
+                      "Buka Kunci" di samping. */}
+                  {pengguna.status === 'active' ? (
+                    <Button
+                      variant="secondary"
+                      disabled={aksiTerkunci}
+                      isLoading={mengubahStatusId === pengguna.id}
+                      onClick={() => void handleStatus(pengguna, 'disabled')}
+                    >
+                      {t('pengguna.nonaktifkan')}
+                    </Button>
+                  ) : pengguna.status === 'disabled' ? (
+                    <Button
+                      variant="secondary"
+                      disabled={aksiTerkunci}
+                      isLoading={mengubahStatusId === pengguna.id}
+                      onClick={() => void handleStatus(pengguna, 'active')}
+                    >
+                      {t('pengguna.aktifkan')}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-              {detail.roles.includes('Admin') ? (
-                <Badge variant="lime" className="font-mono">{t('pengguna.administratorPenuh')}</Badge>
-              ) : (
-                <Badge variant="neutral" className="font-mono">{t('pengguna.penggunaBiasa')}</Badge>
-              )}
-            </div>
+            )}
 
-            <div>
+            <div className="pt-4 border-t border-border/60">
               <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.ubahPeran')}</span>
               <div className="flex gap-2">
                 <Select
@@ -157,11 +225,8 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
               <p className="mt-1.5 text-label text-text-muted">{t('pengguna.petunjukUbahPeran')}</p>
             </div>
 
-            <div className="pt-3 border-t border-border">
-              <div className="flex items-center gap-1.5 text-text-muted text-label font-medium uppercase tracking-wider mb-2">
-                <Pencil className="w-3.5 h-3.5 text-accent-text" />
-                <span>{t('pengguna.ubahNamaTampilan')}</span>
-              </div>
+            <div className="pt-4 border-t border-border/60">
+              <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.ubahNamaTampilan')}</span>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -195,7 +260,7 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
               )}
             </div>
 
-            <div className="pt-3 border-t border-border">
+            <div className="pt-4 border-t border-border/60">
               <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.setelUlangPaksaLabel')}</span>
               <div className="flex gap-2">
                 <div className="relative flex-1">
@@ -235,7 +300,7 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
                     {showResetPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
-                <Button variant="secondary" disabled={aksiTerkunci || meresetSandi} isLoading={meresetSandi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleForceReset(u); }} icon={<KeyRound className="w-3.5 h-3.5" />}>
+                <Button variant="secondary" disabled={aksiTerkunci || meresetSandi} isLoading={meresetSandi} onClick={() => { if (pengguna) void handleForceReset(pengguna); }} icon={<KeyRound className="w-3.5 h-3.5" />}>
                   {t('pengguna.setelUlang')}
                 </Button>
               </div>
@@ -247,9 +312,9 @@ export const DrawerDetailPengguna: React.FC<DrawerDetailPenggunaProps> = ({
               <p className="mt-1.5 text-label text-text-muted">{t('pengguna.petunjukSetelUlang')}</p>
             </div>
 
-            <div className="pt-3 border-t border-border flex items-center justify-between">
+            <div className="pt-4 border-t border-border/60 flex items-center justify-between gap-3">
               <span className="text-text-secondary">{t('pengguna.cabutSeluruhSesi')}</span>
-              <Button variant="secondary" disabled={aksiTerkunci || mencabutSesi} isLoading={mencabutSesi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleRevokeSessions(u); }} icon={<LogOut className="w-3.5 h-3.5" />}>
+              <Button variant="secondary" disabled={aksiTerkunci || mencabutSesi} isLoading={mencabutSesi} onClick={() => { if (pengguna) void handleRevokeSessions(pengguna); }} icon={<LogOut className="w-3.5 h-3.5" />}>
                 {t('pengguna.cabutSesi')}
               </Button>
             </div>

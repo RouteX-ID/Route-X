@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { UsersPage } from './Users';
 import { ToastProvider } from '../context/ToastContext';
 import type { User } from '../types';
@@ -93,9 +93,11 @@ describe('UsersPage — sensus gerbang aksi tulis atas daftar basi (B-715)', () 
     (await screen.findAllByRole('button', { name: /Buka Kunci/ })).forEach((b) =>
       expect(b).not.toBeDisabled(),
     );
+    // Tahap 5 Sistem: Hapus tinggal di drawer Kelola.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
     expect(
-      screen.getAllByRole('button', { name: 'Hapus pengguna terkunci-w23@routex.internal' }).length,
-    ).toBeGreaterThan(0);
+      await screen.findByRole('button', { name: 'Hapus pengguna terkunci-w23@routex.internal' }),
+    ).not.toBeDisabled();
   });
 
   it('daftar basi → Buka Kunci NONAKTIF dan tidak menulis kedua kali', async () => {
@@ -108,10 +110,20 @@ describe('UsersPage — sensus gerbang aksi tulis atas daftar basi (B-715)', () 
   });
 
   it('daftar basi → Hapus ditolak di handler (modal konfirmasi tidak pernah tampil, delete tidak terkirim)', async () => {
-    await jadikanDaftarBasi();
-    const hapus = screen.getAllByRole('button', {
+    // Tahap 5 Sistem: Hapus tinggal di drawer Kelola. Drawer dibuka
+    // selagi daftar segar, lalu Buka Kunci dari drawer itu sendiri
+    // membuat daftarnya basi — Hapus wajib ikut terkunci.
+    await muatHalaman();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
+    const drawer = within(await screen.findByRole('dialog'));
+    mockList.mockRejectedValue(new Error('daftar pengguna 502'));
+    fireEvent.click(await drawer.findByRole('button', { name: 'Buka Kunci' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Buka Kunci' }));
+    expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
+    const hapus = drawer.getByRole('button', {
       name: 'Hapus pengguna terkunci-w23@routex.internal',
-    })[0];
+    });
+    expect(hapus).toBeDisabled();
     fireEvent.click(hapus);
     expect(screen.queryByRole('button', { name: 'Ya, Hapus' })).not.toBeInTheDocument();
     expect(mockDelete).not.toHaveBeenCalled();
