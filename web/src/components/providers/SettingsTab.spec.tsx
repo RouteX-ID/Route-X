@@ -449,3 +449,54 @@ describe('SettingsTab — merge tak menghapus draf angka tak sah + ubin preset r
     );
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 9 temuan 7.
+describe('SettingsTab — koreksi angka ke nilai awal tidak ditimpa (ronde 9)', () => {
+  it.each([
+    ['Bobot Penyeimbang Beban', 'weight', 200],
+    ['Prioritas Perutean', 'priority', 7],
+  ] as const)(
+    'temuan 7: %s dikosongkan, nilai server tiba, dikoreksi ke 100 — pembaruan berikutnya tidak menimpanya',
+    async (label, kunci, nilaiBaru) => {
+      const update = vi.fn(async () => ({}));
+      const props = {
+        ...propsDasar(),
+        isManualProvider: true,
+        api: { providers: { update } } as unknown as SettingsTabProps['api'],
+      };
+      const { rerender } = render(<SettingsTab {...props} />);
+      const kolom = screen.getByLabelText(label);
+      fireEvent.change(kolom, { target: { value: '' } });
+      rerender(
+        <SettingsTab
+          {...props}
+          selectedProvider={{ ...PROVIDER, [kunci]: nilaiBaru }}
+        />,
+      );
+      // Koreksi sengaja kembali ke nilai awal sesi.
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: '100' },
+      });
+      // Pembaruan berikutnya: nilai server sama + field
+      // lain berubah (preset egress).
+      rerender(
+        <SettingsTab
+          {...props}
+          selectedProvider={{
+            ...PROVIDER,
+            [kunci]: nilaiBaru,
+            egress_pool_id: 'pool-2',
+          }}
+        />,
+      );
+      expect(screen.getByLabelText(label)).toHaveValue('100');
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(
+          'prov-1',
+          expect.objectContaining({ [kunci]: 100 }),
+        ),
+      );
+    },
+  );
+});

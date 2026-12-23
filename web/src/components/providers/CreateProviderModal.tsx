@@ -119,6 +119,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     hapusTargetJikaCocok,
     batalkanGenerasiWisaya,
     effectiveApiKey,
+    akanSinkron,
+    urlSocket,
+    suksesSebagian,
     sumberGagalModal,
     targetAtauPoolSedangDihapus,
     submitTertahan,
@@ -214,6 +217,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   React.useEffect(() => {
     if (galatProvider || galatToken) setLangkahAktif(1);
   }, [galatProvider, galatToken]);
+  // Ronde 9 temuan 6: sukses sebagian (penyedia tercipta,
+  // autentikasi gagal) kembali ke langkah Sambungkan —
+  // draf kredensial tetap tampil untuk disimpan ulang ke
+  // target baru, bukan dibuang penutupan modal.
+  React.useEffect(() => {
+    if (suksesSebagian > 0) setLangkahAktif(1);
+  }, [suksesSebagian]);
   const keLangkah = (indeks: IndeksLangkah) => {
     setLangkahAktif(indeks);
     const judul = document.getElementById(idJudulLangkah(indeks));
@@ -323,7 +333,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           authTab={authTab}
           setAuthTab={setAuthTab}
           currentPreset={currentPreset}
-          baseUrl={newProv.base_url}
+          baseUrl={urlSocket}
           accountLabel={accountLabel}
           setAccountLabelEdit={setAccountLabelEdit}
           quickApiKey={quickApiKey}
@@ -395,7 +405,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             kredensialTerisi={effectiveApiKey !== ''}
             egressPools={egressPools}
             selectedEgressPoolId={selectedEgressPoolId}
-            syncAfterSave={syncAfterSave}
+            syncAfterSave={akanSinkron}
             socketPingStatus={socketPingStatus}
           />
         </SeksiLangkahTambahProvider>

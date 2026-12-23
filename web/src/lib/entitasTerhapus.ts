@@ -68,6 +68,30 @@ const pendengar = new Set<PendengarEntitasTerhapus>();
 // buat-ulang yang dipilih sesudah penghapusan
 // menangkap versi barunya sendiri.
 const versiHapusPerEntitas = new Map<string, number>();
+// Ronde 9 temuan 2: nomor urut penghapusan monoton
+// global + urutan terakhir per sesi+jenis+ID. Kerja
+// tertunda yang ID targetnya baru diketahui sesudah
+// operasi pertama (POST penyedia wisaya) menangkap
+// batas urutan SEBELUM operasi itu: DELETE sukses
+// yang terjadi di antaranya — termasuk selagi
+// pemrakarsa unmount dan kunci DELETE sudah lepas —
+// terbaca dari urutan terakhir yang melewati batas,
+// walau versi per entitas yang baru ditangkap
+// sesudahnya sudah sama dengan versi pascapenghapusan.
+let urutanHapusTerakhirGlobal = 0;
+const urutanHapusPerEntitas = new Map<string, number>();
+
+export function urutanHapusKini(): number {
+  return urutanHapusTerakhirGlobal;
+}
+
+export function urutanHapusTerakhir(
+  jenis: JenisEntitasTerhapus,
+  id: string,
+  sesiAsal: string | null,
+): number {
+  return urutanHapusPerEntitas.get(kunciVersiHapus(jenis, id, sesiAsal)) ?? 0;
+}
 const kunciVersiHapus = (
   jenis: JenisEntitasTerhapus,
   id: string,
@@ -89,6 +113,8 @@ export function umumkanEntitasTerhapus(
 ): void {
   const kunci = kunciVersiHapus(jenis, id, sesiAsal);
   versiHapusPerEntitas.set(kunci, (versiHapusPerEntitas.get(kunci) ?? 0) + 1);
+  urutanHapusTerakhirGlobal += 1;
+  urutanHapusPerEntitas.set(kunci, urutanHapusTerakhirGlobal);
   for (const p of [...pendengar]) p(jenis, id, sesiAsal);
 }
 

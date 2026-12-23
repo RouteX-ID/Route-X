@@ -21,6 +21,8 @@ import {
 } from './pendingOperasiModul';
 import { identitasSesiKini } from './identitasSesi';
 import {
+  urutanHapusKini,
+  urutanHapusTerakhir,
   useEntitasTerhapus,
   versiEntitasTerhapus,
 } from './entitasTerhapus';
@@ -139,6 +141,12 @@ export function useSubmitProviderBaru({
   // uji yang tiba sesudah perubahan tidak menampilkan status
   // URL lama di samping URL baru.
   const generasiSocketRef = useRef(0);
+  // Ronde 9 temuan 5: URL + identitas uji socket diturunkan
+  // dari target EFEKTIF — mode add_to_pool menguji endpoint
+  // penyedia existing yang akan menerima akun (yang sama
+  // dengan Ringkasan), bukan newProv.base_url sisa draf/
+  // preset lain. newProv dideklarasikan di bawah; identitas
+  // ini dihitung sesudahnya (lihat urlSocket).
   const [selectedEgressPoolId, setSelectedEgressPoolId] = useState('');
   const [syncAfterSave, setSyncAfterSave] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -149,6 +157,10 @@ export function useSubmitProviderBaru({
   const [galatProvider, setGalatProvider] = useState<GalatProviderBaru | null>(null);
   const [galatToken, setGalatToken] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Ronde 9 temuan 6: penanda sukses sebagian (penyedia
+  // tercipta, autentikasi gagal) — modal kembali ke
+  // langkah Sambungkan dengan draf utuh.
+  const [suksesSebagian, setSuksesSebagian] = useState(0);
   // Cermin ref: pilihPreset menunggu konfirmasi, simpan
   // bisa dimulai selagi konfirmasi tampil dan closure
   // isSaving saat klik sudah basi sesudah await itu.
@@ -264,6 +276,17 @@ export function useSubmitProviderBaru({
     kind: prov.kind,
   });
 
+  // Ronde 9 temuan 5 (lanjutan): target pool efektif +
+  // URL/identitas socket-nya.
+  const targetPoolSocket =
+    modalMode === 'add_to_pool' ? targetExistingProvider : null;
+  const urlSocket = targetPoolSocket?.base_url ?? newProv.base_url;
+  const identitasSocket = JSON.stringify([
+    modalMode,
+    targetPoolSocket?.id ?? null,
+    urlSocket,
+  ]);
+
   // Sapuan review 6445528173 (lihat generasiSocketRef): edit
   // base_url manual maupun ganti preset/mode yang mengubahnya
   // menginvalidasi status uji socket. Pengamatan pertama hanya
@@ -271,15 +294,15 @@ export function useSubmitProviderBaru({
   const baseUrlTeramatiRef = useRef<string | null>(null);
   useEffect(() => {
     if (baseUrlTeramatiRef.current === null) {
-      baseUrlTeramatiRef.current = newProv.base_url;
+      baseUrlTeramatiRef.current = identitasSocket;
       return;
     }
-    if (baseUrlTeramatiRef.current !== newProv.base_url) {
-      baseUrlTeramatiRef.current = newProv.base_url;
+    if (baseUrlTeramatiRef.current !== identitasSocket) {
+      baseUrlTeramatiRef.current = identitasSocket;
       generasiSocketRef.current += 1;
       setSocketPingStatus(null);
     }
-  }, [newProv.base_url]);
+  }, [identitasSocket]);
 
   // B-1921 ronde review: form pendaftaran kustom manual segar.
   // Dipakai cabang preset-null setupPreset DAN switchToCreateNew
@@ -403,12 +426,20 @@ export function useSubmitProviderBaru({
     if (isSaving) return;
     const generasiPilih = generasiWisayaRef.current;
     const potret = potretFormRef.current;
+    // Ronde 9 temuan 11: label akun manual + kind ikut
+    // draf yang dibuang ganti preset (pasangLabelBawaan
+    // menghapus label; preset baru mengganti kind) —
+    // penjaga tutup sudah mengenalinya, konfirmasi
+    // ganti preset kini sama.
     const isianBerubah =
       quickApiKey.trim() !== '' ||
       authFallbackInput.trim() !== '' ||
+      (accountLabelEdit !== null &&
+        accountLabelEdit !== labelBawaanTeks) ||
       (potret !== null &&
         (potret.name !== newProv.name ||
           potret.display_name !== newProv.display_name ||
+          potret.kind !== newProv.kind ||
           potret.base_url !== newProv.base_url));
     if (isianBerubah) {
       const ok = await confirmModal({
@@ -438,6 +469,11 @@ export function useSubmitProviderBaru({
     setAuthExtractionHint(null);
     setShowApiKey(false);
     setGalatToken(false);
+    // Ronde 9 temuan 10: galat validasi target lama
+    // dibersihkan hanya saat transisi preset benar-benar
+    // diterima (penolakan konfirmasi di atas mempertahankan
+    // draf + validasinya).
+    setGalatProvider(null);
     batalkanGenerasiWisaya();
     setupPresetRef.current(preset);
   };
@@ -505,7 +541,7 @@ export function useSubmitProviderBaru({
     // fallback tak pernah sempat dicoba; dan fallback hanya berjalan saat
     // fetch MENOLAK, padahal jawaban HTTP 404 (endpoint tidak ada) justru
     // alasan utama mencoba endpoint berikutnya.
-    const targetUrl = (newProv.base_url || '').replace(/\/+$/, '');
+    const targetUrl = (urlSocket || '').replace(/\/+$/, '');
     const kandidat = ['/models', '/api/tags', '/v1/models'];
     let berhasil = false;
     for (const suffix of kandidat) {
@@ -536,6 +572,10 @@ export function useSubmitProviderBaru({
 
   const switchToCreateNew = () => {
     if (isSaving) return;
+    // Ronde 9 temuan 10: transisi mode yang diterima
+    // membersihkan galat validasi target lama.
+    setGalatProvider(null);
+    setGalatToken(false);
     batalkanGenerasiWisaya();
     setModalMode('create_new');
     if (currentPreset) {
@@ -581,6 +621,8 @@ export function useSubmitProviderBaru({
       return;
     }
     if (targetExistingProvider) {
+      setGalatProvider(null);
+      setGalatToken(false);
       batalkanGenerasiWisaya();
       setModalMode('add_to_pool');
       const isOauth = currentPreset?.authLoginType === 'oauth_fallback';
@@ -598,6 +640,16 @@ export function useSubmitProviderBaru({
   const effectiveApiKey = authTab === 'apikey'
     ? quickApiKey.trim()
     : (authExtractedToken.trim() || authFallbackInput.trim());
+
+  // Ronde 9 temuan 9: keputusan sinkron efektif SATU
+  // turunan untuk Ringkasan + submit — tanpa kredensial
+  // (dan bukan preset lokal) discovery tidak berjalan,
+  // jadi Ringkasan tidak menjanjikannya. Preferensi
+  // checkbox operator (syncAfterSave) tidak diubah.
+  const akanSinkron =
+    syncAfterSave &&
+    (effectiveApiKey !== '' ||
+      currentPreset?.authLoginType === 'local_socket');
 
   // B-488: simpan terblokir selama sumber referensi gagal dimuat.
   const sumberGagalBagian: string[] = [];
@@ -633,6 +685,15 @@ export function useSubmitProviderBaru({
     const generasi = generasiWisayaRef.current;
     const masihAktif = () => generasi === generasiWisayaRef.current;
     const sesiAsalSubmit = identitasSesiKini();
+    // Ronde 9 temuan 1: kepemilikan sesi login terpisah
+    // dari generasi modal — tahap lanjutan (kredensial/
+    // sinkron), toast, invalidasi, dan rekonsiliasi hanya
+    // berjalan bila sesi asal masih sesi kini. Sengaja
+    // BUKAN bagian masihAktif(): cabang generasi berganti
+    // sesi yang sama tetap merekonsiliasi halaman aktif,
+    // sedangkan sesi pengganti tidak menerima apa pun.
+    // Kunci asal tetap dilepas finally.
+    const sesiSama = () => identitasSesiKini() === sesiAsalSubmit;
     // Ronde 8 temuan 2: versi penghapusan pool pilihan
     // ditangkap sebelum operasi pertama dan diperiksa lagi
     // tepat sebelum setiap tahap lanjutan — DELETE pool
@@ -679,6 +740,7 @@ export function useSubmitProviderBaru({
       providerId: string,
       opsi: { invalidasi?: boolean; segarkanRincian?: boolean } = {},
     ) => {
+      if (!sesiSama()) return;
       const penerima = penerimaRekonsiliasiAktif(
         sesiAsalSubmit,
         providerId,
@@ -697,6 +759,26 @@ export function useSubmitProviderBaru({
           ? penerima?.muatUlangRincian(providerId)
           : undefined,
       ]);
+    };
+
+    // Ronde 9 temuan 8: invalidasi hasil uji SEGERA
+    // sesudah mutasi akun terkonfirmasi/ambigu, tepat
+    // sekali, ke pemilik yang kini tampil — pemrakarsa
+    // terpasang lewat callback halamannya, instance lepas
+    // (remount) lewat penerima halaman aktif sesi asal.
+    // Tidak menunggu sinkronisasi/rekonsiliasi akhir, dan
+    // penyelesaian akhir tidak menginvalidasi ulang hasil
+    // uji yang dimulai sesudah mutasi ini.
+    const invalidasiHasilUjiSegera = (providerId: string) => {
+      if (!sesiSama()) return;
+      if (terpasangRef.current) {
+        onMutasiKonfigurasiProvider?.(providerId);
+      } else {
+        penerimaRekonsiliasiAktif(
+          sesiAsalSubmit,
+          providerId,
+        )?.invalidasiHasilUji(providerId);
+      }
     };
 
     if (modalMode === 'add_to_pool' && targetExistingProvider) {
@@ -746,6 +828,7 @@ export function useSubmitProviderBaru({
             return null;
           },
         );
+        if (!sesiSama()) return;
         if (!hasilTambah.dijalankan) {
           toast.warn(t('penyedia.kredensialSedangDisimpan'));
           await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
@@ -757,9 +840,8 @@ export function useSubmitProviderBaru({
           // Generasi wisaya berganti (preset/mode/sesi baru):
           // sinkron sesi lama tidak dilanjutkan, tetapi
           // rincian drawer halaman aktif tetap disegarkan.
-          onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
+          invalidasiHasilUjiSegera(targetExistingProvider.id);
           await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
-            invalidasi: true,
             segarkanRincian: true,
           });
           return;
@@ -771,12 +853,12 @@ export function useSubmitProviderBaru({
           toast.success(t('penyedia.kredensialDitambahkanPool', { label: finalLabel, nama: targetExistingProvider.display_name || targetExistingProvider.name }), t('penyedia.kredensialDitambahkan'));
         }
 
-        // Pool kredensial provider lama berubah (lihat opsi
-        // onMutasiKonfigurasiProvider).
-        onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
+        // Pool kredensial provider lama berubah — invalidasi
+        // segera, sebelum sinkronisasi (temuan 8).
+        invalidasiHasilUjiSegera(targetExistingProvider.id);
 
         if (
-          syncAfterSave &&
+          akanSinkron &&
           (targetTidakSah() || poolTidakSah())
         ) {
           // Ronde 7 temuan 9: sinkron dibatalkan
@@ -784,7 +866,7 @@ export function useSubmitProviderBaru({
           if (masihAktif()) {
             toast.warn(t('penyedia.sinkronDibatalkanHapus'));
           }
-        } else if (syncAfterSave) {
+        } else if (akanSinkron && sesiSama()) {
           setSavingStep(t('penyedia.menyinkronkanModel'));
           try {
             // Ronde 5 temuan 7: sinkron otomatis lewat
@@ -799,10 +881,10 @@ export function useSubmitProviderBaru({
               () => api.providers.syncModels(targetExistingProvider.id),
             );
             if (syncRes === null) {
-              if (masihAktif()) {
+              if (masihAktif() && sesiSama()) {
                 toast.warn(t('penyedia.sinkronPerluDiulang'));
               }
-            } else {
+            } else if (sesiSama()) {
             // Review 6447791558: invalidasi dimulai segera,
             // tidak menahan loadData sesudahnya.
             void invalidasiKatalogPemetaan(targetExistingProvider.id);
@@ -826,8 +908,10 @@ export function useSubmitProviderBaru({
             // 6447791558): katalog tetap diinvalidasi.
             // Ronde 7 temuan 9: kegagalannya diperingatkan,
             // bukan tenggelam di sukses akun.
-            void invalidasiKatalogPemetaan(targetExistingProvider.id);
-            if (masihAktif()) {
+            if (sesiSama()) {
+              void invalidasiKatalogPemetaan(targetExistingProvider.id);
+            }
+            if (masihAktif() && sesiSama()) {
               toast.warn(
                 t('penyedia.sinkronisasiModelGagal', {
                   pesan: pesanGalatMentah(err),
@@ -840,16 +924,15 @@ export function useSubmitProviderBaru({
         // Ronde 8 temuan 6: rekonsiliasi penyelesaian —
         // pemrakarsa aktif membuka drawer sendiri; instance
         // lama menyegarkan rincian drawer halaman aktif.
-        await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
-          invalidasi: true,
-        });
+        await rekonsiliasiPenyelesaian(targetExistingProvider.id);
+        if (!sesiSama()) return;
         if (!pemrakarsaAktif()) return;
         if (targetTidakSah()) return;
         onClose();
         handleOpenDrawer(targetExistingProvider, 'credentials');
       } catch (err: unknown) {
         const errMsg = pesanGalatMentah(err);
-        if (masihAktif()) {
+        if (masihAktif() && sesiSama()) {
           toast.error(t('penyedia.gagalTambahKredensialPool', { pesan: errMsg }));
         }
         // Sapuan review 6447791558: tambah kredensial/sesi yang
@@ -857,9 +940,8 @@ export function useSubmitProviderBaru({
         // mungkin berubah: hasil uji diinvalidasi + daftar
         // dimuat ulang. Ronde 8 temuan 6/7: galat ambigu
         // merekonsiliasi rincian halaman aktif juga.
-        onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
+        invalidasiHasilUjiSegera(targetExistingProvider.id);
         await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
-          invalidasi: true,
           segarkanRincian: true,
         });
       } finally {
@@ -900,6 +982,13 @@ export function useSubmitProviderBaru({
       setIsSaving(true);
       setSavingStep(t('penyedia.mendaftarkanProvider'));
 
+      // Ronde 9 temuan 2: batas urutan penghapusan
+      // ditangkap SEBELUM POST penyedia — ID target baru
+      // diketahui sesudahnya, dan DELETE sukses yang
+      // terjadi selagi respons tertahan + pemrakarsa
+      // unmount (kunci DELETE sudah lepas) tetap terbaca
+      // melewati batas ini.
+      const batasHapus = urutanHapusKini();
       try {
         const created = await api.providers.create({
           ...newProv,
@@ -908,6 +997,7 @@ export function useSubmitProviderBaru({
           base_url: newProv.base_url.trim(),
           egress_pool_id: poolPilihanId || undefined,
         });
+        if (!sesiSama()) return;
         if (!masihAktif()) {
           // Penyedia sudah terdaftar di server — daftar +
           // rincian drawer halaman aktif disegarkan, tetapi
@@ -934,10 +1024,13 @@ export function useSubmitProviderBaru({
         // fungsi ini dievaluasi ulang tepat sebelum setiap
         // tahap (kredensial, lalu sinkronisasi), bukan
         // dihitung sekali sebelum POST kredensial.
-        const targetBaruTidakSah = buatPenjagaTarget(created.id);
+        const penjagaTargetBaru = buatPenjagaTarget(created.id);
+        const targetBaruTidakSah = () =>
+          penjagaTargetBaru() ||
+          urutanHapusTerakhir('penyedia', created.id, sesiAsalSubmit) >
+            batasHapus;
         const antreanDibatalkanHapus = () =>
           targetBaruTidakSah() || poolTidakSah();
-        let kredensialDitolakDedup = false;
         if (effectiveApiKey && antreanDibatalkanHapus()) {
           // Ronde 7 temuan 9: kredensial dibatalkan
           // penghapusan — sukses parsial, bukan sukses
@@ -979,7 +1072,6 @@ export function useSubmitProviderBaru({
               },
             );
             if (!hasilTambah.dijalankan) {
-              kredensialDitolakDedup = true;
               authWarning = () => t('penyedia.kredensialSedangDisimpan');
             } else if (authTab === 'oauth') {
               const email =
@@ -997,6 +1089,7 @@ export function useSubmitProviderBaru({
           }
         }
 
+        if (!sesiSama()) return;
         if (!masihAktif()) {
           await rekonsiliasiPenyelesaian(created.id, {
             segarkanRincian: true,
@@ -1005,22 +1098,19 @@ export function useSubmitProviderBaru({
         }
         let pulledCount = 0;
         let syncWarning: (() => string) | null = null;
-        if (
-          syncAfterSave &&
-          (effectiveApiKey ||
-            currentPreset?.authLoginType === 'local_socket') &&
-          antreanDibatalkanHapus()
-        ) {
+        if (akanSinkron && antreanDibatalkanHapus()) {
           syncWarning = () => t('penyedia.sinkronDibatalkanHapus');
         }
         if (
-          syncAfterSave &&
+          akanSinkron &&
+          sesiSama() &&
           !antreanDibatalkanHapus() &&
-          // Kredensial yang ditolak dedup belum tersimpan:
-          // sinkronisasi tidak dijalankan seolah mencakup
-          // akun itu (temuan 5).
-          !kredensialDitolakDedup &&
-          (effectiveApiKey || currentPreset?.authLoginType === 'local_socket')
+          // Ronde 9 temuan 6: autentikasi yang gagal/ditolak
+          // dedup belum tersimpan — sinkronisasi tidak
+          // mendahului autentikasi yang diperlukan seolah
+          // mencakup akun itu. Preset lokal tanpa kunci
+          // tidak punya authWarning, jadi tetap sinkron.
+          !authWarning
         ) {
           setSavingStep(t('penyedia.discoveryModel'));
           try {
@@ -1032,7 +1122,7 @@ export function useSubmitProviderBaru({
             if (syncRes === null) {
               syncWarning = () => t('penyedia.sinkronPerluDiulang');
             } else {
-            void invalidasiKatalogPemetaan(created.id);
+            if (sesiSama()) void invalidasiKatalogPemetaan(created.id);
             pulledCount = syncRes.count;
             // Sama seperti jalur pool: kegagalan parsial HTTP 200
             // wajib tampil sebagai peringatan, bukan sukses polos
@@ -1051,11 +1141,12 @@ export function useSubmitProviderBaru({
             syncWarning = () => t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
             // Sinkron gagal bisa terapan sebagian: katalog
             // tetap diinvalidasi (sapuan review 6447791558).
-            void invalidasiKatalogPemetaan(created.id);
+            if (sesiSama()) void invalidasiKatalogPemetaan(created.id);
           }
         }
 
         await rekonsiliasiPenyelesaian(created.id);
+        if (!sesiSama()) return;
         if (!masihAktif()) return;
 
         const providerLabel = created.display_name || created.name;
@@ -1081,6 +1172,19 @@ export function useSubmitProviderBaru({
           );
         }
 
+        // Ronde 9 temuan 6: penyedia tercipta tetapi
+        // autentikasi gagal/ditolak — draf kredensial TIDAK
+        // dibuang. Target beralih ke penyedia baru itu
+        // (percobaan ulang add_to_pool, tanpa POST create
+        // kedua), label/input tetap di state, modal kembali
+        // ke langkah Sambungkan; operasi ambigu tidak
+        // diulang otomatis.
+        if (authWarning && pemrakarsaAktif() && !targetBaruTidakSah()) {
+          setTargetExistingProvider(created);
+          setModalMode('add_to_pool');
+          setSuksesSebagian((n) => n + 1);
+          return;
+        }
         // Instance lama tidak membuka drawer halaman baru;
         // target yang terhapus selagi tahap akhir juga tidak.
         if (pemrakarsaAktif() && !targetBaruTidakSah()) {
@@ -1089,13 +1193,14 @@ export function useSubmitProviderBaru({
         }
       } catch (err: unknown) {
         const errMsg = pesanGalatMentah(err);
-        if (masihAktif()) {
+        if (masihAktif() && sesiSama()) {
           toast.error(t('penyedia.gagalDaftarkanProvider', { pesan: errMsg }));
         }
         // Sapuan review 6447791558: buat provider yang gagal
         // bisa terapan di server — daftar dimuat ulang agar
         // provider yang sebenarnya terdaftar tidak tersembunyi.
-        await loadData();
+        // Sesi pengganti tidak menerima penyegaran sesi lama.
+        if (sesiSama()) await loadData();
       } finally {
         pendingHapus.selesai(kunciBuatPenyedia);
         if (masihAktif()) {
@@ -1148,6 +1253,9 @@ export function useSubmitProviderBaru({
     hapusTargetJikaCocok,
     batalkanGenerasiWisaya,
     effectiveApiKey,
+    akanSinkron,
+    urlSocket,
+    suksesSebagian,
     sumberGagalModal,
     // Keadaan tombol submit dari snapshot registry:
     // target pool / pool pilihan yang DELETE-nya

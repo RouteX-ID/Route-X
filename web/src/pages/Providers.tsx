@@ -726,6 +726,30 @@ export const Providers: React.FC = () => {
     providerId: string,
   ): FieldProviderTermutasi =>
     overlayKonfigurasi(identitasSesiKini(), providerId);
+  // Ronde 9 temuan 4: penerbitan/pengguguran overlay
+  // memicu render proyeksi providersTampil di bawah —
+  // overlay hidup di registry modul, jadi tanpa penanda
+  // ini kartu/modal tidak tahu field terkonfirmasi baru
+  // selagi GET konfirmasi tertahan.
+  const [versiOverlay, setVersiOverlay] = useState(0);
+  const tandaiOverlayBerubah = () =>
+    setVersiOverlay((n) => n + 1);
+  // Ronde 9 temuan 4: satu proyeksi konfigurasi efektif
+  // untuk konsumen UI (kartu + salin URL + egress +
+  // Tambah Kunci, wisaya pencocokan preset) — overlay
+  // terkonfirmasi yang belum dibaca ulang GET pasca-
+  // mutasi ikut tampil, bukan hanya di drawer. Daftar
+  // mentah berversi tetap masukan efek sidik di bawah
+  // agar GET pascamutasi menggugurkan overlay dan nilai
+  // server berbeda (C) menggantikan B di semua konsumen.
+  const providersTampil = useMemo(
+    () =>
+      providers.map((p) => ({ ...p, ...overlayFieldLokal(p.id) })),
+    // overlayFieldLokal membaca registry modul; versiOverlay
+    // adalah pemicu render penerbitan/penggugurannya.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [providers, versiOverlay],
+  );
   // Versi daftar tertinggi yang sudah diproses efek sidik:
   // respons yang tiba tidak berurutan (versi lebih rendah dari
   // yang sudah diproses) adalah bacaan yang lebih lama dari
@@ -811,6 +835,7 @@ export const Providers: React.FC = () => {
     // overlay yang masih hidup mempertahankan nilai lokalnya —
     // field lain objek terpilih tidak disentuh (perubahan
     // bersamaan tidak tertimpa snapshot mana pun).
+    if (fieldDiterima.size > 0) tandaiOverlayBerubah();
     if (selectedProvider) {
       const gabungan: FieldProviderTermutasi = {
         ...fieldDiterima.get(selectedProvider.id),
@@ -858,6 +883,7 @@ export const Providers: React.FC = () => {
     field: FieldProviderTermutasi,
     versiMutasi: number,
   ) => {
+    tandaiOverlayBerubah();
     catatOverlayKonfigurasi(
       identitasSesiKini(),
       providerId,
@@ -1185,7 +1211,18 @@ export const Providers: React.FC = () => {
     // nilai lama (simpan nama saja lalu mengirim URL lama).
     // Penjaga ID SettingsTab tetap: refetch tidak menimpa
     // draf yang sedang diedit.
-    pilihProvider({ ...prov, ...overlayFieldLokal(prov.id) });
+    // Ronde 9 temuan 3: objek terkini dari cache daftar
+    // saat drawer benar-benar dibuka — closure pemanggil
+    // (wisaya sesudah rekonsiliasi, kartu lama) bisa
+    // snapshot pra-perubahan yang overlay-nya sudah
+    // gugur oleh GET daftar terbaru. Fallback prov untuk
+    // penyedia baru yang belum ada di daftar/terpotong.
+    const daftarKini = queryClient.getQueryData<{
+      items: Provider[];
+    }>(['providers']);
+    const terkini =
+      daftarKini?.items.find((p) => p.id === prov.id) ?? prov;
+    pilihProvider({ ...terkini, ...overlayFieldLokal(prov.id) });
     setDrawerTab(tab);
     setIsDrawerOpen(true);
     loadProviderDetails(prov.id);
@@ -1655,6 +1692,9 @@ export const Providers: React.FC = () => {
       // gabungan dicatat dari komponen tercatat agar efek sidik
       // (termasuk entri daftar basi) tidak menaikkan generasi
       // kedua kali dan membuang uji sesudah perubahan ini.
+      // Sapuan ronde 9 temuan 1: toast + refetch sesi lama
+      // tidak disampaikan ke sesi pengganti.
+      if (identitasSesiKini() !== sesiAsalPreset) return;
       toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
       // Sapuan review 6464864035: preset hanya mengubah
       // assignment egress penyedia ini (terbaca dari daftar
@@ -1664,7 +1704,9 @@ export const Providers: React.FC = () => {
       // sebagai belum terverifikasi walau pool tidak berubah.
       await refetchProviders();
     } catch (err) {
-      toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: pesanGalatMentah(err) }));
+      if (identitasSesiKini() === sesiAsalPreset) {
+        toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: pesanGalatMentah(err) }));
+      }
       // Sapuan review 6447791558: PUT yang gagal bisa saja sudah
       // terapan di server (respons hilang) — hasil uji jalur
       // lama tidak boleh tampil sebagai keadaan kini; invalidasi
@@ -1693,7 +1735,9 @@ export const Providers: React.FC = () => {
         // instance lama ini.
         umumkanGalatKonfigurasi(sesiAsalPreset, provId);
       }
-      await refetchProviders();
+      if (identitasSesiKini() === sesiAsalPreset) {
+        await refetchProviders();
+      }
     } finally {
       setSelectingProxyPresetPerProvider((prev) => {
         if (prev[provId] !== (poolId ?? 'direct')) return prev;
@@ -1887,7 +1931,7 @@ export const Providers: React.FC = () => {
         // bukan deret berpemisah garis. Refaktor UI/UX Des 2026:
         // jarak antarkartu space-y-3 seperti daftar Perutean/Egress.
         <div className="space-y-3" aria-busy={providersFetching || poolsFetching || qKanonik.isFetching}>
-          {providers.map((p) => {
+          {providersTampil.map((p) => {
             const isCustom = isCustomProvider(p);
             const egress = egressPools.find((ep) => ep.id === p.egress_pool_id);
             // B-377: entri ringkasan yang belum ada selama query-nya
@@ -2006,7 +2050,7 @@ export const Providers: React.FC = () => {
           setCreateModalTargetOverride(null);
         }}
         selectedPreset={selectedPreset}
-        providers={providers}
+        providers={providersTampil}
         egressPools={egressPools}
         isProvidersError={isProvidersError}
         isPoolsError={isPoolsError}

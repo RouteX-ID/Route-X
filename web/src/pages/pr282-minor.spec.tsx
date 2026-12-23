@@ -9945,3 +9945,256 @@ describe('Blacksmith PR h-black01#1 ronde 8 — wisaya lama segarkan rincian, de
     expect(mockListAll.mock.calls.length - awal.penyedia).toBe(1);
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 9 temuan 3, 4, 8, 12.
+describe('Blacksmith PR h-black01#1 ronde 9 — overlay konsumen, drawer terkini, invalidasi segera, probe DELETE', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockSyncModels.mockResolvedValue({ count: 0 });
+    mockCredentialsCreate.mockResolvedValue({});
+    mockUpdateProvider.mockResolvedValue({});
+    mockProbe.mockResolvedValue({ status: 'healthy', latency_ms: 5 });
+  });
+
+  it('temuan 4: overlay URL terkonfirmasi dipakai kartu selagi GET tertahan; GET pascamutasi C menggantikannya', async () => {
+    let selesaikanDaftar!: (v: { items: Provider[] }) => void;
+    let panggilanDaftar = 0;
+    mockListAll.mockImplementation(() => {
+      panggilanDaftar += 1;
+      if (panggilanDaftar === 1) {
+        return Promise.resolve({ items: [PROV_A, PROV_B] });
+      }
+      if (panggilanDaftar === 2) {
+        return new Promise<{ items: Provider[] }>((res) => {
+          selesaikanDaftar = res;
+        });
+      }
+      return Promise.resolve({
+        items: [
+          { ...PROV_A, base_url: 'https://c.example.com/v1' },
+          PROV_B,
+        ],
+      });
+    });
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Buka pengaturan penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: 'https://b.example.com/v1' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Konfigurasi' }),
+      );
+    });
+    expect(mockUpdateProvider).toHaveBeenCalledWith(
+      'prov-a',
+      expect.objectContaining({ base_url: 'https://b.example.com/v1' }),
+    );
+    // Tutup drawer selagi GET konfirmasi tertahan: kartu
+    // menampilkan + menyalin B, bukan A.
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
+    expect(await screen.findByText('b.example.com/v1')).toBeInTheDocument();
+    // Sisa satu api.example.com/v1 adalah kartu Beta.
+    expect(screen.queryAllByText('api.example.com/v1')).toHaveLength(1);
+    // GET pascamutasi membawa C: overlay gugur, kartu C.
+    await act(async () => {
+      selesaikanDaftar({
+        items: [{ ...PROV_A, base_url: 'https://c.example.com/v1' }, PROV_B],
+      });
+    });
+    expect(await screen.findByText('c.example.com/v1')).toBeInTheDocument();
+    expect(screen.queryByText('b.example.com/v1')).toBeNull();
+  });
+
+  it('temuan 3: drawer sesudah rekonsiliasi wisaya memakai konfigurasi cache terkini, bukan snapshot lama', async () => {
+    let panggilanDaftar = 0;
+    mockListAll.mockImplementation(async () => {
+      panggilanDaftar += 1;
+      return {
+        items: [
+          panggilanDaftar === 1
+            ? PROV_A
+            : { ...PROV_A, base_url: 'https://b.example.com/v1' },
+          PROV_B,
+        ],
+      };
+    });
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Tambah kunci API untuk Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-r9-drawer' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /Tambahkan ke Pool/ }),
+      );
+    });
+    // Drawer kredensial terbuka dari snapshot target lama;
+    // Pengaturan wajib berisi B dari daftar terkini.
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    expect(await screen.findByLabelText('URL Dasar Endpoint')).toHaveValue(
+      'https://b.example.com/v1',
+    );
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), {
+      target: { value: 'Alpha Baru' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Konfigurasi' }),
+      );
+    });
+    expect(mockUpdateProvider).toHaveBeenCalledWith(
+      'prov-a',
+      expect.objectContaining({
+        display_name: 'Alpha Baru',
+        base_url: 'https://b.example.com/v1',
+      }),
+    );
+  });
+
+  it('temuan 8: invalidasi hasil uji remount segera sesudah POST akun, tanpa menunggu sinkron; hasil baru tidak diinvalidasi ulang', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    mockModels.mockResolvedValue({
+      items: [
+        {
+          id: 'pm-a',
+          model_id: 'model-alpha',
+          provider_id: 'prov-a',
+          upstream_model_name: 'model-alpha',
+          enabled: true,
+          created_at: '2026-01-01T00:00:00Z',
+        } as unknown as ProviderModel,
+      ],
+    });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    let selesaikanPost!: (v: Record<string, never>) => void;
+    mockCredentialsCreate.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPost = res;
+        }),
+    );
+    let selesaikanSinkron!: (v: { count: number }) => void;
+    mockSyncModels.mockImplementation(
+      () =>
+        new Promise<{ count: number }>((res) => {
+          selesaikanSinkron = res;
+        }),
+    );
+    const pertama = render(halaman);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Tambah kunci API untuk Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-r9-invalidasi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await vi.waitFor(() =>
+      expect(mockCredentialsCreate).toHaveBeenCalledTimes(1),
+    );
+    pertama.unmount();
+    render(halaman);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    const uji = await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    await act(async () => {
+      fireEvent.click(uji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    // POST akun selesai, sinkronisasi tertahan: hasil uji
+    // lama gugur SEKARANG juga.
+    await act(async () => {
+      selesaikanPost({});
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull(),
+    );
+    expect(mockSyncModels).toHaveBeenCalledTimes(1);
+    // Uji baru sesudah mutasi; penyelesaian akhir sinkron
+    // tidak menginvalidasinya ulang.
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Uji inferensi model model-alpha',
+        }),
+      );
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    await act(async () => {
+      selesaikanSinkron({ count: 1 });
+    });
+    await act(async () => {});
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  });
+
+  it('temuan 12: tombol probe header drawer nonaktif selama DELETE; aktif lagi sesudah DELETE gagal', async () => {
+    let tolakHapus!: (e: Error) => void;
+    mockDeleteProvider.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((_res, rej) => {
+          tolakHapus = rej;
+        }),
+    );
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Hapus penyedia' }),
+      );
+    });
+    expect(mockDeleteProvider).toHaveBeenCalledWith('prov-a');
+    const probe = screen.getByRole('button', {
+      name: 'Periksa status kesehatan penyedia',
+    });
+    expect(probe).toBeDisabled();
+    fireEvent.click(probe);
+    expect(mockProbe).not.toHaveBeenCalled();
+    await act(async () => {
+      tolakHapus(new Error('hapus gagal'));
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: 'Periksa status kesehatan penyedia',
+        }),
+      ).not.toBeDisabled(),
+    );
+  });
+});

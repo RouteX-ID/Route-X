@@ -195,7 +195,11 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
               <button
                 type="button"
                 onClick={() => selectedProvider && handleProbe(selectedProvider)}
-                disabled={selectedProvider != null && probingIds.has(selectedProvider.id)}
+                disabled={
+                  !selectedProvider ||
+                  probingIds.has(selectedProvider.id) ||
+                  deletingProviderIds.has(selectedProvider.id)
+                }
                 aria-label={t('penyedia.periksaKesehatanAria')}
                 className={`w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   isManualProvider

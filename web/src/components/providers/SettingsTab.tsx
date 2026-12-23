@@ -271,10 +271,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           }
           if (prev[kunci] === dasar[kunci] || prev[kunci] === terbaru[kunci]) {
             berikut[kunci] = terbaru[kunci] as never;
-            dasar[kunci] = terbaru[kunci] as never;
           }
         },
       );
+      // Ronde 9 temuan 7: potret dasar SELURUH field maju
+      // ke nilai server terbaru sesudah keputusan merge
+      // memakai dasar sebelumnya — termasuk field angka
+      // tak sah yang drafnya dipertahankan. Tanpa ini
+      // koreksi operator kembali ke nilai awal (prev ===
+      // dasar lama) dianggap belum disentuh pembaruan
+      // berikutnya dan ditimpa nilai server.
+      potretDasarRef.current = { ...terbaru };
       if (JSON.stringify(berikut) !== JSON.stringify(prev)) {
         setConfigForm(berikut);
       }
@@ -367,8 +374,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       } finally {
         pendingSimpan.selesai(kunciSimpan);
       }
-      toast.success(t('penyedia.konfigurasiDiperbaruiPesan'), t('penyedia.konfigurasiDiperbarui'));
-      await loadData();
+      // Sapuan ronde 9 temuan 1: penyelesaian sesi lama
+      // tidak menotifikasi/menyegarkan sesi pengganti
+      // (field terkonfirmasi sudah diterbitkan ber kunci
+      // sesi asal di atas).
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.success(t('penyedia.konfigurasiDiperbaruiPesan'), t('penyedia.konfigurasiDiperbarui'));
+        await loadData();
+      }
     } catch (err: unknown) {
       // Review Blacksmith PR h-black01#1 ronde 1 temuan 3 +
       // ronde 2 temuan 1: 400 no_changes adalah penolakan
@@ -450,13 +463,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       } finally {
         pendingSimpan.selesai(kunciSimpan);
       }
-      toast.success(
-        berikut
-          ? t('penyedia.mitigasiDiaktifkan')
-          : t('penyedia.mitigasiDimatikan'),
-        t('penyedia.mitigasiDiubah')
-      );
-      await loadData();
+      if (identitasSesiKini() === sesiAsalSimpan) {
+        toast.success(
+          berikut
+            ? t('penyedia.mitigasiDiaktifkan')
+            : t('penyedia.mitigasiDimatikan'),
+          t('penyedia.mitigasiDiubah')
+        );
+        await loadData();
+      }
     } catch (err: unknown) {
       // Review ronde 2 temuan 1: nilai tujuan sakelar selalu
       // berlawanan snapshot lokal, jadi no_changes di sini
