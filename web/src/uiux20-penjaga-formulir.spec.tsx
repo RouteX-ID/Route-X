@@ -574,6 +574,8 @@ describe('B-1072 — Settings: dua klik hapus parameter dalam satu batch', () =>
     mockDeleteSetting.mockImplementation(() => d.promise);
     renderDenganQuery(<Settings />);
     fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan Lanjutan/ }));
+    // Tahap 5 Sistem: Hapus ada di drawer parameter.
+    fireEvent.click(await screen.findByRole('button', { name: /^Ubah parameter / }));
     const tombol = await screen.findByRole('button', { name: 'Hapus' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockDeleteSetting).toHaveBeenCalled());

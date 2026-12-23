@@ -49,15 +49,15 @@ export const DomainTab: React.FC<DomainTabProps> = ({
     <section className="max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Globe className="w-5 h-5 text-text-muted shrink-0" />
+          <Globe className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
                 {t('pengaturan.domainJudul')}
               </h2>
               {domainConfig?.status === 'active' && (
-                <span className="inline-flex items-center gap-1 text-label font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 whitespace-nowrap">
-                  <ShieldCheck className="w-3 h-3" /> {t('pengaturan.aktifTerlindungi')}
+                <span className="inline-flex items-center gap-1 text-label font-semibold text-emerald-400 whitespace-nowrap">
+                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> {t('pengaturan.aktifTerlindungi')}
                 </span>
               )}
             </div>
@@ -75,8 +75,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           // mulai di tengahnya lalu menimpa keadaan sesudahnya.
           disabled={isDomainDeleting || isDomainSaving}
           isLoading={isDomainLoading}
-          icon={<RefreshCw className="w-4 h-4" />}
-          title={t('pengaturan.segarkanKonfigurasiDomain')}
+          icon={<RefreshCw className="w-3.5 h-3.5" />}
           className="self-start md:self-auto"
         >
           <span>{t('umum.segarkan')}</span>
@@ -138,7 +137,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
               ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
               : domainFeedback.type === 'error'
               ? 'bg-red-500/10 text-red-300 border-red-500/30'
-              : 'bg-accent/10 text-status-info border-status-info/30'
+              : 'bg-bg-surface-2/60 text-text-secondary border-border'
           }`}
         >
           {domainFeedback.type === 'success' ? (
@@ -146,7 +145,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           ) : domainFeedback.type === 'error' ? (
             <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           ) : (
-            <Info className="w-4 h-4 shrink-0 text-accent-text mt-0.5" />
+            <Info className="w-4 h-4 shrink-0 text-text-muted mt-0.5" />
           )}
           <div className="flex-1">{teksUmpanBalik(domainFeedback)}</div>
         </div>
@@ -154,22 +153,19 @@ export const DomainTab: React.FC<DomainTabProps> = ({
 
       {/* Panduan DNS A-Record */}
       <div className="mt-6">
-        <div className="flex items-center gap-2 text-xs font-semibold text-text-primary mb-2">
-          <Info className="w-4 h-4 text-accent-text" />
-          {t('pengaturan.petunjukDns')}
-        </div>
-        <div className="divide-y divide-border/60 text-xs">
+        <h3 className="text-xs font-semibold text-text-primary mb-2">{t('pengaturan.petunjukDns')}</h3>
+        <div className="divide-y divide-border/60 border-y border-border/60 text-xs">
           <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">{t('pengaturan.jenisRecord')}</span>
-            <span className="font-mono text-text-primary font-semibold">{t('pengaturan.aRecord')}</span>
+            <span className="font-mono text-text-primary text-right break-all">{t('pengaturan.aRecord')}</span>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">{t('pengaturan.namaHost')}</span>
-            <span className="font-mono text-text-primary font-semibold">{t('pengaturan.namaHostContoh')}</span>
+            <span className="font-mono text-text-primary text-right break-all">{t('pengaturan.namaHostContoh')}</span>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">{t('pengaturan.nilaiTarget')}</span>
-            <span className="font-mono text-text-primary font-semibold">{serverIP || t('pengaturan.belumTersedia')}</span>
+            <span className="font-mono text-text-primary text-right break-all">{serverIP || t('pengaturan.belumTersedia')}</span>
           </div>
         </div>
       </div>
@@ -249,7 +245,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 min-w-0 py-2">
                 <span className="text-text-secondary shrink-0 text-label sm:text-xs">{t('pengaturan.urlDasarEndpoint')}</span>
-                <span className="text-emerald-400 font-mono font-semibold truncate max-w-full">
+                <span className="text-text-primary font-mono break-all">
                   {domainConfig.base_url}
                 </span>
               </div>
@@ -285,14 +281,14 @@ export const DomainTab: React.FC<DomainTabProps> = ({
             {domainConfig?.domain && (
               <Button
                 type="button"
-                variant="secondary"
+                variant="danger"
                 size="sm"
                 // UI14: lepas terkunci selama simpan berjalan.
                 disabled={isDomainLoading || isDomainSaving || (domainError != null && domainConfig != null)}
                 onClick={onDeleteDomain}
                 isLoading={isDomainDeleting}
-                icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}
-                className="w-full sm:w-auto text-red-400 hover:text-red-300 justify-center"
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+                className="w-full sm:w-auto justify-center"
               >
                 {t('pengaturan.lepasDomain')}
               </Button>

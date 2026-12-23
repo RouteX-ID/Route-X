@@ -12,7 +12,7 @@ import type { Bahasa } from '../../lib/bahasa/inti';
 export const BahasaTab: React.FC = () => {
   const { bahasa, aturBahasa, t } = useBahasa();
   return (
-    <div className="rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5">
+    <div className="max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex items-center gap-2">
         <Languages className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
         <h2 className="text-sm font-semibold text-text-primary">

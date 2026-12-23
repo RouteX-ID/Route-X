@@ -119,8 +119,11 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
 
     fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
     expect(await screen.findByText('custom:timeout_threshold')).toBeInTheDocument();
+    // Tahap 5 Sistem: nilai dan aksinya di drawer per parameter.
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah parameter custom:timeout_threshold' }));
     expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: 'Hapus' })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
 
     // Induksi basi: Tambah Parameter berhasil (updateSetting
     // lolos) lalu loadSettings() penuh yang dipicu sesudahnya
@@ -152,6 +155,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
     });
 
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah parameter custom:timeout_threshold' }));
     const simpan = screen.getByRole('button', { name: 'Simpan Perubahan' });
     expect(simpan).toBeDisabled();
     fireEvent.click(simpan);

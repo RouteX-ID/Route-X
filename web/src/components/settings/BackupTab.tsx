@@ -1,5 +1,7 @@
 import React from 'react';
 import { Button } from '../common/Button';
+import { Badge } from '../common/Badge';
+import { kelasSegmen, kelasTrekSegmen } from '../common/kelasSegmen';
 import {
   Database,
   Download,
@@ -51,15 +53,13 @@ export const BackupTab: React.FC<BackupTabProps> = ({
     <section className="max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <Database className="w-5 h-5 text-text-muted shrink-0" />
+          <Database className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
                 {t('pengaturan.cadanganJudul')}
               </h2>
-              <span className="inline-flex items-center gap-1 text-label font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
-                {t('pengaturan.postgresqlBawaan')}
-              </span>
+              <Badge variant="neutral">{t('pengaturan.postgresqlBawaan')}</Badge>
             </div>
           </div>
         </div>
@@ -68,8 +68,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           size="sm"
           onClick={onRefresh}
           isLoading={isBackupLoading}
-          icon={<RefreshCw className="w-4 h-4" />}
-          title={t('pengaturan.segarkanStatusPencadangan')}
+          icon={<RefreshCw className="w-3.5 h-3.5" />}
           aria-label={t('pengaturan.segarkanStatusPencadangan')}
           className="self-start md:self-auto shrink-0 whitespace-nowrap"
         >
@@ -206,12 +205,12 @@ export const BackupTab: React.FC<BackupTabProps> = ({
       </div>
 
       {/* Dua Kolom Aksi Ekspor vs Pemulihan */}
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 pt-5 border-t border-border">
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 pt-5 border-t border-border/60">
         {/* Kolom Kiri: Ekspor Cadangan SQL */}
         <div className="flex flex-col justify-between py-1">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-text-primary font-semibold text-sm">
-              <Download className="w-4 h-4 text-accent-text" />
+              <Download className="w-4 h-4 text-text-muted" aria-hidden="true" />
               <span>{t('pengaturan.eksporJudul')}</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
@@ -223,40 +222,29 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                   aria-pressed bukan satu kontrol labelable, jadi <span>
                   berkelas identik (pola B-831). */}
               <span className="block text-label font-medium text-text-muted mb-2">{t('pengaturan.pilihFormatBerkas')}</span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className={`${kelasTrekSegmen} w-fit`}>
                 <button
                   type="button"
                   aria-pressed={exportFormat === 'sql.gz'}
                   onClick={() => setExportFormat('sql.gz')}
-                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                    exportFormat === 'sql.gz'
-                      ? 'border-accent bg-accent/10 text-text-primary'
-                      : 'border-border bg-bg-surface-2 text-text-muted hover:border-border/80'
-                  }`}
+                  className={kelasSegmen(exportFormat === 'sql.gz', 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-accent-text">.sql.gz</span>
-                    <span className="text-label bg-accent/20 text-accent-text font-semibold px-1.5 py-0.5 rounded">{t('pengaturan.rekomendasi')}</span>
-                  </div>
-                  <span className="text-label text-text-secondary block mt-1">{t('pengaturan.kompresiGzip')}</span>
+                  <span className="font-mono">.sql.gz</span>
+                  <span className="ml-1.5 text-label text-text-muted">{t('pengaturan.rekomendasi')}</span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={exportFormat === 'sql'}
                   onClick={() => setExportFormat('sql')}
-                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                    exportFormat === 'sql'
-                      ? 'border-accent bg-accent/10 text-text-primary'
-                      : 'border-border bg-bg-surface-2 text-text-muted hover:border-border/80'
-                  }`}
+                  className={kelasSegmen(exportFormat === 'sql', 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-text-primary">.sql</span>
-                    <span className="text-label bg-bg-surface-2 text-text-muted font-medium px-1.5 py-0.5 rounded">{t('pengaturan.polos')}</span>
-                  </div>
-                  <span className="text-label text-text-secondary block mt-1">{t('pengaturan.teksSqlMentah')}</span>
+                  <span className="font-mono">.sql</span>
+                  <span className="ml-1.5 text-label text-text-muted">{t('pengaturan.polos')}</span>
                 </button>
               </div>
+              <p className="mt-1.5 text-label text-text-muted">
+                {exportFormat === 'sql.gz' ? t('pengaturan.kompresiGzip') : t('pengaturan.teksSqlMentah')}
+              </p>
             </div>
           </div>
 
@@ -278,7 +266,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
         <div className="flex flex-col justify-between py-1">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-text-primary font-semibold text-sm">
-              <Upload className="w-4 h-4 text-amber-400" />
+              <Upload className="w-4 h-4 text-text-muted" aria-hidden="true" />
               <span>{t('pengaturan.pemulihanJudul')}</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
@@ -312,15 +300,15 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                     fileInputRef.current?.click();
                   }
                 }}
-                className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`flex flex-col items-center justify-center p-4 border border-dashed rounded-lg cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   selectedBackupFile
-                    ? 'border-accent/60 bg-accent/5'
-                    : 'border-border hover:border-border/80'
+                    ? 'border-border-hover bg-bg-surface-2/60'
+                    : 'border-border hover:border-border-hover'
                 }`}
               >
                 {selectedBackupFile ? (
                   <div className="flex items-center gap-2.5 text-xs text-text-primary">
-                    <FileText className="w-5 h-5 text-accent-text shrink-0" />
+                    <FileText className="w-5 h-5 text-text-muted shrink-0" aria-hidden="true" />
                     <div className="text-left overflow-hidden">
                       <span className="font-mono font-semibold block truncate max-w-[220px]" title={selectedBackupFile.name}>
                         {selectedBackupFile.name}
@@ -371,10 +359,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           membuka modal konfirmasi ketik-ulang di halaman induk —
           eksekusi tidak pernah terjadi dari tombol di sini. Server
           menulis cadangan otomatis sebelum menghapus apa pun. */}
-      <div className="mt-6 pt-6 border-t border-border">
-        <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 sm:p-5">
-          <div className="flex items-center gap-2 text-red-300 font-semibold text-sm">
-            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+      <div className="mt-6 pt-6 border-t border-border/60">
+          <div className="flex items-center gap-2 text-rose-300 font-semibold text-sm">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
             <span>{t('pengaturan.zonaBahayaJudul')}</span>
           </div>
           <p className="text-xs text-text-secondary leading-relaxed mt-2">
@@ -398,7 +385,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 {t('pengaturan.resetOperasionalTombol')}
               </Button>
             </div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-red-500/20">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-border/60">
               <div className="min-w-0">
                 <span className="text-xs font-semibold text-text-primary block">{t('pengaturan.resetPabrikJudul')}</span>
                 <span className="text-label text-text-muted block mt-0.5 leading-relaxed">
@@ -416,7 +403,6 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               </Button>
             </div>
           </div>
-        </div>
       </div>
     </section>
   );

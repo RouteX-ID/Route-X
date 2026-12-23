@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Zap, Trash2, CheckCircle2 } from 'lucide-react';
+import { Zap, Trash2, } from 'lucide-react';
 import { api } from '../../api/client';
 import type { ResponseCacheStats } from '../../types';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
 import { InputBilangan } from '../common/InputBilangan';
-import { Tooltip } from '../common/Tooltip';
 import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from './utils';
 import { InfoBanner } from '../common/InfoBanner';
@@ -296,12 +295,12 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           panel ±496px, judul 65x72px lagi) — xl yang aman. */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <Zap className="w-5 h-5 text-text-muted shrink-0" aria-hidden="true" />
+          <Zap className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
           <div>
             <div className="flex items-center gap-2">
               {/* B-865: judul tab = h2, sejajar DomainTab/BackupTab/
                   AdvancedSettingsTab (sebelumnya h3 sendiri). */}
-              <h2 className="text-base font-semibold text-text-primary">{t('pengaturan.cacheJudul')}</h2>
+              <h2 className="text-sm font-semibold text-text-primary">{t('pengaturan.cacheJudul')}</h2>
               <Badge variant={terukur && cache?.enabled ? 'success' : 'neutral'}>
                 {!terukur ? (memuat ? t('pengaturan.lencanaMemuat') : t('pengaturan.lencanaBelumTerukur')) : cache?.enabled ? t('pengaturan.lencanaAktif') : t('pengaturan.lencanaNonaktif')}
               </Badge>
@@ -316,7 +315,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             header berbagi ruang dengan blok judul. */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full xl:w-auto shrink-0">
           {cache?.enabled ? (
-            <Button variant="danger" size="sm" isLoading={menyimpan} disabled={basi} onClick={() => void handleNonaktifkan()} className="whitespace-nowrap">
+            <Button variant="secondary" size="sm" isLoading={menyimpan} disabled={basi} onClick={() => void handleNonaktifkan()} className="whitespace-nowrap">
               {t('pengaturan.nonaktifkanCache')}
             </Button>
           ) : (
@@ -324,13 +323,15 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
               {t('pengaturan.aktifkanCache')}
             </Button>
           )}
+          {/* Merah hanya untuk aksi yang membuang data: mengosongkan
+              cache; menonaktifkan bisa dibalik kapan saja. */}
           <Button
-            variant="secondary"
+            variant="danger"
             size="sm"
             isLoading={mengosongkan}
             disabled={basi}
             onClick={() => void handleFlush()}
-            className="text-red-400 hover:text-red-300 border-red-900/40 hover:bg-red-950/20 whitespace-nowrap"
+            className="whitespace-nowrap"
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
           >
             {t('pengaturan.kosongkanCache')}
@@ -386,13 +387,13 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       <div className="divide-y divide-border/60 mt-4">
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-label text-text-muted block">{t('pengaturan.rasioKenaCache')}</span>
-            <span className="text-label text-text-secondary block mt-0.5 font-mono">
+            <span className="text-xs text-text-primary block">{t('pengaturan.rasioKenaCache')}</span>
+            <span className="text-label text-text-muted block mt-0.5 tabular-nums">
               {terukur ? tJamak('pengaturan.kenaTotalSatu', 'pengaturan.kenaTotalLain', cache?.hits || 0, { total: totalReq }) : t('pengaturan.belumTerukur')}
             </span>
           </div>
           <span
-            className={`text-xl font-bold font-mono ${rasioBermakna ? 'text-emerald-400' : 'text-text-muted'}`}
+            className={`text-base font-semibold tabular-nums ${rasioBermakna ? 'text-text-primary' : 'text-text-muted'}`}
           >
             {memuat && !terukur ? '…' : rasioBermakna ? `${hitRatio}%` : '—'}
           </span>
@@ -400,26 +401,26 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
 
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-label text-text-muted block">{t('pengaturan.kenaCacheHemat')}</span>
+            <span className="text-xs text-text-primary block">{t('pengaturan.kenaCacheHemat')}</span>
             {/* Refaktor UI/UX Des 2026: keterangan statis, bukan status —
                 netral (dulu hijau emerald seolah nilai sehat). */}
-            <span className="text-label text-text-secondary block mt-0.5">
+            <span className="text-label text-text-muted block mt-0.5">
               {t('pengaturan.dilayaniLokal')}
             </span>
           </div>
-          <span className="text-xl font-bold font-mono text-text-primary">
+          <span className="text-base font-semibold tabular-nums text-text-primary">
             {terukur ? cache?.hits || 0 : '—'}
           </span>
         </div>
 
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-label text-text-muted block">{t('pengaturan.totalEntriRedis')}</span>
-            <span className="text-label text-text-secondary block mt-0.5">
+            <span className="text-xs text-text-primary block">{t('pengaturan.totalEntriRedis')}</span>
+            <span className="text-label text-text-muted block mt-0.5">
               {t('pengaturan.promptAktifTersimpan')}
             </span>
           </div>
-          <span className="text-xl font-bold font-mono text-text-primary">
+          <span className="text-base font-semibold tabular-nums text-text-primary">
             {terukur ? cache?.total_entries || 0 : '—'}
           </span>
         </div>
@@ -460,23 +461,17 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                 />
               </div>
               <span className="text-xs text-text-secondary h-[44px] sm:h-[38px] inline-flex items-center">{t('pengaturan.menit')}</span>
-              {/* Neon ronde 2 PR #75: pembungkus Tooltip disejajarkan
-                  setinggi input (h-44 ponsel / h-38 desktop) agar tombol
-                  Simpan TTL 28px sejajar tengah dengan input dan "menit"
-                  di desktop — sebelumnya menempel tepi atas (sumbu tengah
-                  meleset -5px). Tooltip meneruskan className ke div
-                  pembungkusnya (relative inline-flex). */}
-              <Tooltip content={t('pengaturan.simpanTtl')} position="left" className="h-[44px] sm:h-[38px] items-center">
-                <button
-                  type="button"
-                  onClick={() => void handleSimpanTTL()}
-                  disabled={menyimpan || !cache || basi}
-                  className="p-1.5 rounded bg-accent/20 hover:bg-accent/30 text-accent-text ml-auto text-xs min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                  aria-label={t('pengaturan.simpanTtl')}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </Tooltip>
+              {/* Tahap 5 refaktor UI/UX: tombol berlabel (dulu ikon
+                  centang beraksen + tooltip), sejajar tinggi input. */}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleSimpanTTL()}
+                disabled={menyimpan || !cache || basi}
+                className="sm:pointer-fine:min-h-[38px] whitespace-nowrap"
+              >
+                {t('pengaturan.simpanTtl')}
+              </Button>
             </div>
           </div>
           {ttlGalat ? (

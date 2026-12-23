@@ -78,10 +78,14 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
   });
 });
 
-describe('B-1677/B-1682: tombol ikon Simpan TTL berlantai 44px di ponsel', () => {
-  it('CacheTab: lantai 44px ponsel, 28px desktop untuk tombol Simpan TTL', () => {
+describe('B-1677/B-1682: tombol Simpan TTL berlantai 44px di ponsel', () => {
+  // Tahap 5 Sistem: tombol ikon jadi primitif Button berlabel; lantai
+  // 44px ponsel datang dari primitifnya, desktop sejajar tinggi input.
+  it('CacheTab: Simpan TTL memakai Button berlabel, lantai 44px ponsel dari primitif', () => {
     const s = baca('components/settings/CacheTab.tsx');
-    expect(s).toContain('min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px]');
+    expect(s).toContain("{t('pengaturan.simpanTtl')}\n              </Button>");
+    expect(s).toContain('sm:pointer-fine:min-h-[38px] whitespace-nowrap');
+    expect(baca('components/common/Button.tsx')).toMatch(/sm: '[^']*min-h-\[44px\]/);
   });
 });
 

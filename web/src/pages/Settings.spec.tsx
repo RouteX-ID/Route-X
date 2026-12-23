@@ -257,17 +257,19 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
       expect(screen.getByText('Parameter Runtime')).toBeInTheDocument();
     });
 
-    // Setting kustom muncul dengan key dan textarea nilainya
+    // Setting kustom muncul dengan key; nilainya disunting di drawer
+    // (Tahap 5 Sistem).
     expect(screen.getByText('custom:timeout_threshold')).toBeInTheDocument();
     expect(screen.getByText('Custom global timeout')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah parameter custom:timeout_threshold' }));
     expect(screen.getByDisplayValue('5000')).toBeInTheDocument();
-    expect(screen.getByText('Kustom')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
 
     // Section Subsistem Terkelola (Read-Only)
     expect(screen.getByText('Setelan Terkelola Subsistem (Read-Only)')).toBeInTheDocument();
     expect(screen.getByText('cli:config:version')).toBeInTheDocument();
     expect(screen.getByText('system:instance_id')).toBeInTheDocument();
-    expect(screen.getByText('Integrasi CLI')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buka Integrasi CLI' })).toBeInTheDocument();
   });
 
   it('membuka modal Tambah Setting dan submit setting baru', async () => {
