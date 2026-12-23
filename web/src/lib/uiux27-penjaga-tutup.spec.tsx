@@ -266,7 +266,7 @@ describe('B-1235 — RuleProvidersDrawer', () => {
         rule={RULE}
         models={[]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const kotak = screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' });
@@ -290,7 +290,7 @@ describe('B-1235 — RuleProvidersDrawer', () => {
         rule={RULE}
         models={[]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' }));
@@ -309,7 +309,7 @@ describe('B-1235 — RuleProvidersDrawer', () => {
         rule={RULE}
         models={[]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /^Batal$/ }));

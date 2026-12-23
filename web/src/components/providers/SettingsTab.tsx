@@ -10,13 +10,16 @@ import { Globe, Trash2, Check, AlertTriangle } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
-import type { FieldProviderTermutasi } from './types';
 import { identitasSesiKini } from '../../lib/identitasSesi';
 import {
   kunciPendingOperasi,
   useIdsPoolSedangDihapus,
   usePendingOperasiModul,
 } from '../../lib/pendingOperasiModul';
+import {
+  umumkanGalatKonfigurasi,
+  umumkanKonfigurasiAktif,
+} from '../../lib/penerimaKonfigurasiPenyedia';
 
 export interface SettingsTabProps {
   selectedProvider: Provider | null;
@@ -53,22 +56,12 @@ export interface SettingsTabProps {
   // ini memakai laporan ini untuk penjaga tutupnya, karena tab
   // tidak memiliki kendali tutup sendiri.
   onKotorChange?: (kotor: boolean) => void;
-  // Sapuan review 6446646794: simpan konfigurasi / toggle
-  // system_as_user mengubah sidik konfigurasi halaman —
-  // dilaporkan segera sesudah API berhasil, sebelum loadData,
-  // agar invalidasi hasil uji tidak menunggu (atau ikut
-  // membuang uji sesudah) muat ulang. Review 6447791558:
-  // kontraknya ID + hanya field termutasi; snapshot objek
-  // terpilih lama tidak dibawa agar tidak menimpa field lain
-  // (mis. pool egress) yang berubah bersamaan.
-  onSidikKonfigurasiBerubah?: (
-    providerId: string,
-    field: FieldProviderTermutasi,
-  ) => void;
-  // Sapuan review 6447791558: galat simpan yang mungkin sudah
-  // mengubah server-side — induk menginvalidasi hasil uji +
-  // memuat ulang konfigurasi sebenarnya.
-  onGalatMutasiKonfigurasi?: (providerId: string) => void;
+  // Ronde 8 temuan 1: field konfigurasi terkonfirmasi
+  // (simpan form / sakelar system_as_user) diterbitkan ke
+  // penerima halaman aktif sesi asal lewat registry modul
+  // penerimaKonfigurasiPenyedia, bukan callback instance
+  // halaman pemrakarsa — penyelesaian sesudah remount
+  // penuh tetap sampai ke formulir halaman baru.
   // Review Blacksmith PR h-black01#1 ronde 2 temuan 1:
   // penolakan no_changes membuktikan permintaan ini tidak
   // menulis, BUKAN snapshot lokal sama dengan server —
@@ -92,8 +85,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   toast,
   api,
   onKotorChange,
-  onSidikKonfigurasiBerubah,
-  onGalatMutasiKonfigurasi,
   refetchProviders,
 }) => {
   const { t } = useBahasa();
@@ -163,6 +154,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   // himpunan ini tak kosong, simpan ditahan supaya simpan tidak memakai
   // nilai lama selagi kolom menampilkan galat.
   const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
+  // Ronde 8 temuan 3: cermin ref validitas terkini untuk
+  // merge field tak-disentuh di bawah — kolom angka yang
+  // sedang tidak sah adalah edit aktif operator (teksnya
+  // hidup lokal di InputBilangan, nilai form tidak
+  // berubah), bukan field tak-disentuh yang boleh ditimpa
+  // nilai terkonfirmasi pendahulu. Ref agar perubahan
+  // validitas sendiri tidak menjalankan ulang merge.
+  const kolomTakSahRef = React.useRef(kolomTakSah);
+  kolomTakSahRef.current = kolomTakSah;
   const catatValiditas = (nama: string) => (sah: boolean) => {
     setKolomTakSah((prev) => {
       if (sah === !prev.has(nama)) return prev;
@@ -176,7 +176,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   // B-987: ada preset jalur egress yang sedang dipilih (PUT
   // berjalan) — seluruh ubin preset diam (klik + keyboard) sampai
   // pemilihan itu selesai; keadaan visual ubin tidak berubah.
-  const presetSedangDipilih = selectingProxyPresetId != null;
+  // Ronde 8 temuan 11: sumber tampilan disamakan dengan
+  // penjaga handler — remount mengosongkan prop per-instance
+  // di atas selagi registry simpanPresetEgress masih menahan
+  // PUT, jadi ubin diturunkan dari registry itu juga, bukan
+  // tampak aktif tetapi klik/keyboard-nya ditolak senyap.
+  const presetSedangDipilih =
+    selectingProxyPresetId != null ||
+    (selectedProvider != null &&
+      pendingSimpan.kunci.has(
+        kunciPendingOperasi(
+          'simpanPresetEgress',
+          identitasSesiKini(),
+          selectedProvider.id,
+        ),
+      ));
   // Sapuan ronde 4 temuan 3: penyedia ini sedang dihapus —
   // seluruh aksi tulis tab ini (simpan form, sakelar
   // system_as_user, ubin preset egress) terkunci selama
@@ -244,6 +258,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       const berikut = { ...prev };
       (Object.keys(terbaru) as Array<keyof typeof terbaru>).forEach(
         (kunci) => {
+          // Ronde 8 temuan 3: draf angka tidak sah tidak
+          // dihapus merge — teks kosong + galat + penahanan
+          // submit bertahan sampai operator memperbaikinya;
+          // potret dasar field itu tidak ikut maju.
+          if (
+            (kunci === 'weight' && kolomTakSahRef.current.has('bobot')) ||
+            (kunci === 'priority' &&
+              kolomTakSahRef.current.has('prioritas'))
+          ) {
+            return;
+          }
           if (prev[kunci] === dasar[kunci] || prev[kunci] === terbaru[kunci]) {
             berikut[kunci] = terbaru[kunci] as never;
             dasar[kunci] = terbaru[kunci] as never;
@@ -299,9 +324,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     }
 
     const provId = selectedProvider.id;
+    const sesiAsalSimpan = identitasSesiKini();
     const kunciSimpan = kunciPendingOperasi(
       'simpanKonfigurasiPenyedia',
-      identitasSesiKini(),
+      sesiAsalSimpan,
       provId,
     );
     if (!pendingSimpan.mulai(kunciSimpan)) return;
@@ -318,14 +344,29 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // instance ini tetap berjalan sampai finally luar.
       try {
         await api.providers.update(provId, configForm);
+        // Ronde 8 temuan 1: field terkonfirmasi diterbitkan
+        // ke penerima halaman aktif sesi asal (+ overlay
+        // bersama) SEBELUM kunci dilepas — simpan berikutnya
+        // dari formulir hasil remount tidak membaca URL lama
+        // selagi GET konfirmasi tertahan. Hanya field form
+        // ini yang termutasi, digabung penerima ke state
+        // terbarunya.
+        umumkanKonfigurasiAktif(sesiAsalSimpan, provId, {
+          ...configForm,
+        });
+      } catch (errSimpan) {
+        // no_changes: nilai form sudah terkonfirmasi di
+        // server — terbitkan sebelum kunci lepas juga
+        // (rincian di catch luar).
+        if (galatTanpaPerubahan(errSimpan)) {
+          umumkanKonfigurasiAktif(sesiAsalSimpan, provId, {
+            ...configForm,
+          });
+        }
+        throw errSimpan;
       } finally {
         pendingSimpan.selesai(kunciSimpan);
       }
-      // Hanya field form ini yang termutasi — digabung induk ke
-      // state terbaru; membuka ulang drawer dari snapshot lama
-      // (perilaku lama) menimpa field bersamaan dan memuat ulang
-      // rincian tanpa perlu.
-      onSidikKonfigurasiBerubah?.(provId, { ...configForm });
       toast.success(t('penyedia.konfigurasiDiperbaruiPesan'), t('penyedia.konfigurasiDiperbarui'));
       await loadData();
     } catch (err: unknown) {
@@ -351,10 +392,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // memang sama tidak menggugurkan bukti:
       // catatPerubahanKonfigurasi membandingkan sidiknya.
       if (galatTanpaPerubahan(err)) {
-        onSidikKonfigurasiBerubah?.(provId, { ...configForm });
         await refetchProviders?.();
       } else {
-        onGalatMutasiKonfigurasi?.(provId);
+        // Galat ambigu: invalidasi hasil uji di halaman
+        // aktif sesi asal + muat ulang konfigurasi
+        // sebenarnya (sapuan ronde 8 temuan 1/7).
+        umumkanGalatKonfigurasi(sesiAsalSimpan, provId);
+        void loadData();
       }
       const errMsg = pesanGalatMentah(err);
       // B-1043: galat server menetap inline di form (role="alert"
@@ -377,9 +421,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     }
     const berikut = !(selectedProvider.system_as_user ?? false);
     const provId = selectedProvider.id;
+    const sesiAsalSimpan = identitasSesiKini();
     const kunciSimpan = kunciPendingOperasi(
       'simpanSystemAsUser',
-      identitasSesiKini(),
+      sesiAsalSimpan,
       provId,
     );
     if (!pendingSimpan.mulai(kunciSimpan)) return;
@@ -390,10 +435,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // PUT-nya sendiri, pola simpan konfigurasi.
       try {
         await api.providers.update(provId, { system_as_user: berikut });
+        // Ronde 8 temuan 1 (sapuan): terbitkan ke penerima
+        // halaman aktif sesi asal sebelum kunci lepas.
+        umumkanKonfigurasiAktif(sesiAsalSimpan, provId, {
+          system_as_user: berikut,
+        });
+      } catch (errSimpan) {
+        if (galatTanpaPerubahan(errSimpan)) {
+          umumkanKonfigurasiAktif(sesiAsalSimpan, provId, {
+            system_as_user: berikut,
+          });
+        }
+        throw errSimpan;
       } finally {
         pendingSimpan.selesai(kunciSimpan);
       }
-      onSidikKonfigurasiBerubah?.(provId, { system_as_user: berikut });
       toast.success(
         berikut
           ? t('penyedia.mitigasiDiaktifkan')
@@ -412,12 +468,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       // mengirim nilai lawan yang benar, bukan mengulang
       // nilai yang sama. Galat ambigu tetap rekonsiliasi.
       if (galatTanpaPerubahan(err)) {
-        onSidikKonfigurasiBerubah?.(provId, {
-          system_as_user: berikut,
-        });
         await refetchProviders?.();
       } else {
-        onGalatMutasiKonfigurasi?.(provId);
+        umumkanGalatKonfigurasi(sesiAsalSimpan, provId);
+        void loadData();
       }
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahMitigasi', { pesan: errMsg }));
@@ -563,7 +617,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           <div
             role="button"
-            tabIndex={poolsTerkunci || sedangDihapus ? -1 : 0}
+            tabIndex={poolsTerkunci || presetSedangDipilih || sedangDihapus ? -1 : 0}
             aria-pressed={!selectedProvider?.egress_pool_id}
             onClick={() => {
               if (!poolsTerkunci && !presetSedangDipilih && !sedangDihapus) void handleSelectProxyPreset(null, t('penyedia.langsungTanpaProksi'));
@@ -608,7 +662,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <div
                 key={pool.id}
                 role="button"
-                tabIndex={poolsTerkunci || sedangDihapus || poolSedangDihapus ? -1 : 0}
+                tabIndex={poolsTerkunci || presetSedangDipilih || sedangDihapus || poolSedangDihapus ? -1 : 0}
                 aria-pressed={isSelected}
                 onClick={() => {
                   if (!poolsTerkunci && !presetSedangDipilih && !sedangDihapus && !poolSedangDihapus) void handleSelectProxyPreset(pool.id, pool.name);

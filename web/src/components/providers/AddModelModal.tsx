@@ -253,6 +253,11 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       }
       footer={
         <>
+          {tambahIdentikBerjalan && !isSavingModel && (
+            <p role="status" className="text-label text-text-muted mr-auto">
+              {t('penyedia.operasiSedangBerjalan')}
+            </p>
+          )}
           <Button variant="ghost" onClick={onClose}>
             {t('penyedia.batal')}
           </Button>

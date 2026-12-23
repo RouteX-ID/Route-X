@@ -155,6 +155,35 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     }
   };
 
+  // Ronde 8 temuan 10 (sapuan): penyebaran identik dari
+  // sesi drawer sebelumnya masih berjalan — tombol tab
+  // itu nonaktif + alasannya tampil; token tidak masuk
+  // identitas kunci/status.
+  const sebarCfBerjalan =
+    !isLoading &&
+    cfAccountId.trim() !== '' &&
+    pendingSebar.kunci.has(
+      kunciPendingOperasi(
+        'sebarkanPoolEgress',
+        identitasSesiKini(),
+        'cloudflare',
+        cfAccountId.trim(),
+        cfGatewayId.trim() || 'routex-ai-gateway',
+        cfPoolName.trim(),
+      ),
+    );
+  const sebarDenoBerjalan =
+    !isLoading &&
+    pendingSebar.kunci.has(
+      kunciPendingOperasi(
+        'sebarkanPoolEgress',
+        identitasSesiKini(),
+        'deno',
+        denoProjectName.trim(),
+        denoPoolName.trim(),
+      ),
+    );
+
   const handleProvisionCloudflare = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 — state isLoading dipakai
@@ -183,7 +212,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       cfGatewayId.trim() || 'routex-ai-gateway',
       cfPoolName.trim(),
     );
-    if (!pendingSebar.mulai(kunciSebar)) return;
+    if (!pendingSebar.mulai(kunciSebar)) {
+      toast.warn(t('egress.operasiSedangBerjalan'));
+      return;
+    }
     setIsLoading(true);
     const generasi = generasiLapisan.tangkap();
     setGalat(null);
@@ -252,7 +284,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       denoProjectName.trim(),
       denoPoolName.trim(),
     );
-    if (!pendingSebar.mulai(kunciSebar)) return;
+    if (!pendingSebar.mulai(kunciSebar)) {
+      toast.warn(t('egress.operasiSedangBerjalan'));
+      return;
+    }
     setIsLoading(true);
     const generasi = generasiLapisan.tangkap();
     setGalat(null);
@@ -569,11 +604,17 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               </div>
 
               <div className="pt-2">
+                {sebarCfBerjalan && (
+                  <p role="status" className="text-label text-text-muted mb-2">
+                    {t('egress.operasiSedangBerjalan')}
+                  </p>
+                )}
                 <Button
                   type="submit"
                   variant="primary"
                   className="w-full justify-center"
                   isLoading={isLoading}
+                  disabled={sebarCfBerjalan}
                   icon={<Zap className="w-4 h-4" />}
                 >
                   {isLoading && progressMsg ? t(progressMsg) : t('egress.sebarkanCf')}
@@ -670,11 +711,17 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               </div>
 
               <div className="pt-2">
+                {sebarDenoBerjalan && (
+                  <p role="status" className="text-label text-text-muted mb-2">
+                    {t('egress.operasiSedangBerjalan')}
+                  </p>
+                )}
                 <Button
                   type="submit"
                   variant="primary"
                   className="w-full justify-center"
                   isLoading={isLoading}
+                  disabled={sebarDenoBerjalan}
                   icon={<Zap className="w-4 h-4" />}
                 >
                   {isLoading && progressMsg ? t(progressMsg) : t('egress.sebarkanDeno')}

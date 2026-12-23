@@ -473,7 +473,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           <Button
             variant="danger"
             size="sm"
-            disabled={rulesBasi || isDeleting}
+            disabled={rulesBasi || isDeleting || isSaving}
             isLoading={isDeleting}
             onClick={() => void onDelete(rule.id)}
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}

@@ -63,10 +63,16 @@ import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../utils/error';
+import { segarkanDaftarProvider } from '../lib/daftarProvider';
 import {
-  segarkanDaftarProvider,
-  versiPermintaanDaftarProviderKini,
-} from '../lib/daftarProvider';
+  catatOverlayKonfigurasi,
+  entriOverlayKonfigurasi,
+  hapusFieldOverlayKonfigurasi,
+  overlayKonfigurasi,
+  umumkanGalatKonfigurasi,
+  umumkanKonfigurasiAktif,
+  usePenerimaKonfigurasiPenyedia,
+} from '../lib/penerimaKonfigurasiPenyedia';
 
 export { matchPresetForProvider, matchExistingProvider };
 
@@ -517,6 +523,8 @@ export const Providers: React.FC = () => {
   });
   usePenerimaRekonsiliasiPenyedia(selectedProvider?.id, {
     muatUlangRincian: loadProviderDetails,
+    invalidasiHasilUji: invalidasiHasilUjiProvider,
+    invalidasiHasilUjiModel: invalidasiHasilUjiModel,
     // Ronde 3 temuan 4: DELETE terkonfirmasi dari
     // instance lama menutup drawer halaman ini bila
     // penyedia terhapus yang sedang terbuka di sini.
@@ -705,36 +713,19 @@ export const Providers: React.FC = () => {
   // terpilih hasil gabungan; efek di bawah memperbaikinya dari
   // catatan ini sampai bacaan pasca-mutasi mengonfirmasi atau
   // menggantikannya.
-  interface EntriFieldLokal {
-    nilai: FieldProviderTermutasi[keyof FieldProviderTermutasi];
-    versiMutasi: number;
-  }
-  const fieldLokalRef = useRef<
-    Map<string, Partial<Record<keyof FieldProviderTermutasi, EntriFieldLokal>>>
-  >(new Map());
-  // Review Blacksmith PR h-black01#1 ronde 1 temuan 1:
-  // overlay field lokal yang masih hidup sebagai gabungan
-  // siap tempel — satu logika untuk efek sidik di bawah dan
-  // pembukaan drawer, agar snapshot kartu lama tidak pernah
-  // menjadi sumber inisialisasi form sebelum overlay-nya
-  // diterapkan.
+  // Ronde 8 temuan 1: overlay field lokal kini hidup di
+  // registry modul penerimaKonfigurasiPenyedia (berversi,
+  // terikat sesi asal) — bukan ref instance ini. Mutasi
+  // yang terkonfirmasi sesudah halaman remount penuh, atau
+  // selagi halaman penerima belum terpasang, tetap tercatat
+  // di sana dan diterapkan instance yang kini tampil saat
+  // membuka drawer / memproses daftar; snapshot kartu lama
+  // tidak pernah menjadi sumber inisialisasi form sebelum
+  // overlay-nya diterapkan (ronde 1 temuan 1).
   const overlayFieldLokal = (
     providerId: string,
-  ): FieldProviderTermutasi => {
-    const gabungan: FieldProviderTermutasi = {};
-    const lokal = fieldLokalRef.current.get(providerId);
-    if (lokal) {
-      for (const kunci of Object.keys(lokal) as Array<
-        keyof FieldProviderTermutasi
-      >) {
-        const entri = lokal[kunci];
-        if (entri) {
-          (gabungan as Record<string, unknown>)[kunci] = entri.nilai;
-        }
-      }
-    }
-    return gabungan;
-  };
+  ): FieldProviderTermutasi =>
+    overlayKonfigurasi(identitasSesiKini(), providerId);
   // Versi daftar tertinggi yang sudah diproses efek sidik:
   // respons yang tiba tidak berurutan (versi lebih rendah dari
   // yang sudah diproses) adalah bacaan yang lebih lama dari
@@ -761,7 +752,7 @@ export const Providers: React.FC = () => {
       versiDaftarTerprosesRef.current = providersVersiPermintaan;
       for (const p of providers) {
         const komponen = komponenSidik(p);
-        const lokal = fieldLokalRef.current.get(p.id);
+        const lokal = entriOverlayKonfigurasi(identitasSesiKini(), p.id);
         let overlayBerbedaDiterima = false;
         if (lokal) {
           for (const kunci of Object.keys(lokal) as Array<
@@ -790,10 +781,7 @@ export const Providers: React.FC = () => {
               ...fieldDiterima.get(p.id),
               [kunci]: p[kunci],
             });
-            delete lokal[kunci];
-          }
-          if (Object.keys(lokal).length === 0) {
-            fieldLokalRef.current.delete(p.id);
+            hapusFieldOverlayKonfigurasi(identitasSesiKini(), p.id, kunci);
           }
         }
         // Overlay yang diterima berbeda adalah perubahan nyata
@@ -868,15 +856,14 @@ export const Providers: React.FC = () => {
   const catatPerubahanKonfigurasi = (
     providerId: string,
     field: FieldProviderTermutasi,
+    versiMutasi: number,
   ) => {
-    const versiMutasi = versiPermintaanDaftarProviderKini();
-    const lokal = { ...fieldLokalRef.current.get(providerId) };
-    for (const kunci of Object.keys(field) as Array<
-      keyof FieldProviderTermutasi
-    >) {
-      lokal[kunci] = { nilai: field[kunci], versiMutasi };
-    }
-    fieldLokalRef.current.set(providerId, lokal);
+    catatOverlayKonfigurasi(
+      identitasSesiKini(),
+      providerId,
+      field,
+      versiMutasi,
+    );
     setSelectedProvider((prev) =>
       prev?.id === providerId ? { ...prev, ...field } : prev,
     );
@@ -908,6 +895,18 @@ export const Providers: React.FC = () => {
       invalidasiHasilUjiProvider(providerId);
     }
   };
+  // Ronde 8 temuan 1: halaman ini penerima perubahan
+  // konfigurasi tingkat halaman sesi yang sama — simpan
+  // Pengaturan/strategi/preset yang selesai sesudah
+  // remount penuh mencatat field terkonfirmasinya di
+  // instance yang kini tampil ini (overlay bersama +
+  // objek terpilih + sidik), bukan instance lama.
+  // Galat ambigu menginvalidasi hasil uji di sini;
+  // muat ulangnya tetap milik pemanggil per jalur.
+  usePenerimaKonfigurasiPenyedia({
+    catatKonfigurasi: catatPerubahanKonfigurasi,
+    galatKonfigurasi: invalidasiHasilUjiProvider,
+  });
   // Review 6449798751: perbandingan keadaan teruji vs terbaca
   // saat reload rincian selesai utuh (kredensial+model+sesi
   // OAuth; galat salah satu sumber berarti pool belum terukur
@@ -1616,9 +1615,10 @@ export const Providers: React.FC = () => {
     // registry modul per penyedia+sesi — remount/
     // buka ulang Pengaturan selagi PUT berjalan tidak
     // menerbitkan PUT preset kedua.
+    const sesiAsalPreset = identitasSesiKini();
     const kunciPreset = kunciPendingOperasi(
       'simpanPresetEgress',
-      identitasSesiKini(),
+      sesiAsalPreset,
       provId,
     );
     if (!probing.mulai(kunciPreset)) return;
@@ -1628,6 +1628,24 @@ export const Providers: React.FC = () => {
         await api.providers.update(provId, {
           egress_pool_id: poolId === null ? "" : poolId,
         });
+        // Ronde 8 temuan 1 (sapuan): field terkonfirmasi
+        // diterbitkan ke penerima halaman aktif sesi asal
+        // SEBELUM kunci dilepas — penyelesaian sesudah
+        // remount tidak lagi hanya mencatat di instance
+        // lama ini.
+        umumkanKonfigurasiAktif(sesiAsalPreset, provId, {
+          egress_pool_id: poolId ?? undefined,
+        });
+      } catch (errPreset) {
+        // no_changes membuktikan server sudah bernilai
+        // preset tujuan: terbitkan nilai terkonfirmasi itu
+        // sebelum kunci lepas juga (rincian di catch luar).
+        if (galatTanpaPerubahan(errPreset)) {
+          umumkanKonfigurasiAktif(sesiAsalPreset, provId, {
+            egress_pool_id: poolId ?? undefined,
+          });
+        }
+        throw errPreset;
       } finally {
         probing.selesai(kunciPreset);
       }
@@ -1637,9 +1655,6 @@ export const Providers: React.FC = () => {
       // gabungan dicatat dari komponen tercatat agar efek sidik
       // (termasuk entri daftar basi) tidak menaikkan generasi
       // kedua kali dan membuang uji sesudah perubahan ini.
-      catatPerubahanKonfigurasi(provId, {
-        egress_pool_id: poolId ?? undefined,
-      });
       toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
       // Sapuan review 6464864035: preset hanya mengubah
       // assignment egress penyedia ini (terbaca dari daftar
@@ -1672,12 +1687,11 @@ export const Providers: React.FC = () => {
       // bukti jalur kini. Preset yang memang sudah aktif
       // bernilai sama dengan sidik tercatat, jadi bukti
       // tidak ikut gugur.
-      if (galatTanpaPerubahan(err)) {
-        catatPerubahanKonfigurasi(provId, {
-          egress_pool_id: poolId ?? undefined,
-        });
-      } else {
-        invalidasiHasilUjiProvider(provId);
+      if (!galatTanpaPerubahan(err)) {
+        // Galat ambigu: invalidasi di halaman aktif sesi
+        // asal (sapuan ronde 8 temuan 1), bukan hanya
+        // instance lama ini.
+        umumkanGalatKonfigurasi(sesiAsalPreset, provId);
       }
       await refetchProviders();
     } finally {
@@ -1980,7 +1994,6 @@ export const Providers: React.FC = () => {
         deletingProviderIds={deletingProviderIds}
         setSettingsKotor={setSettingsKotor}
         onKonfigurasiProviderBerubah={invalidasiHasilUjiProvider}
-        onSidikKonfigurasiBerubah={catatPerubahanKonfigurasi}
         refetchProviders={refetchProviders}
       />
 

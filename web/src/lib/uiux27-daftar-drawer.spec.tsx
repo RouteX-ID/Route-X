@@ -330,7 +330,7 @@ describe('B-1234 — registrasi global EditEgressDrawer', () => {
 
 describe('B-1234 — registrasi global CreateRuleDrawer', () => {
   it('terbuka bersih → tidak terdaftar; kotor → terdaftar; tertutup → dilepas', () => {
-    const props = { onClose: vi.fn(), models: [], providers: [], onSuccess: vi.fn() };
+    const props = { onClose: vi.fn(), models: [], providers: [], onReconcile: vi.fn() };
     const { rerender } = render(
       <ToastProvider>
         <CreateRuleDrawer isOpen {...props} />
@@ -375,7 +375,7 @@ describe('B-1234 — registrasi global EditRuleDrawer', () => {
       rule: RULE,
       models: [],
       providers: [],
-      onSuccess: vi.fn(),
+      onReconcile: vi.fn(),
     };
     const { rerender } = render(
       <ToastProvider>

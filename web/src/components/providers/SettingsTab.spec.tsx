@@ -372,3 +372,80 @@ describe('SettingsTab — kunci penerus + merge field tak-disentuh (ronde 7)', (
     );
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 3+11.
+describe('SettingsTab — merge tak menghapus draf angka tak sah + ubin preset registry (ronde 8)', () => {
+  it.each([
+    ['Bobot Penyeimbang Beban', 'weight', 200],
+    ['Prioritas Perutean', 'priority', 7],
+  ] as const)(
+    'temuan 3: %s dikosongkan, nilai terkonfirmasi tiba — teks kosong + aria-invalid + penahanan simpan bertahan',
+    async (label, kunci, nilaiBaru) => {
+      const update = vi.fn(async () => ({}));
+      const props = {
+        ...propsDasar(),
+        isManualProvider: true,
+        api: { providers: { update } } as unknown as SettingsTabProps['api'],
+      };
+      const { rerender } = render(<SettingsTab {...props} />);
+      const kolom = screen.getByLabelText(label);
+      fireEvent.change(kolom, { target: { value: '' } });
+      expect(kolom).toHaveAttribute('aria-invalid', 'true');
+      // PUT pendahulu selesai: prop membawa nilai baru.
+      rerender(
+        <SettingsTab
+          {...props}
+          selectedProvider={{ ...PROVIDER, [kunci]: nilaiBaru }}
+        />,
+      );
+      const kolomSesudah = screen.getByLabelText(label);
+      expect(kolomSesudah).toHaveValue('');
+      expect(kolomSesudah).toHaveAttribute('aria-invalid', 'true');
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+      expect(update).not.toHaveBeenCalled();
+      // Operator memperbaiki: simpan jalan dengan nilai perbaikannya.
+      fireEvent.change(kolomSesudah, { target: { value: '42' } });
+      fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(
+          'prov-1',
+          expect.objectContaining({ [kunci]: 42 }),
+        ),
+      );
+    },
+  );
+
+  it('temuan 11: PUT preset egress berjalan di registry — ubin aria-disabled walau prop per-instance kosong', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'simpanPresetEgress',
+      identitasSesiKini(),
+      PROVIDER.id,
+    );
+    act(() => {
+      result.current.mulai(kunci);
+    });
+    try {
+      render(<SettingsTab {...propsDasar()} />);
+      const ubin = screen.getByRole('button', { name: /Pool Singapura/ });
+      expect(ubin).toHaveAttribute('aria-disabled', 'true');
+      expect(ubin).toHaveAttribute('tabIndex', '-1');
+      fireEvent.click(ubin);
+      expect(mockSelect).not.toHaveBeenCalled();
+    } finally {
+      act(() => {
+        result.current.selesai(kunci);
+      });
+    }
+    // Kunci lepas: ubin aktif kembali.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Pool Singapura/ }),
+      ).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+  });
+});

@@ -16,10 +16,15 @@ import {
   kunciPendingOperasi,
   pendingOperasiBerjalan,
   sinkronModelTerjaga,
+  tambahKredensialTerjaga,
   usePendingOperasiModul,
 } from './pendingOperasiModul';
 import { identitasSesiKini } from './identitasSesi';
-import { useEntitasTerhapus } from './entitasTerhapus';
+import {
+  useEntitasTerhapus,
+  versiEntitasTerhapus,
+} from './entitasTerhapus';
+import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 
 // State formulir + handler submit provider baru (B-1904 R7
 // CreateProviderModal tahap 4): setupPreset, pilihPreset, dan
@@ -196,6 +201,31 @@ export function useSubmitProviderBaru({
   const hapusTargetJikaCocok = (id: string) => {
     setTargetExistingProvider((prev) => (prev?.id === id ? null : prev));
   };
+  // Ronde 8 temuan 6: kepemilikan penyelesaian wisaya —
+  // generasi saja tidak membedakan instance yang sudah
+  // unmount (remount halaman) dari yang masih tampil:
+  // ref generasinya tidak pernah naik saat unmount.
+  // Penyelesaian instance lepas merekonsiliasi drawer
+  // halaman aktif lewat penerima, bukan membuka drawer
+  // instance lama.
+  const terpasangRef = useRef(false);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
+  // Ronde 8 temuan 2/9: penyedia yang DELETE-nya
+  // terkonfirmasi selagi hook ini terpasang dicatat —
+  // pencocokan preset sesudah konfirmasi async tidak
+  // menghidupkan kembali target itu walau daftar prop
+  // belum terkonfirmasi, dan tahap lanjutan submit
+  // memeriksa catatan ini untuk target yang ID-nya baru
+  // diketahui sesudah POST penyedia (create_new).
+  const penyediaTerhapusRef = useRef<Set<string>>(new Set());
+  useEntitasTerhapus('penyedia', (id) => {
+    penyediaTerhapusRef.current.add(id);
+  });
   // Sapuan ronde 5: pool egress pilihan yang DELETE-nya
   // terkonfirmasi selagi wisaya terbuka dibersihkan —
   // kredensial tidak terkirim ke pool yang sudah hilang.
@@ -280,7 +310,16 @@ export function useSubmitProviderBaru({
       // mencocokkan ulang penyedia terdaftar preset baru — override
       // lama yang tetap menang menyimpan kunci ke penyedia salah.
       const overrideSah = preset.id === initialPreset?.id ? targetProviderOverride : null;
-      const matched = overrideSah ?? matchExistingProvider(preset, providers);
+      const kandidat =
+        overrideSah ?? matchExistingProvider(preset, providers);
+      // Ronde 8 temuan 9: kandidat yang DELETE-nya sudah
+      // terkonfirmasi tidak dicocokkan lagi walau daftar
+      // prop belum terkonfirmasi (GET tertahan) — mode
+      // add_to_pool tidak hidup kembali menunjuknya.
+      const matched =
+        kandidat && penyediaTerhapusRef.current.has(kandidat.id)
+          ? null
+          : kandidat;
       if (matched) {
         setTargetExistingProvider(matched);
         setModalMode('add_to_pool');
@@ -320,7 +359,11 @@ export function useSubmitProviderBaru({
       // hanya sah untuk preset awal, jadi berpindah ke Kustom
       // Manual dari preset awal non-null tetap create_new;
       // kembali ke preset null awal menghidupkan override lagi.
-      if (targetProviderOverride && !initialPreset) {
+      if (
+        targetProviderOverride &&
+        !initialPreset &&
+        !penyediaTerhapusRef.current.has(targetProviderOverride.id)
+      ) {
         setTargetExistingProvider(targetProviderOverride);
         setModalMode('add_to_pool');
         setAuthTab('apikey');
@@ -344,6 +387,11 @@ export function useSubmitProviderBaru({
   // Klik preset dari pemilih: konfirmasi dulu bila ada isian manual yang
   // akan tertimpa (V-FF-09). Pembukaan modal (setupPreset dari effect)
   // tidak melewati penjaga ini karena form memang masih segar.
+  // Ronde 8 temuan 9: setupPreset dari render terbaru —
+  // konfirmasi ganti preset yang tertahan tidak
+  // melanjutkan pencocokan dari daftar prop lama.
+  const setupPresetRef = useRef(setupPreset);
+  setupPresetRef.current = setupPreset;
   const pilihPreset = async (preset: KnownProviderPreset | null) => {
     // Ronde 6 temuan 1 (kontrak B-1918): mode/preset
     // tidak boleh berganti selagi simpan berjalan —
@@ -353,6 +401,7 @@ export function useSubmitProviderBaru({
     // terbuka terkunci permanen. Pembatalan generasi
     // saat target terhapus (listener modal) tetap.
     if (isSaving) return;
+    const generasiPilih = generasiWisayaRef.current;
     const potret = potretFormRef.current;
     const isianBerubah =
       quickApiKey.trim() !== '' ||
@@ -369,6 +418,10 @@ export function useSubmitProviderBaru({
         cancelText: t('penyedia.batal'),
       });
       if (!ok) return;
+      // Generasi berganti selagi konfirmasi tampil (target
+      // terhapus menutup wisaya, sesi wisaya baru dibuka):
+      // persetujuan lama tidak menerapkan preset apa pun.
+      if (generasiPilih !== generasiWisayaRef.current) return;
       // Simpan bisa dimulai selagi konfirmasi tampil.
       if (isSavingRef.current) return;
     }
@@ -386,7 +439,7 @@ export function useSubmitProviderBaru({
     setShowApiKey(false);
     setGalatToken(false);
     batalkanGenerasiWisaya();
-    setupPreset(preset);
+    setupPresetRef.current(preset);
   };
 
   // Inisialisasi HANYA saat modal berubah tertutup -> terbuka (audit F7):
@@ -520,6 +573,13 @@ export function useSubmitProviderBaru({
 
   const switchAddToPool = () => {
     if (isSaving) return;
+    if (
+      targetExistingProvider &&
+      penyediaTerhapusRef.current.has(targetExistingProvider.id)
+    ) {
+      hapusTargetJikaCocok(targetExistingProvider.id);
+      return;
+    }
     if (targetExistingProvider) {
       batalkanGenerasiWisaya();
       setModalMode('add_to_pool');
@@ -573,22 +633,74 @@ export function useSubmitProviderBaru({
     const generasi = generasiWisayaRef.current;
     const masihAktif = () => generasi === generasiWisayaRef.current;
     const sesiAsalSubmit = identitasSesiKini();
+    // Ronde 8 temuan 2: versi penghapusan pool pilihan
+    // ditangkap sebelum operasi pertama dan diperiksa lagi
+    // tepat sebelum setiap tahap lanjutan — DELETE pool
+    // yang selesai + kuncinya lepas selagi tahap berjalan
+    // tidak lagi lolos penjaga pending saja. Pilihan pool
+    // ditangkap dari render submit ini; listener yang
+    // membersihkan state pilihan tidak mengubah closure.
+    const poolPilihanId = selectedEgressPoolId;
+    const versiPoolAwal = poolPilihanId
+      ? versiEntitasTerhapus('poolEgress', poolPilihanId, sesiAsalSubmit)
+      : 0;
+    const poolTidakSah = () =>
+      poolPilihanId !== '' &&
+      (pendingOperasiBerjalan(
+        kunciPendingOperasi('hapusPool', sesiAsalSubmit, poolPilihanId),
+      ) ||
+        versiEntitasTerhapus('poolEgress', poolPilihanId, sesiAsalSubmit) !==
+          versiPoolAwal);
+    // Penjaga penghapusan target penyedia yang sudah
+    // diketahui: pending + versi terkonfirmasi + catatan
+    // pengumuman selagi hook terpasang (target create_new
+    // yang terhapus selagi POST penyedia berjalan).
+    const buatPenjagaTarget = (providerId: string) => {
+      const versiAwal = versiEntitasTerhapus(
+        'penyedia',
+        providerId,
+        sesiAsalSubmit,
+      );
+      return () =>
+        pendingOperasiBerjalan(
+          kunciPendingOperasi('hapusPenyedia', sesiAsalSubmit, providerId),
+        ) ||
+        versiEntitasTerhapus('penyedia', providerId, sesiAsalSubmit) !==
+          versiAwal ||
+        penyediaTerhapusRef.current.has(providerId);
+    };
+    // Ronde 8 temuan 6: pemrakarsa yang masih tampil +
+    // generasi sama membuka drawer-nya sendiri (rincian
+    // dimuat handleOpenDrawer); penyelesaian instance lama
+    // merekonsiliasi rincian drawer halaman aktif lewat
+    // penerima sesi asal, sejajar loadData globalnya.
+    const pemrakarsaAktif = () => masihAktif() && terpasangRef.current;
+    const rekonsiliasiPenyelesaian = async (
+      providerId: string,
+      opsi: { invalidasi?: boolean; segarkanRincian?: boolean } = {},
+    ) => {
+      const penerima = penerimaRekonsiliasiAktif(
+        sesiAsalSubmit,
+        providerId,
+      );
+      // Invalidasi halaman aktif hanya bila pemrakarsa
+      // bukan halaman itu sendiri (pemrakarsa aktif sudah
+      // menginvalidasi lewat onMutasiKonfigurasiProvider).
+      if (opsi.invalidasi && !pemrakarsaAktif()) {
+        penerima?.invalidasiHasilUji(providerId);
+      }
+      const segarkanRincian =
+        opsi.segarkanRincian ?? !pemrakarsaAktif();
+      await Promise.all([
+        loadData(),
+        segarkanRincian
+          ? penerima?.muatUlangRincian(providerId)
+          : undefined,
+      ]);
+    };
 
     if (modalMode === 'add_to_pool' && targetExistingProvider) {
-      // Ronde 7 temuan 6 (sapuan): dedup submit wisaya
-      // di registry modul — remount/reset indikator
-      // sesi baru tidak menerbitkan POST kredensial
-      // kedua ke penyedia tujuan yang sama (kunci sama
-      // dengan tambah kredensial inline).
-      const kunciTambahKredensial = kunciPendingOperasi(
-        'tambahKredensial',
-        identitasSesiKini(),
-        targetExistingProvider.id,
-      );
-      if (!pendingHapus.mulai(kunciTambahKredensial)) {
-        setIsSaving(false);
-        return;
-      }
+      const targetTidakSah = buatPenjagaTarget(targetExistingProvider.id);
       try {
         if (!effectiveApiKey) {
           setGalatToken(true);
@@ -605,30 +717,57 @@ export function useSubmitProviderBaru({
         // mengisi kunci harus berakhir di credentials.create, bukan
         // dipaksa menukar token OAuth.
         const isOauth = authTab === 'oauth';
-
-        if (isOauth) {
-          setSavingStep(t('penyedia.menukarTokenOauthPool'));
-          const oauthRes = await api.providers.oauthExchange(targetExistingProvider.id, {
-            code: effectiveApiKey,
-            egress_pool_id: selectedEgressPoolId || undefined,
-          });
-          if (!masihAktif()) {
-            onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
-            return;
-          }
-          toast.success(t('penyedia.akunGoogleDitambahkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDitambahkan'));
-        } else {
-          setSavingStep(t('penyedia.menyimpanEnkripsiKredensial'));
-          const finalLabel = accountLabel.trim() || t('penyedia.kredensialBawaanNomor', { nomor: Date.now().toString().slice(-4) });
-          await api.credentials.create(targetExistingProvider.id, {
-            label: finalLabel,
+        const finalLabel = accountLabel.trim() || t('penyedia.kredensialBawaanNomor', { nomor: Date.now().toString().slice(-4) });
+        setSavingStep(
+          isOauth
+            ? t('penyedia.menukarTokenOauthPool')
+            : t('penyedia.menyimpanEnkripsiKredensial'),
+        );
+        // Ronde 8 temuan 5/10: POST kredensial lewat helper
+        // bersama ketiga pintu — kunci hanya selama POST
+        // (tidak lagi ditahan sinkronisasi/loadData), dan
+        // penolakan dedup dijelaskan tanpa mengaku
+        // kredensial/sinkronisasi mencakup akun ini.
+        const hasilTambah = await tambahKredensialTerjaga(
+          targetExistingProvider.id,
+          sesiAsalSubmit,
+          async () => {
+            if (isOauth) {
+              return api.providers.oauthExchange(targetExistingProvider.id, {
+                code: effectiveApiKey,
+                egress_pool_id: poolPilihanId || undefined,
+              });
+            }
+            await api.credentials.create(targetExistingProvider.id, {
+              label: finalLabel,
             api_key: effectiveApiKey,
-            egress_pool_id: selectedEgressPoolId || undefined,
+              egress_pool_id: poolPilihanId || undefined,
+            });
+            return null;
+          },
+        );
+        if (!hasilTambah.dijalankan) {
+          toast.warn(t('penyedia.kredensialSedangDisimpan'));
+          await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
+            segarkanRincian: true,
           });
-          if (!masihAktif()) {
-            onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
-            return;
-          }
+          return;
+        }
+        if (!masihAktif()) {
+          // Generasi wisaya berganti (preset/mode/sesi baru):
+          // sinkron sesi lama tidak dilanjutkan, tetapi
+          // rincian drawer halaman aktif tetap disegarkan.
+          onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
+          await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
+            invalidasi: true,
+            segarkanRincian: true,
+          });
+          return;
+        }
+        if (isOauth) {
+          const oauthRes = hasilTambah.hasil;
+          toast.success(t('penyedia.akunGoogleDitambahkan', { email: oauthRes?.account_email || 'Antigravity' }), t('penyedia.akunDitambahkan'));
+        } else {
           toast.success(t('penyedia.kredensialDitambahkanPool', { label: finalLabel, nama: targetExistingProvider.display_name || targetExistingProvider.name }), t('penyedia.kredensialDitambahkan'));
         }
 
@@ -638,8 +777,7 @@ export function useSubmitProviderBaru({
 
         if (
           syncAfterSave &&
-          (targetSedangDihapus(targetExistingProvider.id) ||
-            poolPilihanSedangDihapus())
+          (targetTidakSah() || poolTidakSah())
         ) {
           // Ronde 7 temuan 9: sinkron dibatalkan
           // penghapusan bukan sukses biasa.
@@ -699,8 +837,14 @@ export function useSubmitProviderBaru({
           }
         }
 
-        await loadData();
-        if (!masihAktif()) return;
+        // Ronde 8 temuan 6: rekonsiliasi penyelesaian —
+        // pemrakarsa aktif membuka drawer sendiri; instance
+        // lama menyegarkan rincian drawer halaman aktif.
+        await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
+          invalidasi: true,
+        });
+        if (!pemrakarsaAktif()) return;
+        if (targetTidakSah()) return;
         onClose();
         handleOpenDrawer(targetExistingProvider, 'credentials');
       } catch (err: unknown) {
@@ -711,11 +855,14 @@ export function useSubmitProviderBaru({
         // Sapuan review 6447791558: tambah kredensial/sesi yang
         // gagal bisa terapan di server — pool provider lama
         // mungkin berubah: hasil uji diinvalidasi + daftar
-        // dimuat ulang.
+        // dimuat ulang. Ronde 8 temuan 6/7: galat ambigu
+        // merekonsiliasi rincian halaman aktif juga.
         onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
-        await loadData();
+        await rekonsiliasiPenyelesaian(targetExistingProvider.id, {
+          invalidasi: true,
+          segarkanRincian: true,
+        });
       } finally {
-        pendingHapus.selesai(kunciTambahKredensial);
         if (masihAktif()) {
           setIsSaving(false);
           setSavingStep('');
@@ -740,10 +887,13 @@ export function useSubmitProviderBaru({
       // baru tidak menerbitkan POST kedua.
       const kunciBuatPenyedia = kunciPendingOperasi(
         'buatPenyediaWisaya',
-        identitasSesiKini(),
+        sesiAsalSubmit,
         slugNamaProvider(newProv.name),
       );
       if (!pendingHapus.mulai(kunciBuatPenyedia)) {
+        // Ronde 8 temuan 10 (sapuan): penolakan dedup
+        // dijelaskan, draf tetap utuh untuk dicoba lagi.
+        toast.warn(t('penyedia.operasiSedangBerjalan'));
         setIsSaving(false);
         return;
       }
@@ -756,14 +906,16 @@ export function useSubmitProviderBaru({
           name: slugNamaProvider(newProv.name),
           display_name: newProv.display_name.trim(),
           base_url: newProv.base_url.trim(),
-          egress_pool_id: selectedEgressPoolId || undefined,
+          egress_pool_id: poolPilihanId || undefined,
         });
         if (!masihAktif()) {
-          // Penyedia sudah terdaftar di server — daftar
-          // disegarkan, tetapi kredensial/sinkron/toast/
-          // drawer sesi lama tidak dilanjutkan ke wisaya
-          // baru.
-          await loadData();
+          // Penyedia sudah terdaftar di server — daftar +
+          // rincian drawer halaman aktif disegarkan, tetapi
+          // kredensial/sinkron/toast/drawer sesi lama tidak
+          // dilanjutkan ke wisaya baru.
+          await rekonsiliasiPenyelesaian(created.id, {
+            segarkanRincian: true,
+          });
           return;
         }
 
@@ -775,54 +927,80 @@ export function useSubmitProviderBaru({
         // tampil).
         let authNote: (() => string) | null = null;
         let authWarning: (() => string) | null = null;
-        // Sapuan ronde 6 temuan 8: tulis antrean sesudah
-        // POST penyedia (kredensial/oauth/sinkron) tidak
-        // diterbitkan bila penyedia baru itu atau pool
-        // pilihan mulai dihapus selagi POST berjalan.
-        const antreanDibatalkanHapus =
-          targetSedangDihapus(created.id) || poolPilihanSedangDihapus();
-        if (effectiveApiKey && antreanDibatalkanHapus) {
+        // Sapuan ronde 6 temuan 8 + ronde 8 temuan 2: tulis
+        // antrean sesudah POST penyedia (kredensial/oauth/
+        // sinkron) tidak diterbitkan bila penyedia baru itu
+        // atau pool pilihan dihapus selagi tahap berjalan —
+        // fungsi ini dievaluasi ulang tepat sebelum setiap
+        // tahap (kredensial, lalu sinkronisasi), bukan
+        // dihitung sekali sebelum POST kredensial.
+        const targetBaruTidakSah = buatPenjagaTarget(created.id);
+        const antreanDibatalkanHapus = () =>
+          targetBaruTidakSah() || poolTidakSah();
+        let kredensialDitolakDedup = false;
+        if (effectiveApiKey && antreanDibatalkanHapus()) {
           // Ronde 7 temuan 9: kredensial dibatalkan
           // penghapusan — sukses parsial, bukan sukses
           // biasa.
           authWarning = () => t('penyedia.kredensialDibatalkanHapus');
         }
-        if (effectiveApiKey && !antreanDibatalkanHapus) {
-          if (authTab === 'oauth') {
-            setSavingStep(t('penyedia.menukarTokenOauthWorker'));
-            try {
-              const oauthRes = await api.providers.oauthExchange(created.id, {
-                code: effectiveApiKey,
-                // FE-04 (issue #49): teruskan pool egress pilihan
-                // operator — tanpa ini penukaran token berjalan dari
-                // IP server, menembus kebijakan egress (mode
-                // add_to_pool sudah meneruskannya).
-                egress_pool_id: selectedEgressPoolId || undefined,
-              });
-              const email = oauthRes.account_email || 'Antigravity';
-              authNote = () => t('penyedia.akunGoogleTerhubung', { email });
-            } catch (oauthErr: unknown) {
-              const errMsg = pesanGalatMentah(oauthErr);
-              authWarning = () => t('penyedia.autentikasiOauthGagal', { pesan: errMsg });
-            }
-          } else {
-            setSavingStep(t('penyedia.menyimpanEnkripsiKredensialBesar'));
-            try {
-              const finalLabel = accountLabel.trim() || t('penyedia.namaBawaanKunciUtama');
-              await api.credentials.create(created.id, {
-                label: finalLabel,
+        if (effectiveApiKey && !antreanDibatalkanHapus()) {
+          setSavingStep(
+            authTab === 'oauth'
+              ? t('penyedia.menukarTokenOauthWorker')
+              : t('penyedia.menyimpanEnkripsiKredensialBesar'),
+          );
+          try {
+            // Ronde 8 temuan 5: jalur create_new memakai
+            // kunci tambahKredensial yang sama dengan inline
+            // + add_to_pool — penyedia baru yang sudah tampil
+            // di daftar tidak menerima POST kredensial kedua
+            // dari pintu lain selagi POST pertamanya berjalan.
+            const hasilTambah = await tambahKredensialTerjaga(
+              created.id,
+              sesiAsalSubmit,
+              async () => {
+                if (authTab === 'oauth') {
+                  return api.providers.oauthExchange(created.id, {
+                    code: effectiveApiKey,
+                    // FE-04 (issue #49): teruskan pool egress
+                    // pilihan operator — tanpa ini penukaran
+                    // token berjalan dari IP server, menembus
+                    // kebijakan egress.
+                    egress_pool_id: poolPilihanId || undefined,
+                  });
+                }
+                const finalLabel = accountLabel.trim() || t('penyedia.namaBawaanKunciUtama');
+                await api.credentials.create(created.id, {
+                  label: finalLabel,
                 api_key: effectiveApiKey,
-              });
+                });
+                return null;
+              },
+            );
+            if (!hasilTambah.dijalankan) {
+              kredensialDitolakDedup = true;
+              authWarning = () => t('penyedia.kredensialSedangDisimpan');
+            } else if (authTab === 'oauth') {
+              const email =
+                hasilTambah.hasil?.account_email || 'Antigravity';
+              authNote = () => t('penyedia.akunGoogleTerhubung', { email });
+            } else {
               authNote = () => t('penyedia.kredensialTersimpan');
-            } catch (keyErr: unknown) {
-              const errMsg = pesanGalatMentah(keyErr);
-              authWarning = () => t('penyedia.kredensialGagalSimpan', { pesan: errMsg });
             }
+          } catch (authErr: unknown) {
+            const errMsg = pesanGalatMentah(authErr);
+            authWarning =
+              authTab === 'oauth'
+                ? () => t('penyedia.autentikasiOauthGagal', { pesan: errMsg })
+                : () => t('penyedia.kredensialGagalSimpan', { pesan: errMsg });
           }
         }
 
         if (!masihAktif()) {
-          await loadData();
+          await rekonsiliasiPenyelesaian(created.id, {
+            segarkanRincian: true,
+          });
           return;
         }
         let pulledCount = 0;
@@ -831,14 +1009,17 @@ export function useSubmitProviderBaru({
           syncAfterSave &&
           (effectiveApiKey ||
             currentPreset?.authLoginType === 'local_socket') &&
-          (antreanDibatalkanHapus || targetSedangDihapus(created.id))
+          antreanDibatalkanHapus()
         ) {
           syncWarning = () => t('penyedia.sinkronDibatalkanHapus');
         }
         if (
           syncAfterSave &&
-          !antreanDibatalkanHapus &&
-          !targetSedangDihapus(created.id) &&
+          !antreanDibatalkanHapus() &&
+          // Kredensial yang ditolak dedup belum tersimpan:
+          // sinkronisasi tidak dijalankan seolah mencakup
+          // akun itu (temuan 5).
+          !kredensialDitolakDedup &&
           (effectiveApiKey || currentPreset?.authLoginType === 'local_socket')
         ) {
           setSavingStep(t('penyedia.discoveryModel'));
@@ -874,9 +1055,8 @@ export function useSubmitProviderBaru({
           }
         }
 
-        await loadData();
+        await rekonsiliasiPenyelesaian(created.id);
         if (!masihAktif()) return;
-        onClose();
 
         const providerLabel = created.display_name || created.name;
         // Thunk diterjemahkan di sini — sesudah await loadData()
@@ -901,7 +1081,12 @@ export function useSubmitProviderBaru({
           );
         }
 
-        handleOpenDrawer(created, effectiveApiKey ? 'credentials' : 'models');
+        // Instance lama tidak membuka drawer halaman baru;
+        // target yang terhapus selagi tahap akhir juga tidak.
+        if (pemrakarsaAktif() && !targetBaruTidakSah()) {
+          onClose();
+          handleOpenDrawer(created, effectiveApiKey ? 'credentials' : 'models');
+        }
       } catch (err: unknown) {
         const errMsg = pesanGalatMentah(err);
         if (masihAktif()) {
@@ -986,6 +1171,29 @@ export function useSubmitProviderBaru({
               selectedEgressPoolId,
             ),
           ))) as boolean,
+    // Ronde 8 temuan 10: submit wisaya ini ditahan dedup
+    // registry (POST kredensial target add_to_pool / POST
+    // buat penyedia slug create_new dari sesi wisaya lain
+    // masih berjalan) — tombol nonaktif + alasannya tampil,
+    // draf tetap bisa disunting.
+    submitTertahan:
+      !isSaving &&
+      (modalMode === 'add_to_pool' && targetExistingProvider != null
+        ? pendingHapus.kunci.has(
+            kunciPendingOperasi(
+              'tambahKredensial',
+              identitasSesiKini(),
+              targetExistingProvider.id,
+            ),
+          )
+        : modalMode === 'create_new' &&
+          pendingHapus.kunci.has(
+            kunciPendingOperasi(
+              'buatPenyediaWisaya',
+              identitasSesiKini(),
+              slugNamaProvider(newProv.name),
+            ),
+          )),
     handleSubmit,
   };
 }

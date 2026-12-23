@@ -452,7 +452,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
         onClose={vi.fn()}
         models={[]}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
         sumberGagal="model"
       />
     );
@@ -471,7 +471,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
 
   it('model_only tanpa model → judul "Data Aturan Tidak Lengkap"', async () => {
     render(
-      <CreateRuleDrawer isOpen={true} onClose={vi.fn()} models={[]} providers={[]} onSuccess={vi.fn()} />
+      <CreateRuleDrawer isOpen={true} onClose={vi.fn()} models={[]} providers={[]} onReconcile={vi.fn()} />
     );
 
     fireEvent.click(await screen.findByRole('button', { name: /Buat Aturan|Simpan/ }));
@@ -489,7 +489,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
         onClose={vi.fn()}
         models={[MODEL_TANPA_PROV]}
         providers={[PROV_X]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -507,7 +507,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
 
   it('combo pipeline kosong → galat pertama berjudul "Data Aturan Tidak Lengkap"', async () => {
     render(
-      <CreateRuleDrawer isOpen={true} onClose={vi.fn()} models={[]} providers={[]} onSuccess={vi.fn()} />
+      <CreateRuleDrawer isOpen={true} onClose={vi.fn()} models={[]} providers={[]} onReconcile={vi.fn()} />
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'Failover & Kaskade Combo' }));
@@ -526,7 +526,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
         onClose={vi.fn()}
         models={[MODEL, MODEL_B]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -541,7 +541,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
         onClose={vi.fn()}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -565,7 +565,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
         sumberGagal="penyedia"
       />
     );
@@ -590,7 +590,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
         rule={{ ...RULE, match_model_id: '' }}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -613,7 +613,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -635,7 +635,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
         rule={RULE_COMBO_HANTU}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -655,7 +655,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
         rule={RULE_COMBO_KOSONG}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />
     );
 
@@ -679,7 +679,7 @@ describe('B-1613 RuleProvidersDrawer — judul toast simpan terblokir', () => {
         rule={RULE}
         models={[MODEL]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
         sumberGagal="model"
       />
     );

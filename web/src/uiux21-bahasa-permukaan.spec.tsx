@@ -135,7 +135,7 @@ describe('B-1094: parenthetical Inggris pada judul dihapus', () => {
           onClose={() => {}}
           models={[]}
           providers={[]}
-          onSuccess={() => {}}
+          onReconcile={() => {}}
         />
       </ToastProvider>,
     );

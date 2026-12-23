@@ -49,7 +49,7 @@ export interface EditRuleDrawerProps {
   rule: RoutingRule | null;
   models: Model[];
   providers: Provider[];
-  onSuccess: (sesiAsal?: string | null) => void;
+  onReconcile: (sesiAsal?: string | null) => void;
   // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
   // induk — daftar kosong di drawer berarti belum terukur.
   sumberGagal?: string | null;
@@ -78,7 +78,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   rule,
   models,
   providers,
-  onSuccess,
+  onReconcile,
   sumberGagal,
   sumberBasi,
   sumberKosong,
@@ -629,16 +629,21 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       }
       try {
         await api.routing.update(rule.id, payload);
+        const namaUpdate = (payload.name as string) || rule.name;
+        toast.success(t('perutean.aturanDiperbaruiPesan', { nama: namaUpdate }), t('perutean.aturanDiperbaruiJudul'));
+        if (generasiLapisan.masihAktif(generasi)) onClose();
+      } catch (err: unknown) {
+        toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: getErrorMessage(err) }));
       } finally {
         pendingHapus.selesai(kunciSimpan);
+        // Ronde 8 temuan 7: rekonsiliasi tepat sekali
+        // sesudah permintaan diterbitkan, sukses maupun
+        // galat transport ambigu.
+        onReconcile(sesiAsalSimpan);
+        if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
       }
-      const namaUpdate = (payload.name as string) || rule.name;
-      toast.success(t('perutean.aturanDiperbaruiPesan', { nama: namaUpdate }), t('perutean.aturanDiperbaruiJudul'));
-      onSuccess(sesiAsalSimpan);
-      if (generasiLapisan.masihAktif(generasi)) onClose();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: getErrorMessage(err) }));
-    } finally {
       if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };

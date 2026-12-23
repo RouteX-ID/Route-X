@@ -47,6 +47,16 @@ export interface PenerimaRekonsiliasiPenyedia {
   // hasil uji — untuk penyelesaian hook data yang
   // invalidasi query-nya sendiri sudah global.
   muatUlangRincian: (providerId: string) => Promise<void>;
+  // Ronde 8 temuan 6 (sapuan): invalidasi hasil uji
+  // penyedia ini pada halaman penerima saja — penyelesaian
+  // mutasi instance lama yang rekonsiliasi daftar/rinciannya
+  // sudah berjalan lewat jalur lain (loadData wisaya,
+  // invalidasiDanMuatUlang hook data) tidak meninggalkan
+  // bukti konfigurasi lama di halaman yang kini tampil.
+  invalidasiHasilUji: (providerId: string) => void;
+  // Pasangan per-pemetaan invalidasiHasilUji di atas
+  // (hapus pemetaan instance lama sesudah remount).
+  invalidasiHasilUjiModel: (providerId: string, modelId: string) => void;
   // Review Blacksmith PR h-black01#1 ronde 3 temuan 4:
   // DELETE penyedia yang terkonfirmasi sukses adalah
   // bukti definitif penyedia itu hilang — halaman
@@ -131,6 +141,9 @@ export function usePenerimaRekonsiliasiPenyedia(
       invalidasiKuota: (sessionId) =>
         callbackRef.current.invalidasiKuota(sessionId),
       muatUlangRincian: (id) => callbackRef.current.muatUlangRincian(id),
+      invalidasiHasilUji: (id) => callbackRef.current.invalidasiHasilUji(id),
+      invalidasiHasilUjiModel: (id, modelId) =>
+        callbackRef.current.invalidasiHasilUjiModel(id, modelId),
       penyediaDihapus: (id) => callbackRef.current.penyediaDihapus(id),
       terimaHasilUji: (modelId, hasil) =>
         callbackRef.current.terimaHasilUji(modelId, hasil),

@@ -96,7 +96,7 @@ describe('RuleProvidersDrawer — cermin V-FF-11 inline (B-1022)', () => {
         rule={RULE}
         models={MODELS}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
@@ -122,7 +122,7 @@ describe('RuleProvidersDrawer — cermin V-FF-11 inline (B-1022)', () => {
         rule={RULE}
         models={MODELS}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));

@@ -79,7 +79,7 @@ describe('RuleProvidersDrawer — label bobot terasosiasi ke input (B-846, mengu
         rule={RULE}
         models={[]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const input = screen.getByLabelText('Bobot:');
@@ -95,7 +95,7 @@ describe('RuleProvidersDrawer — label bobot terasosiasi ke input (B-846, mengu
         rule={RULE}
         models={[]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     expect(document.getElementById('bobot-provider-prov-2')).toBeNull();
@@ -117,7 +117,7 @@ describe('RuleProvidersDrawer — checkbox bernama aksesibel per provider (B-910
         rule={RULE}
         models={[]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     expect(screen.getByRole('checkbox', { name: 'Pilih penyedia OpenAI' })).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('RuleProvidersDrawer — simpan tertahan saat bobot tak sah (FE-21)', (
         rule={RULE}
         models={[]}
         providers={PROVIDERS}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
 
@@ -166,5 +166,57 @@ describe('RuleProvidersDrawer — simpan tertahan saat bobot tak sah (FE-21)', (
       provider_ids: ['prov-1'],
       weights: { 'prov-1': 5 },
     });
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 7.
+describe('RuleProvidersDrawer — rekonsiliasi galat transport (ronde 8)', () => {
+  beforeEach(() => {
+    vi.mocked(api.routing.setProviders).mockClear();
+    vi.mocked(api.routing.setProviders).mockResolvedValue({} as never);
+  });
+
+  it('temuan 7: setProviders menolak (respons hilang) — onReconcile tepat sekali, drawer tidak ditutup', async () => {
+    vi.mocked(api.routing.setProviders).mockRejectedValueOnce(
+      new Error('respons hilang'),
+    );
+    const onClose = vi.fn();
+    const onReconcile = vi.fn();
+    render(
+      <RuleProvidersDrawer
+        isOpen
+        onClose={onClose}
+        rule={RULE}
+        models={[]}
+        providers={PROVIDERS}
+        onReconcile={onReconcile}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Bobot OpenAI'), {
+      target: { value: '9' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
+    await waitFor(() => expect(onReconcile).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('temuan 7: validasi lokal gagal — tanpa permintaan, tanpa rekonsiliasi', async () => {
+    const onReconcile = vi.fn();
+    render(
+      <RuleProvidersDrawer
+        isOpen
+        onClose={vi.fn()}
+        rule={RULE}
+        models={[]}
+        providers={PROVIDERS}
+        onReconcile={onReconcile}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Bobot OpenAI'), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
+    expect(api.routing.setProviders).not.toHaveBeenCalled();
+    expect(onReconcile).not.toHaveBeenCalled();
   });
 });

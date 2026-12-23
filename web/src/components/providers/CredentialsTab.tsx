@@ -36,9 +36,14 @@ import {
 import {
   kunciPendingOperasi,
   pendingOperasiBerjalan,
+  tambahKredensialTerjaga,
   turunkanIdsPendingOperasi,
   usePendingOperasiModul,
 } from '../../lib/pendingOperasiModul';
+import {
+  umumkanGalatKonfigurasi,
+  umumkanKonfigurasiAktif,
+} from '../../lib/penerimaKonfigurasiPenyedia';
 import type { FieldProviderTermutasi, KeadaanKuotaSesi, MuatKuotaBerjalan } from './types';
 
 export interface CredentialsTabProps {
@@ -70,17 +75,9 @@ export interface CredentialsTabProps {
     providerId: string,
     idTerhapus?: string,
   ) => void | Promise<void>;
-  // Sapuan review 6446646794: ubah strategi kredensial mengubah
-  // sidik konfigurasi halaman — dilaporkan segera sesudah API
-  // berhasil agar halaman mencatat sidik + menginvalidasi
-  // sekali, bukan menunggu muat ulang daftar yang bisa gagal/
-  // terlambat (efek sidik sesudahnya tidak menaikkan generasi
-  // kedua kali). Review 6447791558: kontraknya ID + hanya field
-  // termutasi, digabung halaman ke state terbaru.
-  onSidikKonfigurasiBerubah?: (
-    providerId: string,
-    field: FieldProviderTermutasi,
-  ) => void;
+  // Ronde 8 temuan 1/8: strategi terkonfirmasi diterbitkan
+  // ke penerima halaman aktif sesi asal lewat registry
+  // modul, bukan callback instance halaman pemrakarsa.
   toast: {
     success: (msg: string, title?: string) => void;
     error: (msg: string, title?: string) => void;
@@ -471,7 +468,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   handleDeleteKey,
   loadProviderDetails,
   onMutasiKredensial,
-  onSidikKonfigurasiBerubah,
   toast,
   confirmModal,
   api,
@@ -553,6 +549,29 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     identitasSesiKini(),
     selectedProvider.id,
   );
+  // Ronde 8 temuan 8: PUT strategi penyedia ini yang
+  // masih berjalan (instance mana pun) menonaktifkan
+  // kedua tombol strategi — pindah tab meng-unmount tab
+  // ini dan indikator lokalnya hilang, registry tidak.
+  const strategiBerjalanRegistry = refreshingOAuth.kunci.has(
+    kunciPendingOperasi(
+      'simpanStrategiKredensial',
+      identitasSesiKini(),
+      selectedProvider.id,
+    ),
+  );
+  // Ronde 8 temuan 10: POST tambah kredensial penyedia
+  // ini dari pintu mana pun yang masih berjalan menahan
+  // submit form inline berikutnya — statusnya diturunkan
+  // dari registry yang sama agar tombol nonaktif +
+  // alasannya terlihat, draf penerus tetap bisa disunting.
+  const tambahKredensialTertahan = refreshingOAuth.kunci.has(
+    kunciPendingOperasi(
+      'tambahKredensial',
+      identitasSesiKini(),
+      selectedProvider.id,
+    ),
+  );
   const penyediaSedangDihapus = () =>
     deletingProviderIds.has(selectedProvider.id) ||
     pendingOperasiBerjalan(
@@ -627,10 +646,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // respons yang kebetulan tiba belakangan). Review 6458630649:
   // rantai itu kini registry modul rantaiEgressPerKredensial di
   // atas (satu pemilik tulis lintas remount), bukan ref instance.
-  // B-1051 (K-10): ref sinkron penjaga lapis 1 untuk strategi —
-  // state pending saja tidak menahan klik kedua yang tiba sebelum
-  // render ulang menonaktifkan tombolnya.
-  const strategiBerjalanRef = useRef(false);
+  // Ronde 8 temuan 8: penjaga strategi hidup di registry
+  // pending modul (simpanStrategiKredensial), bukan ref
+  // instance ini — lihat strategiBerjalanRegistry.
   // (refresh OAuth kini dijaga ref Set di dalam refreshingOAuth.)
   // Review 6452445830: guard muat kuota terikat token
   // generasi:epoch muat pemiliknya, bukan sekadar ID sesi —
@@ -2086,26 +2104,40 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const handleStrategyChange = async (newStrategy: 'round_robin' | 'priority') => {
     if (!selectedProvider) return;
     if (penyediaSedangDihapus()) return;
-    // B-1051 (K-10): lapis 1 di belakang tombol strategi yang
-    // nonaktif selama pembaruan (pola B-1027) — ref sinkron agar
-    // klik kedua sebelum render ulang pun tertahan.
-    if (strategiBerjalanRef.current) return;
-    strategiBerjalanRef.current = true;
-    setIsUpdatingStrategy(true);
     const provId = selectedProvider.id;
+    const sesiAsalStrategi = identitasSesiKini();
+    // Ronde 8 temuan 8: kunci registry per penyedia+sesi
+    // (bukan strategi tujuan) — klik kedua sebelum render
+    // ulang maupun sesudah pindah tab kembali tertahan
+    // sampai PUT pertama selesai; penyedia lain bebas.
+    const kunciStrategi = kunciPendingOperasi(
+      'simpanStrategiKredensial',
+      sesiAsalStrategi,
+      provId,
+    );
+    if (!refreshingOAuth.mulai(kunciStrategi)) return;
+    setIsUpdatingStrategy(true);
     try {
-      await api.providers.setCredentialStrategy(provId, newStrategy);
-      // Sapuan review 6446646794: sidik strategi baru dicatat +
-      // hasil uji strategi lama diinvalidasi seketika (lihat
-      // onSidikKonfigurasiBerubah), sebelum muat ulang apa pun.
-      onSidikKonfigurasiBerubah?.(provId, {
-        credential_strategy: newStrategy,
-      });
+      try {
+        await api.providers.setCredentialStrategy(provId, newStrategy);
+        // Ronde 8 temuan 1 (sapuan): strategi terkonfirmasi
+        // diterbitkan ke penerima halaman aktif sesi asal
+        // sebelum kunci dilepas, sebelum muat ulang apa pun.
+        umumkanKonfigurasiAktif(sesiAsalStrategi, provId, {
+          credential_strategy: newStrategy,
+        });
+      } finally {
+        refreshingOAuth.selesai(kunciStrategi);
+      }
       toast.success(t('penyedia.strategiDiubahPesan', { strategi: newStrategy === 'round_robin' ? t('penyedia.roundRobinBebanSeimbang') : t('penyedia.priorityFailoverUtamaCadangan') }), t('penyedia.strategiDiubah'));
       onUpdateProvider?.(provId, { credential_strategy: newStrategy });
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalPerbaruiStrategi', { pesan: errMsg }));
+      // Sapuan ronde 8 temuan 7: galat transport strategi
+      // menginvalidasi hasil uji di halaman aktif sesi
+      // asal juga, bukan hanya instance lama ini.
+      umumkanGalatKonfigurasi(sesiAsalStrategi, provId);
       // Sapuan review 6447791558: PUT gagal bisa terapan di
       // server — invalidasi hasil uji strategi lama + muat
       // ulang daftar membaca strategi sebenarnya (efek sidik
@@ -2113,7 +2145,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await onMutasiKredensial?.(provId);
       onUpdateProvider?.(provId, {});
     } finally {
-      strategiBerjalanRef.current = false;
       setIsUpdatingStrategy(false);
     }
   };
@@ -2709,40 +2740,48 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     }
     setGalatSecret(false);
 
-    // Ronde 7 temuan 6: dedup POST tambah kredensial
-    // di registry modul per penyedia+sesi (tanpa
-    // secret/token/URL proksi di kunci) — Batal +
-    // buka lagi mereset indikator form baru, POST
-    // kedua ke penyedia yang sama tidak diterbitkan
-    // selagi POST pertama berjalan.
-    const kunciTambahKredensial = kunciPendingOperasi(
-      'tambahKredensial',
-      identitasSesiKini(),
-      selectedProvider.id,
-    );
-    if (!refreshingOAuth.mulai(kunciTambahKredensial)) return;
     setIsSavingKey(true);
     const generasiSimpan = generasiInlineRef.current;
     const provId = selectedProvider.id;
     const sesiAsal = identitasSesiKini();
     try {
-      try {
-      if (isAntigravity) {
-        const oauthRes = await api.providers.oauthExchange(provId, {
-          code: keySecret,
-          egress_pool_id: inlineEgressPoolId || undefined,
-        });
-        toast.success(t('penyedia.akunGoogleDihubungkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDihubungkan'));
-      } else {
-        await api.credentials.create(provId, {
-          label: keyLabel,
-          api_key: keySecret,
-          egress_pool_id: inlineEgressPoolId || undefined,
-        });
-        toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
-      }
-      } finally {
-        refreshingOAuth.selesai(kunciTambahKredensial);
+      // Ronde 7 temuan 6 + ronde 8 temuan 5/10: dedup POST
+      // tambah kredensial lewat helper bersama ketiga
+      // pintu (registry modul per penyedia+sesi, tanpa
+      // secret/token/URL proksi di kunci, kunci hanya
+      // selama POST) — Batal + buka lagi mereset indikator
+      // form baru, POST kedua ke penyedia yang sama tidak
+      // diterbitkan selagi POST pertama berjalan, dan
+      // penolakannya dijelaskan, bukan senyap.
+      const hasilTambah = await tambahKredensialTerjaga(
+        provId,
+        sesiAsal,
+        async () => {
+          if (isAntigravity) {
+            const oauthRes = await api.providers.oauthExchange(provId, {
+              code: keySecret,
+              egress_pool_id: inlineEgressPoolId || undefined,
+            });
+            toast.success(t('penyedia.akunGoogleDihubungkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDihubungkan'));
+          } else {
+            await api.credentials.create(provId, {
+              label: keyLabel,
+              api_key: keySecret,
+              egress_pool_id: inlineEgressPoolId || undefined,
+            });
+            toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
+          }
+        },
+      );
+      if (!hasilTambah.dijalankan) {
+        // Draf penerus tetap utuh + bisa disunting; simpan
+        // kembali aktif sesudah POST pertama selesai.
+        if (toast.info) {
+          toast.info(t('penyedia.kredensialSedangDisimpan'));
+        } else {
+          toast.error(t('penyedia.kredensialSedangDisimpan'));
+        }
+        return;
       }
       if (generasiInlineRef.current === generasiSimpan) {
         resetInlineForm();
@@ -2827,7 +2866,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <button
               type="button"
               aria-pressed={currentStrategy === 'round_robin'}
-              disabled={isUpdatingStrategy || deletingProviderIds.has(selectedProvider.id)}
+              disabled={isUpdatingStrategy || strategiBerjalanRegistry || deletingProviderIds.has(selectedProvider.id)}
               onClick={() => handleStrategyChange('round_robin')}
               className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-label font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'round_robin'
@@ -2841,7 +2880,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <button
               type="button"
               aria-pressed={currentStrategy === 'priority'}
-              disabled={isUpdatingStrategy || deletingProviderIds.has(selectedProvider.id)}
+              disabled={isUpdatingStrategy || strategiBerjalanRegistry || deletingProviderIds.has(selectedProvider.id)}
               onClick={() => handleStrategyChange('priority')}
               className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-label font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'priority'
@@ -2890,6 +2929,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           egressPools={egressPools}
           resetInlineForm={resetInlineForm}
           isSavingKey={isSavingKey}
+          submitTertahan={tambahKredensialTertahan && !isSavingKey}
         />
       )}
 

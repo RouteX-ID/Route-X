@@ -294,7 +294,7 @@ describe('B-1065: klik nama penyedia di RuleProvidersDrawer mengalihkan checkbox
           rule={RULE}
           models={[]}
           providers={[buatProvider('prov-1', 'OpenAI'), buatProvider('prov-2', 'Anthropic')]}
-          onSuccess={vi.fn()}
+          onReconcile={vi.fn()}
         />
       </ToastProvider>,
     );

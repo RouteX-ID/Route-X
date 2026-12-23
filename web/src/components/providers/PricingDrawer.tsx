@@ -108,6 +108,13 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   const [riwayat, setRiwayat] = useState<Price[]>([]);
   const [acuan, setAcuan] = useState<ReferencePrice | null>(null);
   const [memuat, setMemuat] = useState(false);
+  // Ronde 8 temuan 4: status penyegaran data server
+  // terpisah dari status formulir — muat ulang sesudah
+  // simpan (atau buka ulang pemetaan sama) mempertahankan
+  // formulir + fokus + draf penerus, tetapi panel tidak
+  // menyatakan harga lama/tanpa-biaya sebagai harga
+  // efektif kini selagi GET konfirmasi tertahan.
+  const [memuatRiwayat, setMemuatRiwayat] = useState(false);
   // Galat disimpan sebagai kunci kamus (fallback klien) atau teks
   // mentah server — dirakit saat render agar ikut saklar bahasa.
   const [galat, setGalat] = useState<{ kunci: KunciBahasa } | { teks: string } | null>(null);
@@ -233,6 +240,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   const muat = useCallback(async () => {
     if (!mappingId) return;
     const reqId = ++muatReqRef.current;
+    setMemuatRiwayat(true);
     if (pernahMuatRef.current !== mappingId) setMemuat(true);
     setGalat(null);
     try {
@@ -249,7 +257,10 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       const pesanGalat = getErrorMessage(err, '');
       setGalat(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalMuatHarga' });
     } finally {
-      if (muatReqRef.current === reqId) setMemuat(false);
+      if (muatReqRef.current === reqId) {
+        setMemuat(false);
+        setMemuatRiwayat(false);
+      }
     }
   }, [mappingId]);
 
@@ -287,7 +298,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   const efektif = hargaEfektifSekarang(riwayat);
 
   const pakaiAcuan = () => {
-    if (!acuan?.available) return;
+    if (!acuan?.available || memuatRiwayat) return;
     setInput(acuan.input_per_1m_usd ?? '');
     setOutput(acuan.output_per_1m_usd ?? '');
     setCached(acuan.cached_input_per_1m_usd ?? '');
@@ -412,7 +423,11 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
           {/* Harga efektif — satu-satunya yang menagih request. */}
           <section aria-label={t('penyedia.hargaEfektifAria')}>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{t('penyedia.hargaEfektifJudul')}</h3>
-            {efektif ? (
+            {memuatRiwayat ? (
+              <p role="status" className="text-xs text-text-secondary mt-1.5">
+                {t('penyedia.memuatHarga')}
+              </p>
+            ) : efektif ? (
               <div className="mt-1.5">
                 <BarisHarga label={t('penyedia.labelInput')} nilai={efektif.input_per_1m_usd} />
                 <BarisHarga label={t('penyedia.labelOutput')} nilai={efektif.output_per_1m_usd} />
@@ -433,7 +448,11 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
           {/* Harga acuan katalog — tawaran awal, BUKAN harga efektif. */}
           <section aria-label={t('penyedia.hargaAcuan')}>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{t('penyedia.hargaAcuan')}</h3>
-            {acuan?.available ? (
+            {memuatRiwayat ? (
+              <p role="status" className="text-xs text-text-secondary mt-1.5">
+                {t('penyedia.memuatHarga')}
+              </p>
+            ) : acuan?.available ? (
               <div className="mt-1.5">
                 <BarisHarga label={t('penyedia.labelInput')} nilai={acuan.input_per_1m_usd} />
                 <BarisHarga label={t('penyedia.labelOutput')} nilai={acuan.output_per_1m_usd} />
@@ -442,7 +461,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   {t('penyedia.sumberAcuan', { sumber: acuan.source || '—', tanggal: acuan.fetched_on || '—' })}
                 </p>
                 <div className="mt-2">
-                  <Button variant="secondary" size="sm" onClick={pakaiAcuan} disabled={menyimpan}>
+                  <Button variant="secondary" size="sm" onClick={pakaiAcuan} disabled={menyimpan || memuatRiwayat}>
                     {t('penyedia.pakaiHargaAcuan')}
                   </Button>
                 </div>
@@ -538,7 +557,11 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
           {/* Riwayat harga dari endpoint history. */}
           <section aria-label={t('penyedia.riwayatHarga')}>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{t('penyedia.riwayatHarga')}</h3>
-            {riwayat.length > 0 ? (
+            {memuatRiwayat ? (
+              <p role="status" className="text-xs text-text-secondary mt-1.5">
+                {t('penyedia.memuatHarga')}
+              </p>
+            ) : riwayat.length > 0 ? (
               <ul className="mt-1.5 divide-y divide-border">
                 {riwayat.map((p) => (
                   <li key={p.id} className="py-2">

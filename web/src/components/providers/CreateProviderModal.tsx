@@ -121,6 +121,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     effectiveApiKey,
     sumberGagalModal,
     targetAtauPoolSedangDihapus,
+    submitTertahan,
     handleSubmit,
   } = useSubmitProviderBaru({
     isOpen,
@@ -234,6 +235,15 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       maxWidth="xl"
       footer={
         <>
+          {submitTertahan && (
+            <p role="status" className="text-label text-text-muted mr-auto">
+              {t(
+                isAddToPoolMode
+                  ? 'penyedia.kredensialSedangDisimpan'
+                  : 'penyedia.operasiSedangBerjalan',
+              )}
+            </p>
+          )}
           <Button variant="ghost" onClick={handleClose} disabled={isSaving} className="min-h-[44px] sm:min-h-[38px]">
             {t('penyedia.batal')}
           </Button>
@@ -242,7 +252,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             variant="primary"
             form="create-provider-form"
             isLoading={isSaving}
-            disabled={sumberGagalModal != null || targetAtauPoolSedangDihapus}
+            disabled={sumberGagalModal != null || targetAtauPoolSedangDihapus || submitTertahan}
             icon={isAddToPoolMode ? <Plus className="w-4 h-4" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
             title={isAddToPoolMode ? t('penyedia.tambahAkunPoolTitle') : t('penyedia.simpanPenyediaTitle')}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"

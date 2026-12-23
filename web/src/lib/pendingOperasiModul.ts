@@ -69,7 +69,14 @@ export type JenisPendingOperasi =
   | 'buatAturan'
   | 'sebarkanPoolEgress'
   | 'buatPenyediaWisaya'
-  | 'simpanPresetEgress';
+  | 'simpanPresetEgress'
+  // Ronde 8 temuan 8: perubahan strategi kredensial
+  // dikunci per penyedia+sesi di registry modul —
+  // pindah tab meng-unmount CredentialsTab dan ref
+  // lokalnya hilang, sehingga PUT strategi kedua atas
+  // field yang sama lolos selagi PUT pertama berjalan
+  // dan penyelesaian terbalik menimpa pilihan terakhir.
+  | 'simpanStrategiKredensial';
 
 const kunciBerjalan = new Set<string>();
 let snapshotBerjalan: ReadonlySet<string> = new Set();
@@ -180,6 +187,34 @@ export async function sinkronModelTerjaga<T>(
   if (!mulaiPendingOperasi(k)) return null;
   try {
     return await panggil();
+  } finally {
+    selesaiPendingOperasi(k);
+  }
+}
+
+// Review Blacksmith PR h-black01#1 ronde 8 temuan 5:
+// POST tambah kredensial punya tiga pintu — form inline
+// CredentialsTab, wisaya add_to_pool, dan wisaya
+// create_new (penyedia baru yang sudah muncul di daftar
+// selagi POST kredensial pertamanya tertahan bisa
+// ditambah akun lagi dari pintu lain). Helper bersama
+// ini satu-satunya pintu: kunci tambahKredensial yang
+// sama per sesi asal + penyedia (tanpa secret/token/URL
+// di kunci), dilepas tepat sekali di finally POST-nya
+// sendiri — kunci TIDAK ditahan selama sinkronisasi/
+// loadData sesudahnya (temuan 10), dan hasil eksplisit
+// membedakan operasi yang ditolak dedup dari POST
+// sukses tanpa body agar pemanggil memperingatkan
+// kredensialnya belum tersimpan, bukan mengaku sukses.
+export async function tambahKredensialTerjaga<T>(
+  providerId: string,
+  sesiAsal: string | null,
+  panggil: () => Promise<T>,
+): Promise<{ dijalankan: true; hasil: T } | { dijalankan: false }> {
+  const k = kunciPendingOperasi('tambahKredensial', sesiAsal, providerId);
+  if (!mulaiPendingOperasi(k)) return { dijalankan: false };
+  try {
+    return { dijalankan: true, hasil: await panggil() };
   } finally {
     selesaiPendingOperasi(k);
   }

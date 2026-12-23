@@ -150,7 +150,7 @@ describe('B-1053 — CreateRuleDrawer', () => {
   it('nama diisi lalu Batal: konfirmasi buang dipicu, tidak ditutup saat ditolak', async () => {
     const onClose = vi.fn();
     render(
-      <CreateRuleDrawer isOpen onClose={onClose} models={[]} providers={[]} onSuccess={vi.fn()} />,
+      <CreateRuleDrawer isOpen onClose={onClose} models={[]} providers={[]} onReconcile={vi.fn()} />,
     );
     fireEvent.change(document.getElementById('create-rule-nama') as HTMLInputElement, {
       target: { value: 'aturan-baru' },
@@ -165,7 +165,7 @@ describe('B-1053 — CreateRuleDrawer', () => {
   it('form bersih: Batal menutup langsung tanpa konfirmasi', () => {
     const onClose = vi.fn();
     render(
-      <CreateRuleDrawer isOpen onClose={onClose} models={[]} providers={[]} onSuccess={vi.fn()} />,
+      <CreateRuleDrawer isOpen onClose={onClose} models={[]} providers={[]} onReconcile={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /^Batal$/ }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -183,7 +183,7 @@ describe('B-1053 — EditRuleDrawer', () => {
         rule={RULE}
         models={[]}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     fireEvent.change(document.getElementById('edit-rule-nama') as HTMLInputElement, {

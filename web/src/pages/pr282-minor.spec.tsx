@@ -3928,7 +3928,7 @@ describe('PR #282 review 6451829319 — galat kuota tidak awet melewati buka ula
       onClose: vi.fn(),
       models: [] as Model[],
       providers: [] as Provider[],
-      onSuccess: vi.fn(),
+      onReconcile: vi.fn(),
     };
     const { rerender } = render(<CreateRuleDrawer isOpen {...props} />);
     fireEvent.click(screen.getByRole('button', { name: /Buat Aturan|Simpan/ }));
@@ -3963,7 +3963,7 @@ describe('PR #282 review 6451829319 — galat kuota tidak awet melewati buka ula
       rule,
       models: [] as Model[],
       providers: [] as Provider[],
-      onSuccess: vi.fn(),
+      onReconcile: vi.fn(),
     };
     const { rerender } = render(<EditRuleDrawer isOpen {...props} />);
     fireEvent.click(
@@ -9584,5 +9584,364 @@ describe('Blacksmith PR h-black01#1 ronde 7 — antrean egress vs DELETE selesai
     await act(async () => {
       penahan[0]({});
     });
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 1+8 (halaman Penyedia).
+describe('Blacksmith PR h-black01#1 ronde 8 — penerima konfigurasi remount + kunci strategi', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockUpdateProvider.mockResolvedValue({});
+    mockSetCredentialStrategy.mockResolvedValue({});
+  });
+
+  const bukaPengaturanAlpha = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Buka pengaturan penyedia Provider Alpha',
+      }),
+    );
+    return screen.findByLabelText('URL Dasar Endpoint');
+  };
+
+  it('temuan 1: remount halaman selagi PUT tertahan — PUT selesai mengisi URL B ke formulir baru; simpan nama tidak mengembalikan URL A', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    const pertama = render(halaman);
+    const inputUrl = await bukaPengaturanAlpha();
+    let selesaikanPut!: (v: Record<string, never>) => void;
+    mockUpdateProvider.mockImplementationOnce(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPut = res;
+        }),
+    );
+    fireEvent.change(inputUrl, {
+      target: { value: 'https://api-baru-r8.example.com/v2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Konfigurasi' }));
+    expect(mockUpdateProvider).toHaveBeenCalledTimes(1);
+    // GET konfirmasi sesudah PUT selesai ditahan; halaman
+    // di-remount dengan QueryClient yang sama (cache lama).
+    let selesaikanDaftar!: (v: { items: Provider[] }) => void;
+    mockListAll.mockImplementation(
+      () =>
+        new Promise<{ items: Provider[] }>((res) => {
+          selesaikanDaftar = res;
+        }),
+    );
+    pertama.unmount();
+    render(halaman);
+    const inputUrlBaru = await bukaPengaturanAlpha();
+    // Formulir baru mulai dari cache lama, operator edit nama saja.
+    fireEvent.change(await screen.findByLabelText('Nama Tampilan'), {
+      target: { value: 'Provider Alpha R8' },
+    });
+    await act(async () => {
+      selesaikanPut({});
+    });
+    // Penerima halaman aktif menerima field terkonfirmasi
+    // sebelum GET konfirmasi selesai: URL B terisi.
+    await vi.waitFor(() =>
+      expect(
+        (screen.getByLabelText('URL Dasar Endpoint') as HTMLInputElement)
+          .value,
+      ).toBe('https://api-baru-r8.example.com/v2'),
+    );
+    expect(inputUrlBaru).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Konfigurasi' }));
+    await act(async () => {});
+    expect(mockUpdateProvider).toHaveBeenCalledTimes(2);
+    expect(mockUpdateProvider).toHaveBeenLastCalledWith(
+      'prov-a',
+      expect.objectContaining({
+        display_name: 'Provider Alpha R8',
+        base_url: 'https://api-baru-r8.example.com/v2',
+      }),
+    );
+    await act(async () => {
+      selesaikanDaftar({
+        items: [
+          {
+            ...PROV_A,
+            display_name: 'Provider Alpha R8',
+            base_url: 'https://api-baru-r8.example.com/v2',
+          },
+          PROV_B,
+        ],
+      });
+    });
+  });
+
+  it('temuan 8: PUT strategi tertahan, pindah tab dan kembali — Round Robin tidak menerbitkan PUT kedua; penyedia B bebas', async () => {
+    let selesaikanStrategi!: (v: Record<string, never>) => void;
+    mockSetCredentialStrategy.mockImplementationOnce(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanStrategi = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Priority Failover/ }),
+    );
+    expect(mockSetCredentialStrategy).toHaveBeenCalledTimes(1);
+    expect(mockSetCredentialStrategy).toHaveBeenCalledWith(
+      'prov-a',
+      'priority',
+    );
+    // Pindah tab (CredentialsTab dilepas) lalu kembali.
+    fireEvent.click(await screen.findByRole('tab', { name: /Model/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    const roundRobin = await screen.findByRole('button', {
+      name: /Round Robin/,
+    });
+    expect(roundRobin).toBeDisabled();
+    fireEvent.click(roundRobin);
+    expect(mockSetCredentialStrategy).toHaveBeenCalledTimes(1);
+    // Sesudah PUT selesai pilihan berikutnya tersedia lagi.
+    await act(async () => {
+      selesaikanStrategi({});
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Round Robin/ }),
+      ).not.toBeDisabled(),
+    );
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 6+10+12.
+describe('Blacksmith PR h-black01#1 ronde 8 — wisaya lama segarkan rincian, dedup inline dijelaskan, DELETE aturan satu rekonsiliasi', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockSyncModels.mockResolvedValue({ count: 0 });
+    mockCredentialsCreate.mockResolvedValue({});
+  });
+
+  it('temuan 6: tambah akun wisaya selesai sesudah remount — baris akun baru muncul di drawer aktif tanpa tutup-buka', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    let akunTersimpan = false;
+    mockCredentialsList.mockImplementation(async () => ({
+      items: akunTersimpan
+        ? [
+            {
+              id: 'cred-r8',
+              label: 'Kunci Wisaya R8',
+              enabled: true,
+            } as unknown as Credential,
+          ]
+        : [],
+    }));
+    let selesaikanPost!: (v: Record<string, never>) => void;
+    mockCredentialsCreate.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPost = (v) => {
+            akunTersimpan = true;
+            res(v);
+          };
+        }),
+    );
+    const pertama = render(halaman);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Tambah kunci API untuk Provider Alpha',
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-wisaya-r8' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await vi.waitFor(() =>
+      expect(mockCredentialsCreate).toHaveBeenCalledTimes(1),
+    );
+    // Remount halaman; drawer target dibuka, rincian lama
+    // (tanpa akun baru) selesai dimuat lebih dulu.
+    pertama.unmount();
+    render(halaman);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    await act(async () => {});
+    expect(screen.queryByText('Kunci Wisaya R8')).toBeNull();
+    await act(async () => {
+      selesaikanPost({});
+    });
+    expect(await screen.findByText('Kunci Wisaya R8')).toBeInTheDocument();
+  });
+
+  it('temuan 10: inline label berbeda selagi POST pertama berjalan — alasan tampil, simpan nonaktif, draf bisa disunting, aktif lagi sesudah selesai', async () => {
+    const penahan: Array<(v: Record<string, never>) => void> = [];
+    const create = vi.fn(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          penahan.push(res);
+        }),
+    );
+    const apiStub = {
+      auth: { me: vi.fn(async () => ({})) },
+      credentials: {
+        create,
+        setEgressPool: vi.fn(async () => ({})),
+      },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({}) as KuotaSesi),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+    };
+    render(
+      <CredentialsTab
+        selectedProvider={PROV_A}
+        credentials={[]}
+        oauthSessions={[]}
+        egressPools={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub as unknown as typeof ApiClient}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    const bukaForm = async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Tambah Kunci/ }),
+      );
+    };
+    await bukaForm();
+    fireEvent.change(screen.getByLabelText(/Label Kredensial/), {
+      target: { value: 'Kunci Satu R8' },
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-satu-r8' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Simpan Kredensial|Tambah Kredensial$/ }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    await bukaForm();
+    fireEvent.change(screen.getByLabelText(/Label Kredensial/), {
+      target: { value: 'Kunci Dua R8' },
+    });
+    const fieldSecret = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(fieldSecret, { target: { value: 'sk-dua-r8' } });
+    expect(
+      await screen.findByText(/Penyimpanan kredensial sebelumnya/),
+    ).toBeInTheDocument();
+    const tombolSimpan = screen.getByRole('button', {
+      name: /Simpan Kredensial|Tambah Kredensial$/,
+    });
+    expect(tombolSimpan).toBeDisabled();
+    expect(fieldSecret).not.toBeDisabled();
+    fireEvent.change(fieldSecret, { target: { value: 'sk-dua-r8-edit' } });
+    expect(fieldSecret).toHaveValue('sk-dua-r8-edit');
+    await act(async () => {
+      penahan[0]({});
+    });
+    await vi.waitFor(() => expect(tombolSimpan).not.toBeDisabled());
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('temuan 12: DELETE aturan selesai sesudah remount — tepat satu batch rekonsiliasi per sumber', async () => {
+    const aturan = {
+      id: 'r-r8',
+      name: 'Aturan R8',
+      description: '',
+      priority: 100,
+      strategy: 'priority',
+      max_attempts: 3,
+      backoff_ms: 200,
+      failure_threshold: 5,
+      open_duration_ms: 30000,
+      half_open_probes: 2,
+      enabled: true,
+      match_model_id: '',
+      match_capabilities: [],
+      providers: [],
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as RoutingRule;
+    let terhapus = false;
+    mockRoutingListAll.mockImplementation(async () => ({
+      items: terhapus ? [] : [aturan],
+    }));
+    let selesaikanDelete!: () => void;
+    mockRoutingDelete.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanDelete = () => {
+            terhapus = true;
+            res({});
+          };
+        }),
+    );
+    const pertama = render(bungkus(<RoutingRules />));
+    expect(await screen.findByText('Aturan R8')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hapus aturan Aturan R8' }),
+      );
+    });
+    expect(mockRoutingDelete).toHaveBeenCalledWith('r-r8');
+    pertama.unmount();
+    render(bungkus(<RoutingRules />));
+    expect(await screen.findByText('Aturan R8')).toBeInTheDocument();
+    await act(async () => {});
+    const awal = {
+      aturan: mockRoutingListAll.mock.calls.length,
+      model: mockModelsListAll.mock.calls.length,
+      penyedia: mockListAll.mock.calls.length,
+    };
+    await act(async () => {
+      selesaikanDelete();
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByText('Aturan R8')).toBeNull(),
+    );
+    await act(async () => {});
+    expect(mockRoutingListAll.mock.calls.length - awal.aturan).toBe(1);
+    expect(mockModelsListAll.mock.calls.length - awal.model).toBe(1);
+    expect(mockListAll.mock.calls.length - awal.penyedia).toBe(1);
   });
 });

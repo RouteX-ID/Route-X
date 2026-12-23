@@ -44,7 +44,7 @@ export interface CreateRuleDrawerProps {
   onClose: () => void;
   models: Model[];
   providers: Provider[];
-  onSuccess: (sesiAsal?: string | null) => void;
+  onReconcile: (sesiAsal?: string | null) => void;
   // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
   // induk — daftar kosong di drawer berarti belum terukur.
   sumberGagal?: string | null;
@@ -84,7 +84,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
   onClose,
   models,
   providers,
-  onSuccess,
+  onReconcile,
   sumberGagal,
   sumberBasi,
   sumberKosong,
@@ -377,26 +377,38 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
         JSON.stringify(payload),
       );
       if (!pendingBuat.mulai(kunciBuat)) {
+        // Ronde 8 temuan 10 (sapuan): submit identik yang
+        // ditolak dedup dijelaskan, bukan senyap.
+        toast.warn(t('perutean.aturanSedangDibuat'));
         setIsSubmitting(false);
         return;
       }
       try {
         await api.routing.create(payload);
+        toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
+        // Ronde 6 temuan 4: seluruh perubahan lokal form
+        // masuk penjaga generasi — penyelesaian buat lama
+        // tidak mengosongkan draf drawer berikutnya.
+        if (generasiLapisan.masihAktif(generasi)) {
+          resetForm();
+          onClose();
+        }
+      } catch (err: unknown) {
+        toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
       } finally {
         pendingBuat.selesai(kunciBuat);
-      }
-      toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
-      onSuccess(sesiAsalBuat);
-      // Ronde 6 temuan 4: seluruh perubahan lokal form
-      // masuk penjaga generasi — penyelesaian buat lama
-      // tidak mengosongkan draf drawer berikutnya.
-      if (generasiLapisan.masihAktif(generasi)) {
-        resetForm();
-        onClose();
+        // Ronde 8 temuan 7: permintaan tulis yang sudah
+        // diterbitkan merekonsiliasi tepat sekali, sukses
+        // maupun galat transport ambigu (aturan bisa sudah
+        // terapan di server) — daftar + simulasi halaman
+        // aktif disegarkan lewat penerima sesi asal.
+        onReconcile(sesiAsalBuat);
+        if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
       }
     } catch (err: unknown) {
+      // Galat validasi lokal sebelum permintaan diterbitkan:
+      // tidak ada rekonsiliasi.
       toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
-    } finally {
       if (generasiLapisan.masihAktif(generasi)) setIsSubmitting(false);
     }
   };

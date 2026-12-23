@@ -305,10 +305,14 @@ export const RoutingRules: React.FC = () => {
       selectedRuleRef.current?.id === ruleId ? false : prev,
     );
     if (pengumumanSendiriRef.current.delete(ruleId)) return;
-    resetSimulasi();
+    // Ronde 8 temuan 12: reset simulasi + muat ulang adalah
+    // milik tunggal tanganiMutasiAturan handler DELETE
+    // (yang menjangkau penerima halaman hasil remount);
+    // listener ini hanya menutup drawer, membatasi versi
+    // bacaan, dan menyaring kartu — tidak merekonsiliasi
+    // kedua kalinya.
     versiDataTampilRef.current.rules = loadSeqRef.current;
     setRules((prev) => prev.filter((r) => r.id !== ruleId));
-    void loadRules();
   });
 
   // Review Blacksmith PR h-black01#1 ronde 5 temuan 1:
@@ -456,9 +460,11 @@ export const RoutingRules: React.FC = () => {
     }
   };
 
-  // Review 6446646794: onSuccess drawer buat/edit/provider —
-  // drawer memanggilnya segera sesudah mutasi API berhasil,
-  // jadi reset simulasi di sini mendahului loadRules.
+  // Review 6446646794 + ronde 8 temuan 7: onReconcile drawer
+  // buat/edit/provider dipanggil tepat sekali sesudah
+  // permintaan tulis diterbitkan (sukses maupun galat
+  // ambigu), jadi reset simulasi di sini mendahului
+  // loadRules yang membaca keadaan sebenarnya.
   // tanganiMutasiAturan didefinisikan di atas
   // handleToggle (penerima mutasi halaman).
 
@@ -704,7 +710,7 @@ export const RoutingRules: React.FC = () => {
         onClose={() => setIsCreateOpen(false)}
         models={models}
         providers={providers}
-        onSuccess={tanganiMutasiAturan}
+        onReconcile={tanganiMutasiAturan}
         sumberGagal={sumberGagal}
         sumberBasi={sumberBasi}
         sumberKosong={sumberKosong}
@@ -720,7 +726,7 @@ export const RoutingRules: React.FC = () => {
         rule={editingRule}
         models={models}
         providers={providers}
-        onSuccess={tanganiMutasiAturan}
+        onReconcile={tanganiMutasiAturan}
         sumberGagal={sumberGagalDrawer}
         sumberBasi={sumberBasi}
         sumberKosong={sumberKosong}
@@ -736,7 +742,7 @@ export const RoutingRules: React.FC = () => {
         rule={selectedRuleForProviders}
         models={models}
         providers={providers}
-        onSuccess={tanganiMutasiAturan}
+        onReconcile={tanganiMutasiAturan}
         sumberGagal={sumberGagalDrawer}
         sumberBasi={sumberBasi}
         sumberKosong={sumberKosong}

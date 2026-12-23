@@ -1444,3 +1444,298 @@ describe('CreateProviderModal — dedup submit, draf beku, sukses parsial (ronde
     });
   });
 });
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 2+5+10 (wisaya).
+describe('CreateProviderModal — cek ulang hapus pool tiap tahap + dedup kredensial (ronde 8)', () => {
+  beforeEach(() => {
+    toastStub.success.mockClear();
+    toastStub.error.mockClear();
+    toastStub.warn.mockClear();
+  });
+
+  const POOL_R8: EgressPool = {
+    id: 'pool-r8', name: 'Pool R8', description: '', kind: 'socks5',
+    enabled: true, weight: 100, region: 'sg', created_at: '2026-01-01T00:00:00Z',
+  };
+
+  const pilihPoolR8 = async () => {
+    fireEvent.click(screen.getByLabelText(/Jalur Keluar \(Proksi Egress\) Opsional/));
+    fireEvent.click(await screen.findByRole('option', { name: /Pool R8 \(SOCKS5\)/ }));
+  };
+
+  it('temuan 2 urutan 1: DELETE pool selesai selagi POST penyedia tertahan — kredensial+sinkron dibatalkan, peringatan parsial', async () => {
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    let selesaikanCreate!: (v: Provider) => void;
+    const api = {
+      providers: {
+        create: vi.fn(
+          () =>
+            new Promise<Provider>((res) => {
+              selesaikanCreate = res;
+            }),
+        ),
+        syncModels: vi.fn(async () => ({ count: 3 })),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      egressPools: [POOL_R8],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-r8-1' },
+    });
+    await pilihPoolR8();
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    expect(api.providers.create).toHaveBeenCalledTimes(1);
+    // DELETE pool selesai + kuncinya lepas selagi POST tertahan.
+    act(() => {
+      umumkanEntitasTerhapus('poolEgress', 'pool-r8', identitasSesiKini());
+    });
+    await act(async () => {
+      selesaikanCreate({
+        id: 'prov-r8-1',
+        name: 'penyedia-r8-1',
+        display_name: 'Penyedia R8',
+      } as unknown as Provider);
+    });
+    expect(api.credentials.create).not.toHaveBeenCalled();
+    expect(api.providers.syncModels).not.toHaveBeenCalled();
+    expect(toastStub.success).not.toHaveBeenCalled();
+    expect(toastStub.warn).toHaveBeenCalled();
+    const pesan = String(toastStub.warn.mock.calls[toastStub.warn.mock.calls.length - 1]?.[0]);
+    expect(pesan).toContain('kredensial tidak disimpan');
+  });
+
+  it('temuan 2 urutan 2: DELETE pool mulai selagi POST kredensial tertahan — sinkron dibatalkan', async () => {
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    let selesaikanKredensial!: (v: Record<string, never>) => void;
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({
+          id: 'prov-r8-2',
+          name: 'penyedia-r8-2',
+          display_name: 'Penyedia R8 Dua',
+        })),
+        syncModels: vi.fn(async () => ({ count: 3 })),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+      credentials: {
+        create: vi.fn(
+          () =>
+            new Promise<Record<string, never>>((res) => {
+              selesaikanKredensial = res;
+            }),
+        ),
+      },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      egressPools: [POOL_R8],
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'kunci-r8-2' },
+    });
+    await pilihPoolR8();
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await waitFor(() => expect(api.credentials.create).toHaveBeenCalledTimes(1));
+    act(() => {
+      umumkanEntitasTerhapus('poolEgress', 'pool-r8', identitasSesiKini());
+    });
+    await act(async () => {
+      selesaikanKredensial({});
+    });
+    expect(api.providers.syncModels).not.toHaveBeenCalled();
+    expect(toastStub.warn).toHaveBeenCalled();
+    const pesan = String(toastStub.warn.mock.calls[toastStub.warn.mock.calls.length - 1]?.[0]);
+    expect(pesan).toContain('sinkronisasi model dibatalkan');
+  });
+
+  it('temuan 5: POST kredensial pintu lain berjalan untuk penyedia baru — create_new tidak menerbitkan POST kedua, sinkron tak diklaim', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'tambahKredensial',
+      identitasSesiKini(),
+      'prov-r8-3',
+    );
+    act(() => {
+      result.current.mulai(kunci);
+    });
+    try {
+      const api = {
+        providers: {
+          create: vi.fn(async () => ({
+            id: 'prov-r8-3',
+            name: 'penyedia-r8-3',
+            display_name: 'Penyedia R8 Tiga',
+          })),
+          syncModels: vi.fn(async () => ({ count: 3 })),
+          oauthExchange: vi.fn(async () => ({})),
+        },
+        credentials: { create: vi.fn(async () => ({})) },
+      };
+      renderModal({
+        selectedPreset: KNOWN_PROVIDERS[0],
+        api: api as unknown as typeof ApiClient,
+      });
+      fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+        target: { value: 'kunci-r8-3' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+      await waitFor(() => expect(toastStub.warn).toHaveBeenCalled());
+      expect(api.credentials.create).not.toHaveBeenCalled();
+      expect(api.providers.syncModels).not.toHaveBeenCalled();
+      const pesan = String(toastStub.warn.mock.calls[toastStub.warn.mock.calls.length - 1]?.[0]);
+      expect(pesan).toContain('Penyimpanan kredensial sebelumnya');
+    } finally {
+      act(() => {
+        result.current.selesai(kunci);
+      });
+    }
+  });
+
+  it('temuan 10: add_to_pool tertahan dedup — alasan tampil, submit nonaktif, draf bisa disunting, aktif lagi sesudah POST pertama selesai', async () => {
+    const { kunciPendingOperasi, usePendingOperasiModul } =
+      await import('../../lib/pendingOperasiModul');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { renderHook } = await import('@testing-library/react');
+    const { result } = renderHook(() => usePendingOperasiModul());
+    const kunci = kunciPendingOperasi(
+      'tambahKredensial',
+      identitasSesiKini(),
+      'prov-openai-r8',
+    );
+    act(() => {
+      result.current.mulai(kunci);
+    });
+    try {
+      const existing = {
+        id: 'prov-openai-r8',
+        name: 'openai',
+        display_name: 'OpenAI',
+        kind: 'openai',
+        base_url: 'https://api.openai.com/v1',
+        enabled: true,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      } as unknown as Provider;
+      const api = {
+        providers: {
+          create: vi.fn(async () => ({})),
+          syncModels: vi.fn(async () => ({ count: 0 })),
+          oauthExchange: vi.fn(async () => ({})),
+        },
+        credentials: { create: vi.fn(async () => ({})) },
+      };
+      renderModal({
+        selectedPreset: KNOWN_PROVIDERS[0],
+        providers: [existing],
+        api: api as unknown as typeof ApiClient,
+      });
+      expect(
+        await screen.findByText(/Penyimpanan kredensial sebelumnya/),
+      ).toBeInTheDocument();
+      const tombol = screen.getByRole('button', { name: /Tambahkan ke Pool/ });
+      expect(tombol).toBeDisabled();
+      const token = screen.getByLabelText(/Kunci Rahasia API/);
+      expect(token).not.toBeDisabled();
+      fireEvent.change(token, { target: { value: 'kunci-berbeda-r8' } });
+      expect(token).toHaveValue('kunci-berbeda-r8');
+      act(() => {
+        result.current.selesai(kunci);
+      });
+      await waitFor(() => expect(tombol).not.toBeDisabled());
+    } finally {
+      act(() => {
+        result.current.selesai(kunci);
+      });
+    }
+  });
+});
+
+// Blacksmith PR h-black01#1 ronde 8 temuan 9.
+describe('CreateProviderModal — konfirmasi preset vs target terhapus (ronde 8)', () => {
+  afterEach(() => {
+    mockConfirm.mockReset();
+    mockConfirm.mockResolvedValue(true);
+  });
+
+  it('temuan 9: konfirmasi ganti preset tertahan, DELETE target selesai + daftar tanpa target — persetujuan tidak mengembalikan add_to_pool ke target terhapus', async () => {
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const existing = {
+      id: 'prov-openai-r8',
+      name: 'openai',
+      display_name: 'OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Provider;
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({ id: 'prov-baru-r8' })),
+        syncModels: vi.fn(async () => ({ count: 0 })),
+        oauthExchange: vi.fn(async () => ({})),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    const props = {
+      onClose: vi.fn(),
+      selectedPreset: null,
+      egressPools: [],
+      loadData: vi.fn(async () => undefined),
+      handleOpenDrawer: vi.fn(),
+      toast: toastStub,
+      api: api as unknown as typeof ApiClient,
+    };
+    const { rerender } = render(
+      <CreateProviderModal isOpen providers={[existing]} {...props} />,
+    );
+    // Draf kotor agar ganti preset meminta konfirmasi.
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-draf-r8' },
+    });
+    let setujui!: (v: boolean) => void;
+    mockConfirm.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((res) => {
+          setujui = res;
+        }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Pilih preset OpenAI/ }),
+    );
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+    // DELETE target selesai + daftar terbaru tanpa target
+    // selagi konfirmasi terbuka.
+    act(() => {
+      umumkanEntitasTerhapus(
+        'penyedia',
+        'prov-openai-r8',
+        identitasSesiKini(),
+      );
+    });
+    rerender(<CreateProviderModal isOpen providers={[]} {...props} />);
+    await act(async () => {
+      setujui(true);
+    });
+    // Mode buat baru, bukan tambah akun ke target terhapus.
+    expect(
+      await screen.findByRole('button', { name: /Daftarkan Penyedia/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Tambahkan ke Pool/ }),
+    ).toBeNull();
+  });
+});

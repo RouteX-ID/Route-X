@@ -75,6 +75,24 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     }
   }, [isOpen]);
 
+  // Ronde 8 temuan 10 (sapuan): POST buat identik dari
+  // sesi drawer sebelumnya masih berjalan — Simpan
+  // nonaktif + alasannya tampil; draf tetap bisa
+  // disunting (identitas nonrahasia yang sama dengan
+  // kunci handler).
+  const buatIdentikBerjalan =
+    !isSubmitting &&
+    formData.name.trim() !== '' &&
+    pendingBuat.kunci.has(
+      kunciPendingOperasi(
+        'buatPoolEgress',
+        identitasSesiKini(),
+        formData.name.trim(),
+        formData.kind,
+        formData.region.trim(),
+      ),
+    );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
@@ -103,7 +121,10 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       formData.kind,
       formData.region.trim(),
     );
-    if (!pendingBuat.mulai(kunciBuat)) return;
+    if (!pendingBuat.mulai(kunciBuat)) {
+      toast.warn(t('egress.operasiSedangBerjalan'));
+      return;
+    }
     setIsSubmitting(true);
     const generasi = generasiLapisan.tangkap();
     try {
@@ -160,10 +181,15 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       title={t('egress.tambahPoolJudul')}
       footer={
         <>
+          {buatIdentikBerjalan && (
+            <p role="status" className="text-label text-text-muted mr-auto">
+              {t('egress.operasiSedangBerjalan')}
+            </p>
+          )}
           <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>
             {t('umum.batal')}
           </Button>
-          <Button variant="primary" type="submit" form="create-egress-form" isLoading={isSubmitting}>
+          <Button variant="primary" type="submit" form="create-egress-form" isLoading={isSubmitting} disabled={buatIdentikBerjalan}>
             {t('egress.simpanPool')}
           </Button>
         </>

@@ -15,7 +15,7 @@ import { ProviderBrandIcon } from './ProviderIcons';
 import { ModelsTab } from './ModelsTab';
 import { CredentialsTab, type CredentialsTabProps } from './CredentialsTab';
 import { SettingsTab } from './SettingsTab';
-import type { FieldProviderTermutasi, KeadaanKuotaSesi, ModelTestResult, MuatKuotaBerjalan } from './types';
+import type { KeadaanKuotaSesi, ModelTestResult, MuatKuotaBerjalan } from './types';
 import type { KeadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -92,16 +92,9 @@ export interface DrawerProviderProps {
   // Review 6445528173: mutasi pool kredensial menginvalidasi
   // hasil uji model provider pemrakarsa di halaman.
   onKonfigurasiProviderBerubah: (providerId: string) => void;
-  // Sapuan review 6446646794: mutasi sidik konfigurasi dari tab
-  // (SettingsTab/strategi) dicatat halaman segera sesudah API
-  // berhasil, sebelum muat ulang. Review 6447791558: kontraknya
-  // ID + hanya field termutasi, digabung halaman ke state
-  // terbaru — snapshot objek lama tidak pernah menimpa field
-  // lain yang berubah bersamaan.
-  onSidikKonfigurasiBerubah: (
-    providerId: string,
-    field: FieldProviderTermutasi,
-  ) => void;
+  // Ronde 8 temuan 1: mutasi sidik konfigurasi dari tab
+  // diterbitkan tab itu sendiri ke penerima halaman aktif
+  // lewat registry modul, bukan prop callback instance ini.
   // Review Blacksmith ronde 2 temuan 1: segarkan daftar
   // penyedia saja sesudah penolakan no_changes di
   // SettingsTab (pola refetchProviders halaman).
@@ -168,7 +161,6 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   deletingProviderIds,
   setSettingsKotor,
   onKonfigurasiProviderBerubah,
-  onSidikKonfigurasiBerubah,
   refetchProviders,
 }) => {
   const { t } = useBahasa();
@@ -475,7 +467,6 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   generasiKuotaRef={generasiKuotaRef}
                   epochReloadKuotaRef={epochReloadKuotaRef}
                   kuotaBerjalanRef={kuotaBerjalanRef}
-                  onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
                   onUpdateProvider={(providerId, field) => {
                     // Sapuan review 6444390123 + 6447791558:
                     // penyelesaian ubah strategi provider A yang
@@ -510,15 +501,6 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   api={api}
                   onKotorChange={setSettingsKotor}
                   refetchProviders={refetchProviders}
-                  onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
-                  onGalatMutasiKonfigurasi={(providerId) => {
-                    // Sapuan review 6447791558: simpan yang gagal
-                    // bisa saja terapan di server — invalidasi
-                    // hasil uji provider itu + muat ulang membaca
-                    // konfigurasi sebenarnya.
-                    onKonfigurasiProviderBerubah(providerId);
-                    void loadData();
-                  }}
                 />
               </div>
             )}

@@ -1,0 +1,231 @@
+import { useEffect, useRef } from 'react';
+import {
+  dengarkanPerubahanIdentitasSesi,
+  identitasSesiKini,
+} from './identitasSesi';
+import { versiPermintaanDaftarProviderKini } from './daftarProvider';
+import type { FieldProviderTermutasi } from '../components/providers/types';
+
+// Penerima perubahan konfigurasi penyedia tingkat HALAMAN
+// yang aktif tampil (review Blacksmith PR h-black01#1
+// ronde 8 temuan 1): simpan Pengaturan yang selesai
+// sesudah halaman Penyedia remount penuh dulu hanya
+// memanggil callback instance halaman lama — overlay
+// field + objek terpilih halaman baru tidak menerima
+// URL terkonfirmasi, sehingga formulir baru yang dibuka
+// dari cache lama mengirim kembali URL lama saat operator
+// hanya mengubah nama. Halaman Penyedia mendaftarkan
+// dirinya di sini selama lifecycle-nya, beridentitas
+// sesi; penyelesaian mutasi konfigurasi (simpan form,
+// sakelar system_as_user, strategi kredensial, preset
+// egress) menerbitkan field terkonfirmasinya lewat
+// umumkanKonfigurasiAktif SEBELUM kunci dedupnya dilepas
+// (termasuk jalur no_changes), dan penerima aktif sesi
+// asalnya yang mencatatnya (catatPerubahanKonfigurasi
+// instance itu). Sesi login pengganti tidak pernah
+// menerima penyelesaian sesi lama. Tumpukan per sesi agar
+// instance hasil remount yang terdaftar belakangan yang
+// menang.
+//
+// Overlay field berversi di bawah hidup di tingkat modul
+// (bukan ref instance halaman): bila halaman penerima
+// belum terpasang saat mutasi terkonfirmasi, field-nya
+// tetap tercatat di sini beserta versi permintaan daftar
+// terakhir yang sudah dimulai saat pencatatan — halaman
+// yang terpasang sesudahnya menerapkan overlay itu saat
+// membuka drawer (snapshot kartu pra-mutasi tidak menjadi
+// sumber inisialisasi form) dan efek sidiknya hanya
+// menggugurkan overlay oleh bacaan pasca-mutasi (versi
+// lebih besar dari catatan field), persis kontrak overlay
+// per-instance sebelumnya. Terikat sesi asal: overlay
+// sesi lama tidak diterapkan halaman sesi pengganti.
+export interface PenerimaKonfigurasiPenyedia {
+  // Catat field terkonfirmasi pada halaman penerima
+  // (overlay + sidik + objek terpilih instance itu).
+  // versiMutasi adalah versi permintaan daftar saat
+  // field diterbitkan; penerima tidak menghitung ulang
+  // agar catatan overlay-nya identik dengan yang sudah
+  // disimpan bersama di bawah.
+  catatKonfigurasi: (
+    providerId: string,
+    field: FieldProviderTermutasi,
+    versiMutasi: number,
+  ) => void;
+  // Galat ambigu mutasi konfigurasi (mungkin terapan di
+  // server): halaman penerima menginvalidasi hasil uji
+  // penyedia itu; muat ulang konfigurasi sebenarnya
+  // tetap milik pemanggil (cakupannya per jalur: daftar
+  // penyedia saja untuk preset egress, loadData penuh
+  // untuk form Pengaturan).
+  galatKonfigurasi: (providerId: string) => void;
+}
+
+const penerimaPerSesi = new Map<
+  string,
+  Set<PenerimaKonfigurasiPenyedia>
+>();
+
+const kunciSesi = (sesi: string | null) => JSON.stringify([sesi]);
+
+function daftarkanPenerimaKonfigurasi(
+  sesi: string | null,
+  penerima: PenerimaKonfigurasiPenyedia,
+): () => void {
+  const kunci = kunciSesi(sesi);
+  let tumpukan = penerimaPerSesi.get(kunci);
+  if (!tumpukan) {
+    tumpukan = new Set();
+    penerimaPerSesi.set(kunci, tumpukan);
+  }
+  tumpukan.add(penerima);
+  return () => {
+    tumpukan.delete(penerima);
+    if (tumpukan.size === 0) penerimaPerSesi.delete(kunci);
+  };
+}
+
+function penerimaKonfigurasiAktif(
+  sesi: string | null,
+): PenerimaKonfigurasiPenyedia | null {
+  const tumpukan = penerimaPerSesi.get(kunciSesi(sesi));
+  if (!tumpukan || tumpukan.size === 0) return null;
+  return [...tumpukan][tumpukan.size - 1];
+}
+
+export function usePenerimaKonfigurasiPenyedia(
+  callback: PenerimaKonfigurasiPenyedia,
+): void {
+  const callbackRef = useRef(callback);
+  callbackRef.current = callback;
+  const penerimaRef = useRef<PenerimaKonfigurasiPenyedia | null>(null);
+  if (penerimaRef.current === null) {
+    penerimaRef.current = {
+      catatKonfigurasi: (providerId, field, versiMutasi) =>
+        callbackRef.current.catatKonfigurasi(providerId, field, versiMutasi),
+      galatKonfigurasi: (providerId) =>
+        callbackRef.current.galatKonfigurasi(providerId),
+    };
+  }
+  useEffect(() => {
+    const penerima = penerimaRef.current;
+    if (!penerima) return;
+    let lepas = daftarkanPenerimaKonfigurasi(identitasSesiKini(), penerima);
+    const lepasDengar = dengarkanPerubahanIdentitasSesi((baru) => {
+      lepas();
+      lepas = daftarkanPenerimaKonfigurasi(baru, penerima);
+    });
+    return () => {
+      lepasDengar();
+      lepas();
+    };
+  }, []);
+}
+
+// Overlay field konfigurasi terkonfirmasi yang belum
+// dibaca ulang bacaan pasca-mutasi, per sesi asal +
+// penyedia + field, beserta versi permintaan daftar saat
+// mutasinya dicatat (kedaluwarsa konfirmasinya).
+export interface EntriOverlayKonfigurasi {
+  nilai: FieldProviderTermutasi[keyof FieldProviderTermutasi];
+  versiMutasi: number;
+}
+
+const overlayPerKunci = new Map<
+  string,
+  Partial<Record<keyof FieldProviderTermutasi, EntriOverlayKonfigurasi>>
+>();
+
+const kunciOverlay = (sesi: string | null, providerId: string) =>
+  JSON.stringify([sesi, providerId]);
+
+export function catatOverlayKonfigurasi(
+  sesi: string | null,
+  providerId: string,
+  field: FieldProviderTermutasi,
+  versiMutasi: number,
+): void {
+  const kunci = kunciOverlay(sesi, providerId);
+  const lokal = { ...overlayPerKunci.get(kunci) };
+  for (const k of Object.keys(field) as Array<
+    keyof FieldProviderTermutasi
+  >) {
+    lokal[k] = { nilai: field[k], versiMutasi };
+  }
+  overlayPerKunci.set(kunci, lokal);
+}
+
+export function entriOverlayKonfigurasi(
+  sesi: string | null,
+  providerId: string,
+): Partial<Record<keyof FieldProviderTermutasi, EntriOverlayKonfigurasi>> | undefined {
+  return overlayPerKunci.get(kunciOverlay(sesi, providerId));
+}
+
+// Gabungan field overlay siap tempel ke objek penyedia
+// (pembukaan drawer + perbaikan objek terpilih).
+export function overlayKonfigurasi(
+  sesi: string | null,
+  providerId: string,
+): FieldProviderTermutasi {
+  const gabungan: FieldProviderTermutasi = {};
+  const lokal = entriOverlayKonfigurasi(sesi, providerId);
+  if (lokal) {
+    for (const k of Object.keys(lokal) as Array<
+      keyof FieldProviderTermutasi
+    >) {
+      const entri = lokal[k];
+      if (entri) {
+        (gabungan as Record<string, unknown>)[k] = entri.nilai;
+      }
+    }
+  }
+  return gabungan;
+}
+
+// Bacaan pasca-mutasi menggugurkan overlay field itu:
+// nilai server adalah kenyataan kini.
+export function hapusFieldOverlayKonfigurasi(
+  sesi: string | null,
+  providerId: string,
+  field: keyof FieldProviderTermutasi,
+): void {
+  const kunci = kunciOverlay(sesi, providerId);
+  const lokal = overlayPerKunci.get(kunci);
+  if (!lokal) return;
+  delete lokal[field];
+  if (Object.keys(lokal).length === 0) overlayPerKunci.delete(kunci);
+}
+
+// Terbitkan field konfigurasi yang terkonfirmasi server
+// (sukses PUT maupun no_changes): overlay bersama dicatat
+// lebih dulu (halaman yang belum terpasang tetap
+// menerimanya saat membuka drawer), lalu penerima
+// halaman aktif sesi asal mencatatnya pada instance-nya.
+// Pemanggil wajib menerbitkan SEBELUM melepas kunci
+// dedup mutasinya, agar simpan berikutnya yang dimulai
+// sesudah kunci lepas tidak membaca snapshot lama.
+export function umumkanKonfigurasiAktif(
+  sesiAsal: string | null,
+  providerId: string,
+  field: FieldProviderTermutasi,
+): void {
+  const versiMutasi = versiPermintaanDaftarProviderKini();
+  catatOverlayKonfigurasi(sesiAsal, providerId, field, versiMutasi);
+  penerimaKonfigurasiAktif(sesiAsal)?.catatKonfigurasi(
+    providerId,
+    field,
+    versiMutasi,
+  );
+}
+
+// Galat ambigu mutasi konfigurasi diteruskan ke halaman
+// aktif sesi asal (invalidasi hasil uji di sana);
+// tanpa penerima tidak ada state halaman yang perlu
+// direkonsiliasi — halaman berikutnya membaca server
+// saat terpasang.
+export function umumkanGalatKonfigurasi(
+  sesiAsal: string | null,
+  providerId: string,
+): void {
+  penerimaKonfigurasiAktif(sesiAsal)?.galatKonfigurasi(providerId);
+}

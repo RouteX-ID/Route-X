@@ -373,6 +373,32 @@ export function useDataProviders(opsi: {
     ]);
   };
 
+  // Ronde 8 temuan 6 (sapuan): invalidasi hasil uji
+  // penyelesaian hook instance lama menjangkau halaman
+  // aktif sesi asal lewat penerima, bukan hanya callback
+  // instance pemrakarsa — bukti uji di drawer hasil
+  // remount ikut gugur.
+  const invalidasiKonfigurasiAktif = (
+    providerId: string,
+    sesiAsal: string | null,
+  ) => {
+    opsi.onKonfigurasiProviderBerubah(providerId);
+    penerimaRekonsiliasiAktif(sesiAsal, providerId)?.invalidasiHasilUji(
+      providerId,
+    );
+  };
+  const invalidasiModelAktif = (
+    providerId: string,
+    modelId: string,
+    sesiAsal: string | null,
+  ) => {
+    opsi.onModelDihapus(providerId, modelId);
+    penerimaRekonsiliasiAktif(sesiAsal, providerId)?.invalidasiHasilUjiModel(
+      providerId,
+      modelId,
+    );
+  };
+
   // Sinkronisasi selectedProvider ketika data query diperbarui.
   // Hanya ganti objek bila isinya benar-benar berubah (audit F7): versi
   // lama mengganti identitas objek pada SETIAP refetch, dan effect di
@@ -590,7 +616,7 @@ export function useDataProviders(opsi: {
       // server — hasil uji provider itu diinvalidasi dan daftar
       // + rincian dimuat ulang membaca keadaan sebenarnya.
       // Drawer tidak ditutup: penghapusan belum terkonfirmasi.
-      opsi.onKonfigurasiProviderBerubah(prov.id);
+      invalidasiKonfigurasiAktif(prov.id, sesiAsal);
       await Promise.all([
         loadData(),
         // Sapuan temuan 2: rincian halaman aktif hasil
@@ -635,7 +661,7 @@ export function useDataProviders(opsi: {
     const sesiAsal = identitasSesiKini();
     try {
       await api.credentials.toggle(provId, cred.id, !cred.enabled);
-      opsi.onKonfigurasiProviderBerubah(provId);
+      invalidasiKonfigurasiAktif(provId, sesiAsal);
       toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
       // FE-22 (issue #49): toggle kredensial mengubah hitungan
       // ringkasan pool — loadProviderDetails hanya menyegarkan state
@@ -647,7 +673,7 @@ export function useDataProviders(opsi: {
       // Sapuan review 6447791558: toggle gagal bisa terapan di
       // server — generasi hasil uji + ringkasan + rincian
       // disegarkan membaca pool sebenarnya.
-      opsi.onKonfigurasiProviderBerubah(provId);
+      invalidasiKonfigurasiAktif(provId, sesiAsal);
       await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } finally {
       togglingKey.selesai(cred.id);
@@ -685,7 +711,7 @@ export function useDataProviders(opsi: {
       // kredensial ini yang dispatch sesudah DELETE
       // selesai.
       umumkanEntitasTerhapus('kredensial', cred.id, sesiAsal);
-      opsi.onKonfigurasiProviderBerubah(provId);
+      invalidasiKonfigurasiAktif(provId, sesiAsal);
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
@@ -702,7 +728,7 @@ export function useDataProviders(opsi: {
       toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — invalidasi aman + reload pool sebenarnya.
-      opsi.onKonfigurasiProviderBerubah(provId);
+      invalidasiKonfigurasiAktif(provId, sesiAsal);
       await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } finally {
       deletingCredentialIdRef.current = null;
@@ -739,7 +765,7 @@ export function useDataProviders(opsi: {
       if (!confirmed) return;
 
       await api.providers.deleteModel(provId, modelMapping.id);
-      opsi.onModelDihapus(provId, modelMapping.id);
+      invalidasiModelAktif(provId, modelMapping.id, sesiAsal);
       // Sapuan ronde 3 temuan 4: drawer harga pemetaan
       // ini (pintu katalog / tab Model hasil remount)
       // tidak boleh bertahan sesudah DELETE terkonfirmasi
@@ -762,7 +788,7 @@ export function useDataProviders(opsi: {
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — hasil uji model itu + katalog + rincian
       // disegarkan membaca pemetaan sebenarnya.
-      opsi.onModelDihapus(provId, modelMapping.id);
+      invalidasiModelAktif(provId, modelMapping.id, sesiAsal);
       await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId, sesiAsal);
     } finally {
       deletingModelIdRef.current = null;

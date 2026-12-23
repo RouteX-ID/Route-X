@@ -135,7 +135,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
         onClose={vi.fn()}
         models={[]}
         providers={[]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const pemicu = screen.getByRole('button', { name: /Pengaturan Lanjutan/ });
@@ -156,7 +156,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
         rule={RULE_UJI}
         models={[MODEL_UJI]}
         providers={[PROVIDER_UJI]}
-        onSuccess={vi.fn()}
+        onReconcile={vi.fn()}
       />,
     );
     const pemicu = screen.getByRole('button', { name: /Pengaturan Lanjutan/ });

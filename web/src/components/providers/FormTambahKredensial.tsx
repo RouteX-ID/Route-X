@@ -47,6 +47,12 @@ export interface FormTambahKredensialProps {
   egressPools: EgressPool[];
   resetInlineForm: () => void;
   isSavingKey: boolean;
+  // Ronde 8 temuan 10: POST tambah kredensial penyedia
+  // ini dari pintu lain masih berjalan — submit ditahan
+  // registry dedup; tombol nonaktif + alasannya tampil,
+  // draf form ini tetap bisa disunting (fieldset hanya
+  // beku selama simpan form ini sendiri).
+  submitTertahan?: boolean;
 }
 
 export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
@@ -73,6 +79,7 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
   egressPools,
   resetInlineForm,
   isSavingKey,
+  submitTertahan = false,
 }) => {
   const { t } = useBahasa();
   const idsPoolSedangDihapus = useIdsPoolSedangDihapus();
@@ -321,13 +328,18 @@ export const FormTambahKredensial: React.FC<FormTambahKredensialProps> = ({
         </div>
 
         </fieldset>
+        {submitTertahan && (
+          <p role="status" className="text-label text-text-muted pt-1">
+            {t('penyedia.kredensialSedangDisimpan')}
+          </p>
+        )}
         <div className="flex items-center justify-between pt-1">
           <span className="text-label text-text-muted flex items-center gap-1">
             <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> {t('penyedia.enkripsiAes')}
           </span>
           <div className="flex gap-2">
             <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[30px] text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">{t('penyedia.batal')}</button>
-            <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
+            <button type="submit" disabled={isSavingKey || poolsTerkunci || submitTertahan} className="px-2.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
               {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
               {isAntigravity ? t('penyedia.verifikasiHubungkanAkun') : t('penyedia.simpanKredensial')}
             </button>
