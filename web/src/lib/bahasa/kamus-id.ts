@@ -848,6 +848,8 @@ export const kamusId = {
   'penyedia.metodeAutentikasi': 'Metode Autentikasi',
   'penyedia.kunciApiToken': 'Kunci API & Token',
   'penyedia.tabOauthGoogle': 'Google OAuth / Antigravity',
+  'penyedia.oauthGoogleTidakDidukung': 'Google OAuth hanya untuk penyedia Google (Antigravity/Gemini) — penyedia ini memakai kunci API.',
+  'penyedia.oauthGoogleDitolak': 'Google OAuth tidak tersedia untuk penyedia ini karena akan mengubah jenis dan URL-nya menjadi Gemini. Pakai tab Kunci API & Token.',
   'penyedia.namaAkunLabel': 'Nama Akun / Label Kredensial',
   'penyedia.placeholderAkunKantor': 'mis. Akun Tim Kantor',
   'penyedia.petunjukLabelAkun': 'Beri nama deskriptif untuk membedakan akun ini dalam rotasi pool Route-X. Boleh dikosongkan — nama bawaan akan dipakai otomatis.',

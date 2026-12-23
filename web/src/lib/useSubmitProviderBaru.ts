@@ -2,7 +2,10 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import type { EgressPool, Provider } from '../types';
 import type { api as apiClient } from '../api/client';
-import type { KnownProviderPreset } from '../components/providers/ProviderIcons';
+import {
+  mendukungGoogleOAuth,
+  type KnownProviderPreset,
+} from '../components/providers/ProviderIcons';
 import { matchExistingProvider, slugNamaProvider, galatProviderBaru, galatUrlDasar, pesanHasilSinkron, type GalatProviderBaru } from '../components/providers/providerMatching';
 import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../utils/authExtractor';
 import type { KunciBahasa } from './bahasa/kamus-id';
@@ -27,6 +30,7 @@ import {
   versiEntitasTerhapus,
 } from './entitasTerhapus';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
+import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
 import { umumkanInvalidasiHasilUji } from './penerimaKonfigurasiPenyedia';
 
 // State formulir + handler submit provider baru (B-1904 R7
@@ -107,7 +111,11 @@ export function useSubmitProviderBaru({
   // sini; loadData tidak menginvalidasinya. Konteks opsional
   // (pola AddModelModal): modal bisa dirender di luar provider.
   const queryClient = useContext(QueryClientContext);
-  const invalidasiKatalogPemetaan = async (providerId: string) => {
+  const invalidasiKatalogPemetaan = async (
+    providerId: string,
+    sesiAsal: string | null,
+  ) => {
+    umumkanMutasiPemetaanKePerutean(sesiAsal);
     // Review Blacksmith PR h-black01#1 ronde 1 temuan 4 +
     // ronde 2 temuan 3: batalkan bacaan katalog kanonis +
     // pemetaan penyedia ini yang terbang sebelum invalidasi
@@ -340,6 +348,13 @@ export function useSubmitProviderBaru({
   const targetPoolSocket =
     modalMode === 'add_to_pool' ? targetExistingProvider : null;
   const urlSocket = targetPoolSocket?.base_url ?? newProv.base_url;
+  // Ronde 13 temuan 1: kelayakan Google OAuth dari
+  // target EFEKTIF (penyedia existing add_to_pool /
+  // isian create_new), bukan preset/nama tampilan.
+  const bolehOAuthGoogle = mendukungGoogleOAuth(
+    targetPoolSocket?.kind ?? newProv.kind,
+    urlSocket,
+  );
   const identitasSocket = JSON.stringify([
     modalMode,
     targetPoolSocket?.id ?? null,
@@ -427,7 +442,9 @@ export function useSubmitProviderBaru({
       if (matched) {
         setTargetExistingProvider(matched);
         setModalMode('add_to_pool');
-        const isOauth = preset.authLoginType === 'oauth_fallback';
+        const isOauth =
+          preset.authLoginType === 'oauth_fallback' &&
+          mendukungGoogleOAuth(matched.kind, matched.base_url);
         setAuthTab(isOauth ? 'oauth' : 'apikey');
         pasangLabelBawaan(
           isOauth || preset.accountLabelPlaceholderKey
@@ -438,7 +455,12 @@ export function useSubmitProviderBaru({
       } else {
         setTargetExistingProvider(null);
         setModalMode('create_new');
-        setAuthTab(preset.authLoginType === 'oauth_fallback' ? 'oauth' : 'apikey');
+        setAuthTab(
+          preset.authLoginType === 'oauth_fallback' &&
+            mendukungGoogleOAuth(preset.kind, preset.baseUrl)
+            ? 'oauth'
+            : 'apikey',
+        );
         pasangLabelBawaan({ kunci: 'penyedia.akunUtama' });
         const provBaru = {
           name: preset.name,
@@ -759,7 +781,12 @@ export function useSubmitProviderBaru({
       setGalatToken(false);
       batalkanGenerasiWisaya();
       setModalMode('add_to_pool');
-      const isOauth = currentPreset?.authLoginType === 'oauth_fallback';
+      const isOauth =
+        currentPreset?.authLoginType === 'oauth_fallback' &&
+        mendukungGoogleOAuth(
+          targetExistingProvider.kind,
+          targetExistingProvider.base_url,
+        );
       setAuthTab(isOauth ? 'oauth' : 'apikey');
       // B-1235: sama seperti switchToCreateNew — alih mode yang
       // disengaja menetapkan ulang label bawaan belum-tersentuh.
@@ -795,6 +822,15 @@ export function useSubmitProviderBaru({
   useEffect(() => {
     setGalatToken(false);
   }, [authTab]);
+  // Ronde 13 temuan 1: target berubah jadi non-Google
+  // selagi tab OAuth aktif (edit URL/jenis, ganti mode)
+  // — kembali ke API key, draf OAuth dipertahankan tapi
+  // tidak pernah terkirim ke target itu.
+  useEffect(() => {
+    if (authTab === 'oauth' && !bolehOAuthGoogle) {
+      setAuthTab('apikey');
+    }
+  }, [authTab, bolehOAuthGoogle]);
   useEffect(() => {
     if (effectiveApiKey !== '') setGalatToken(false);
   }, [effectiveApiKey]);
@@ -894,7 +930,9 @@ export function useSubmitProviderBaru({
     setTargetExistingProvider(matched);
     setModalMode('add_to_pool');
     if (accountLabelEdit === null) {
-      const isOauth = currentPreset.authLoginType === 'oauth_fallback';
+      const isOauth =
+        currentPreset.authLoginType === 'oauth_fallback' &&
+        mendukungGoogleOAuth(matched.kind, matched.base_url);
       pasangLabelBawaan(
         isOauth || currentPreset.accountLabelPlaceholderKey
           ? { kosong: true }
@@ -1023,6 +1061,17 @@ export function useSubmitProviderBaru({
     if (poolYatim) {
       toast.error(
         t('penyedia.poolTidakTersedia', { id: selectedEgressPoolId }),
+      );
+      return;
+    }
+    // Ronde 13 temuan 1: penjaga submit lapis terakhir —
+    // oauthExchange ke target non-Google mengonversi
+    // penyedia itu menjadi Gemini di backend.
+    if (authTab === 'oauth' && !bolehOAuthGoogle) {
+      setPercobaanGagal((n) => n + 1);
+      toast.error(
+        t('penyedia.oauthGoogleDitolak'),
+        t('penyedia.dataPenyediaTidakLengkap'),
       );
       return;
     }
@@ -1285,7 +1334,7 @@ export function useSubmitProviderBaru({
             } else if (sesiSama()) {
             // Review 6447791558: invalidasi dimulai segera,
             // tidak menahan loadData sesudahnya.
-            void invalidasiKatalogPemetaan(targetExistingProvider.id);
+            void invalidasiKatalogPemetaan(targetExistingProvider.id, sesiAsalSubmit);
             // Kegagalan parsial (HTTP 200, sebagian model gagal
             // disimpan / model basi) tidak boleh tenggelam di
             // notifikasi sukses akun (temuan Blacksmith ronde 2
@@ -1307,7 +1356,7 @@ export function useSubmitProviderBaru({
             // Ronde 7 temuan 9: kegagalannya diperingatkan,
             // bukan tenggelam di sukses akun.
             if (sesiSama()) {
-              void invalidasiKatalogPemetaan(targetExistingProvider.id);
+              void invalidasiKatalogPemetaan(targetExistingProvider.id, sesiAsalSubmit);
             }
             if (masihAktif() && sesiSama()) {
               toast.warn(
@@ -1546,7 +1595,7 @@ export function useSubmitProviderBaru({
             if (syncRes === null) {
               syncWarning = () => t('penyedia.sinkronPerluDiulang');
             } else {
-            if (sesiSama()) void invalidasiKatalogPemetaan(created.id);
+            if (sesiSama()) void invalidasiKatalogPemetaan(created.id, sesiAsalSubmit);
             pulledCount = syncRes.count;
             // Sama seperti jalur pool: kegagalan parsial HTTP 200
             // wajib tampil sebagai peringatan, bukan sukses polos
@@ -1565,7 +1614,7 @@ export function useSubmitProviderBaru({
             syncWarning = () => t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
             // Sinkron gagal bisa terapan sebagian: katalog
             // tetap diinvalidasi (sapuan review 6447791558).
-            if (sesiSama()) void invalidasiKatalogPemetaan(created.id);
+            if (sesiSama()) void invalidasiKatalogPemetaan(created.id, sesiAsalSubmit);
           }
         }
 
@@ -1677,6 +1726,7 @@ export function useSubmitProviderBaru({
     setAccountLabelEdit,
     authTab,
     setAuthTab,
+    bolehOAuthGoogle,
     quickApiKey,
     setQuickApiKey,
     showApiKey,

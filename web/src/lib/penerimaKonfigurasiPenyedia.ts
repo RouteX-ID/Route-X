@@ -4,7 +4,10 @@ import {
   identitasSesiKini,
 } from './identitasSesi';
 import { versiPermintaanDaftarProviderKini } from './daftarProvider';
-import type { FieldProviderTermutasi } from '../components/providers/types';
+import type {
+  FieldProviderTermutasi,
+  ModelTestResult,
+} from '../components/providers/types';
 
 // Penerima perubahan konfigurasi penyedia tingkat HALAMAN
 // yang aktif tampil (review Blacksmith PR h-black01#1
@@ -64,6 +67,17 @@ export interface PenerimaKonfigurasiPenyedia {
   // terjangkau mutasi akun yang selesai sesudah remount.
   invalidasiHasilUji: (providerId: string) => void;
   invalidasiHasilUjiModel: (providerId: string, modelId: string) => void;
+  // Ronde 13 temuan 7: hasil inferensi berbayar milik
+  // pemrakarsa (providerId eksplisit) mendarat di
+  // halaman aktif sesi asal TANPA syarat drawer
+  // penyedia itu terpilih — penerima per-penyedia
+  // terpilih kehilangan hasil bila drawer B/tanpa
+  // drawer yang tampil saat respons tiba.
+  terimaHasilUji: (
+    providerId: string,
+    modelId: string,
+    hasil: ModelTestResult,
+  ) => void;
 }
 
 const penerimaPerSesi = new Map<
@@ -114,6 +128,8 @@ export function usePenerimaKonfigurasiPenyedia(
         callbackRef.current.invalidasiHasilUji(providerId),
       invalidasiHasilUjiModel: (providerId, modelId) =>
         callbackRef.current.invalidasiHasilUjiModel(providerId, modelId),
+      terimaHasilUji: (providerId, modelId, hasil) =>
+        callbackRef.current.terimaHasilUji(providerId, modelId, hasil),
     };
   }
   useEffect(() => {
@@ -260,5 +276,22 @@ export function umumkanInvalidasiHasilUjiModel(
   penerimaKonfigurasiAktif(sesiAsal)?.invalidasiHasilUjiModel(
     providerId,
     modelId,
+  );
+}
+
+// Ronde 13 temuan 7: terbitkan hasil uji ke penerima
+// tingkat halaman sesi asal (lihat terimaHasilUji di
+// atas). Tanpa halaman Penyedia terpasang, laporan
+// toast pemanggil adalah satu-satunya laporan.
+export function umumkanHasilUji(
+  sesiAsal: string | null,
+  providerId: string,
+  modelId: string,
+  hasil: ModelTestResult,
+): void {
+  penerimaKonfigurasiAktif(sesiAsal)?.terimaHasilUji(
+    providerId,
+    modelId,
+    hasil,
   );
 }

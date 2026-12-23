@@ -564,3 +564,58 @@ describe('EditRuleDrawer — rekonsiliasi galat transport (ronde 8)', () => {
     expect(screen.getByDisplayValue('aturan-r8')).toBeInTheDocument();
   });
 });
+
+
+// Blacksmith Homebody-z ronde 13 temuan 8.
+describe('EditRuleDrawer — deskripsi otomatis penyedia terhapus (ronde 13)', () => {
+  beforeEach(() => { payloadStore.update = null; });
+
+  it('penyedia rujukan deskripsi dihapus selagi drawer terbuka: deskripsi dibangun ulang, ikatan+bobot lain utuh', async () => {
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-a',
+    };
+    render(
+      <EditRuleDrawer isOpen onClose={vi.fn()} rule={rule}
+        models={[MODEL]} providers={PROVIDERS} onReconcile={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { act } = await import('@testing-library/react');
+    act(() => {
+      umumkanEntitasTerhapus('penyedia', 'prov-a', identitasSesiKini());
+    });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => expect(payloadStore.update).not.toBeNull());
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji',
+      provider_ids: ['prov-b'],
+      weights: { 'prov-b': 7 },
+    });
+  });
+
+  it('deskripsi kustom menyebut penyedia terhapus tidak ditimpa', async () => {
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] catatan operator soal provider-a',
+    };
+    render(
+      <EditRuleDrawer isOpen onClose={vi.fn()} rule={rule}
+        models={[MODEL]} providers={PROVIDERS} onReconcile={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    const { umumkanEntitasTerhapus } = await import('../../lib/entitasTerhapus');
+    const { identitasSesiKini } = await import('../../lib/identitasSesi');
+    const { act } = await import('@testing-library/react');
+    act(() => {
+      umumkanEntitasTerhapus('penyedia', 'prov-a', identitasSesiKini());
+    });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => expect(payloadStore.update).not.toBeNull());
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] catatan operator soal provider-a',
+      provider_ids: ['prov-b'],
+    });
+  });
+});

@@ -532,16 +532,20 @@ describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
 
   it('B-1917 setuju ganti preset → kunci, fallback, token terekstrak, hint, mata, dan galat token kosong', async () => {
     const existing = {
-      id: 'prov-openai',
-      name: 'openai',
-      display_name: 'OpenAI',
-      kind: 'openai',
-      base_url: 'https://api.openai.com/v1',
+      id: 'prov-antigravity',
+      name: 'antigravity-deepmind',
+      display_name: 'Google Antigravity',
+      kind: 'google',
+      base_url: 'https://daily-cloudcode-pa.googleapis.com',
       enabled: true,
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
     } as unknown as Provider;
-    renderModal({ selectedPreset: KNOWN_PROVIDERS[0], providers: [existing] });
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS.find((p) => p.id === 'antigravity')!,
+      providers: [existing],
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API & Token/ }));
     // Galat token dulu: simpan pool tanpa token.
     fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
     expect(await screen.findByText(/Token, URL redirect, atau API Key wajib diisi/)).toBeInTheDocument();
@@ -578,9 +582,10 @@ describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
 
   it('B-1917 tolak ganti preset → kredensial dipertahankan utuh', async () => {
     mockConfirm.mockResolvedValueOnce(false);
-    renderModal();
-    // Tanpa preset panel pemilih mulai terbuka, jadi kartu kustom
-    // manual terlihat dan pressed-nya dapat diperiksa sesudah tolak.
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS.find((p) => p.id === 'antigravity')!,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API & Token/ }));
     const kunci = screen.getByLabelText(/Kunci Rahasia API/);
     fireEvent.change(kunci, { target: { value: 'sk-tetap-di-sini' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tampilkan kunci API' }));
@@ -594,7 +599,7 @@ describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
     await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
     // Preset tidak berganti: kustom manual tetap yang terpilih.
     expect(
-      screen.getByRole('button', { name: 'Pilih Penyedia Kustom Manual', pressed: true }),
+      screen.getByRole('button', { name: 'Pilih preset Google Antigravity', pressed: true }),
     ).toBeInTheDocument();
     // Tab OAuth: nilai + petunjuk ekstraksi tetap ada.
     expect(screen.getByLabelText(/Salin URL Redirect/)).toHaveValue('code=TOKENRAHASIA123456');

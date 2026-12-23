@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import { ProviderBrandIcon } from './ProviderIcons';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import {
+  statusKesehatanEfektif,
+  usePenandaKesehatanBelumTerverifikasi,
+} from '../../lib/kesehatanPenyedia';
 
 export interface ProviderCardProps {
   provider: Provider;
@@ -88,6 +92,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
   isDeleting = false,
 }) => {
   const { t, tJamak } = useBahasa();
+  const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
   const pool = poolSummary || { credentials: [], oauthSessions: [] };
   const directCreds = (pool.credentials || []).filter(
     (c: Credential) =>
@@ -99,16 +104,13 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
   const totalAccounts = (pool.oauthSessions || []).length + directCreds.length;
   const activeAccounts = activeOAuth + activeDirect;
 
+  // Ronde 13 temuan 5: status efektif — penanda belum
+  // terverifikasi menurunkan hasil probe konfigurasi
+  // lama jadi neutral (latensi ikut tertahan gerbang
+  // healthy/degraded di bawah).
+  const statusEfektif = statusKesehatanEfektif(p, penandaKesehatan);
   const providerStatus: 'healthy' | 'degraded' | 'unhealthy' | 'disabled' | 'neutral' =
-    !p.enabled
-      ? 'disabled'
-      : p.last_health_status === 'healthy'
-      ? 'healthy'
-      : p.last_health_status === 'degraded'
-      ? 'degraded'
-      : p.last_health_status === 'unhealthy'
-      ? 'unhealthy'
-      : 'neutral';
+    statusEfektif === 'unknown' ? 'neutral' : statusEfektif;
 
   const cleanBaseUrl = p.base_url.replace(/^https?:\/\//, '');
   const nama = p.display_name || p.name;

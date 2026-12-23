@@ -171,7 +171,15 @@ describe('ronde 11 — lapisan', () => {
     const secret = await screen.findByLabelText(/Kunci Rahasia API/);
     fireEvent.change(secret, { target: { value: 'kunci-sintetis-r11' } });
     rerender(
-      elemenKredensial(api, { gagalMuat: false, oauthSessions: [SESI_OAUTH] }),
+      elemenKredensial(api, {
+        gagalMuat: false,
+        oauthSessions: [SESI_OAUTH],
+        selectedProvider: {
+          ...PROVIDER,
+          kind: 'google',
+          base_url: 'https://daily-cloudcode-pa.googleapis.com',
+        } as Provider,
+      }),
     );
     expect(
       await screen.findByText(/Metode autentikasi penyedia ini berubah/),
@@ -205,8 +213,16 @@ describe('ronde 11 — lapisan', () => {
 
   it('temuan 3 arah sebaliknya: OAuth dibuka lalu sesi hilang — submit tertahan', async () => {
     const api = apiKredensialBaru();
+    const provGoogle = {
+      ...PROVIDER,
+      kind: 'google',
+      base_url: 'https://daily-cloudcode-pa.googleapis.com',
+    } as Provider;
     const { rerender } = render(
-      elemenKredensial(api, { oauthSessions: [SESI_OAUTH] }),
+      elemenKredensial(api, {
+        oauthSessions: [SESI_OAUTH],
+        selectedProvider: provGoogle,
+      }),
     );
     fireEvent.click(
       screen.getByRole('button', { name: /Hubungkan Akun Google/ }),
@@ -266,6 +282,8 @@ describe('ronde 11 — lapisan', () => {
       ...PROVIDER,
       name: 'antigravity-r11',
       display_name: 'Antigravity R11',
+      kind: 'google',
+      base_url: 'https://daily-cloudcode-pa.googleapis.com',
     } as Provider;
     const kedua = render(
       elemenKredensial(api, {

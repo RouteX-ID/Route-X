@@ -60,6 +60,15 @@ export interface MuatKuotaBerjalan {
   selesai: Promise<void>;
 }
 
+// Ronde 13 temuan 6: registri berjalan tingkat MODUL —
+// remount penuh halaman Penyedia tidak
+// menghilangkannya, jadi klik kuota instance baru tetap
+// menahan fetch-nya di belakang muat lama alih-alih
+// meminjam hasil pra-remount dari dedup backend. Hanya
+// promise penyelesaian yang dibagikan, bukan data/galat
+// kuota; entri dibuang finally pemiliknya.
+export const kuotaBerjalanModul = new Map<string, MuatKuotaBerjalan>();
+
 export interface ModelTestResult {
   ok: boolean;
   latency_ms: number;

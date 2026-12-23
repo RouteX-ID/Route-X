@@ -19,11 +19,17 @@ import {
 import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import { identitasSesiKini } from './identitasSesi';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
+import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
 import {
   umumkanInvalidasiHasilUji,
   umumkanInvalidasiHasilUjiModel,
 } from './penerimaKonfigurasiPenyedia';
-import { umumkanEntitasTerhapus } from './entitasTerhapus';
+import {
+  umumkanEntitasTerhapus,
+  urutanHapusKini,
+  urutanHapusTerakhir,
+  useEntitasTerhapus,
+} from './entitasTerhapus';
 import {
   kunciPendingOperasi,
   pendingOperasiBerjalan,
@@ -97,6 +103,41 @@ export async function segarkanRingkasanPool(
   }
   await client.invalidateQueries(saringan);
 }
+
+// Ronde 13 temuan 3: assignment akun ke pool yang
+// DELETE-nya terkonfirmasi dilepas ke jalur bawaan
+// (null) — server sudah men-null-kan assignment itu,
+// state rincian yang tampil tidak boleh terus
+// menampilkan/membandingkan ID pool yang hilang.
+const lepaskanPool = <T extends { egress_pool_id?: string | null }>(
+  items: T[],
+  poolId: string,
+): T[] =>
+  items.some((item) => item.egress_pool_id === poolId)
+    ? items.map((item) =>
+        item.egress_pool_id === poolId
+          ? { ...item, egress_pool_id: null }
+          : item,
+      )
+    : items;
+
+// GET rincian pra-DELETE yang selesai sesudah DELETE:
+// assignment pool yang terhapus sesudah batas urutan
+// muatan dimulai dilepas sebelum diterapkan.
+const lepaskanPoolTerhapusSesudah = <
+  T extends { egress_pool_id?: string | null },
+>(
+  items: T[],
+  batasUrutanHapus: number,
+  sesiAsal: string | null,
+): T[] =>
+  items.map((item) =>
+    item.egress_pool_id &&
+    urutanHapusTerakhir('poolEgress', item.egress_pool_id, sesiAsal) >
+      batasUrutanHapus
+      ? { ...item, egress_pool_id: null }
+      : item,
+  );
 
 export function useDataProviders(opsi: {
   onProviderDihapus: (providerId: string, masihAktif: boolean) => void;
@@ -258,6 +299,24 @@ export function useDataProviders(opsi: {
   // Error sesi OAuth TERPISAH dari daftarnya: kegagalan memuat tidak boleh
   // lagi ditelan menjadi daftar kosong (audit3 V-FJ-15).
   const [oauthSessionsError, setOauthSessionsError] = useState<string | null>(null);
+  // Ronde 13 temuan 3: DELETE Pool Egress terkonfirmasi
+  // memperbarui assignment akun yang SEDANG tampil di
+  // rincian ini (kredensial standar + sesi OAuth +
+  // assignment penyedia terpilih), lalu memuat ulang
+  // rincian panel aktif membaca keadaan server.
+  // Pilihan draf inline/wisaya tidak disentuh (yatim
+  // tertahan, ronde 12).
+  useEntitasTerhapus('poolEgress', (poolId) => {
+    setCredentials((prev) => lepaskanPool(prev, poolId));
+    setOauthSessions((prev) => lepaskanPool(prev, poolId));
+    setSelectedProvider((prev) =>
+      prev && prev.egress_pool_id === poolId
+        ? { ...prev, egress_pool_id: undefined }
+        : prev,
+    );
+    const aktif = providerAktifIdRef.current;
+    if (aktif) void loadProviderDetails(aktif);
+  });
 
   // Status Aksi toggle/sync/hapus (probe/uji model/preset proxy tetap di halaman)
   const togglingProvider = usePendingPerId();
@@ -380,6 +439,11 @@ export function useDataProviders(opsi: {
     // pengganti lewat fallback closure lama.
     if (identitasSesiKini() !== sesiAsal) return;
     const penerima = penerimaRekonsiliasiAktif(sesiAsal, providerId);
+    // Ronde 13 temuan 4: rekonsiliasi pemetaan yang
+    // sama menyegarkan Perutean terbuka.
+    if (queryKey[0] === 'katalogModel' && queryKey[1] === 'kanonik') {
+      umumkanMutasiPemetaanKePerutean(sesiAsal);
+    }
     await Promise.all([
       queryKey[0] === 'katalogModel' && queryKey[1] === 'kanonik'
         ? segarkanKatalogPemetaan(queryClient, providerId, idTerhapus)
@@ -457,6 +521,7 @@ export function useDataProviders(opsi: {
     // hasil/galat, dan pelepasan indikator hanya berjalan
     // bila keduanya masih milik instance+sesi ini.
     const sesiAsalRincian = identitasSesiKini();
+    const batasHapusRincian = urutanHapusKini();
     const masihMilikRincian = () =>
       providerDetailsReqRef.current === reqId &&
       identitasSesiKini() === sesiAsalRincian;
@@ -477,7 +542,13 @@ export function useDataProviders(opsi: {
         api.providers.models(providerId),
       ]);
       if (!masihMilikRincian()) return;
-      setCredentials(credsRes.items || []);
+      setCredentials(
+        lepaskanPoolTerhapusSesudah(
+          credsRes.items || [],
+          batasHapusRincian,
+          sesiAsalRincian,
+        ),
+      );
       setModels(modsRes.items || []);
       setDetailsProviderId(providerId);
     } catch (err) {
@@ -497,7 +568,13 @@ export function useDataProviders(opsi: {
     try {
       const oauthRes = await api.providers.listOAuthSessions(providerId);
       if (!masihMilikRincian()) return;
-      setOauthSessions(oauthRes.items || []);
+      setOauthSessions(
+        lepaskanPoolTerhapusSesudah(
+          oauthRes.items || [],
+          batasHapusRincian,
+          sesiAsalRincian,
+        ),
+      );
     } catch (err) {
       if (!masihMilikRincian()) return;
       setOauthSessions([]);

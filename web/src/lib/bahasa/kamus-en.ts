@@ -848,6 +848,8 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.metodeAutentikasi': 'Authentication Method',
   'penyedia.kunciApiToken': 'API Key & Token',
   'penyedia.tabOauthGoogle': 'Google OAuth / Antigravity',
+  'penyedia.oauthGoogleTidakDidukung': 'Google OAuth is only for Google providers (Antigravity/Gemini) — this provider uses an API key.',
+  'penyedia.oauthGoogleDitolak': 'Google OAuth is unavailable for this provider because it would change its kind and URL to Gemini. Use the API Key & Token tab.',
   'penyedia.namaAkunLabel': 'Account Name / Credential Label',
   'penyedia.placeholderAkunKantor': 'e.g. Office Team Account',
   'penyedia.petunjukLabelAkun': 'Give a descriptive name to distinguish this account in the Route-X pool rotation. It may be left empty — the default name will be used automatically.',

@@ -148,7 +148,7 @@ describe('CreateProviderModal — ronde 10', () => {
     let percobaan = 0;
     const api = {
       providers: {
-        create: vi.fn(async () => penyedia('prov-r10-oauth')),
+        create: vi.fn(async () => penyedia('prov-r10-oauth', { kind: 'google', base_url: 'https://daily-cloudcode-pa.googleapis.com' })),
         syncModels: vi.fn(async () => ({ count: 1 })),
         oauthExchange: vi.fn(async (_id: string, _data: unknown) => {
           percobaan += 1;
@@ -377,10 +377,16 @@ describe('CreateProviderModal — ronde 10', () => {
 
   it('temuan 14: galat token bersih pindah tab + perbaiki input, draf kedua tab utuh', async () => {
     const existing = penyedia('prov-pool', {
-      name: 'openai-main',
-      display_name: 'OpenAI',
+      name: 'antigravity-deepmind',
+      display_name: 'Google Antigravity',
+      kind: 'google',
+      base_url: 'https://daily-cloudcode-pa.googleapis.com',
     });
-    renderModal({ providers: [existing] });
+    renderModal({
+      providers: [existing],
+      selectedPreset: KNOWN_PROVIDERS.find((p) => p.id === 'antigravity')!,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API/ }));
     fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
       target: { value: 'kunci-r10-token' },
     });

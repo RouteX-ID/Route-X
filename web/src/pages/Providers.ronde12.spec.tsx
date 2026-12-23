@@ -291,6 +291,39 @@ describe('Providers — ronde 12', () => {
     }
   });
 
+  it('ronde 13 temuan 2: slug mirip preset kind/endpoint berbeda tetap manual', async () => {
+    const kasus = [
+      // kind berbeda dari preset OpenAI.
+      penyedia('openai-main-2', {
+        name: 'openai-main-2',
+        display_name: 'Relay Saya',
+        kind: 'openai_compatible',
+        base_url: 'https://relay.example.com/v1',
+      }),
+      // kind sama, endpoint relay sendiri.
+      penyedia('openai-main-3', {
+        name: 'openai-main-3',
+        display_name: 'Relay Saya',
+        kind: 'openai',
+        base_url: 'https://relay.example.com/v1/',
+      }),
+    ];
+    for (const relay of kasus) {
+      mockListAll.mockResolvedValue({ items: [relay] });
+      catatIdentitasSesi('sesi-r13-a');
+      const { unmount } = render(bungkusSegar(<Providers />));
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Buka pengaturan penyedia Relay Saya',
+        }),
+      );
+      expect(await screen.findByLabelText('Nama Tampilan')).toBeInTheDocument();
+      expect(screen.getByLabelText('URL Dasar Endpoint')).toBeInTheDocument();
+      unmount();
+      catatIdentitasSesi(null);
+    }
+  });
+
   it('temuan 8: rincian drawer A tertahan lalu ganti sesi — nol GET OAuth lanjutan A', async () => {
     catatIdentitasSesi('sesi-r12-a');
     let selesaikanKred!: (v: { items: unknown[] }) => void;

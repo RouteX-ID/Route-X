@@ -29,6 +29,10 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 export interface TabAutentikasiProviderProps {
   authTab: 'apikey' | 'oauth';
   setAuthTab: React.Dispatch<React.SetStateAction<'apikey' | 'oauth'>>;
+  // Ronde 13 temuan 1: tab Google OAuth hanya aktif
+  // untuk target Google aktual; target lain yang
+  // menukar token Google dikonversi backend ke Gemini.
+  bolehOAuthGoogle?: boolean;
   currentPreset: KnownProviderPreset | null;
   baseUrl: string;
   accountLabel: string;
@@ -81,6 +85,7 @@ const merupakanHostLoopback = (url: string): boolean => {
 export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
   authTab,
   setAuthTab,
+  bolehOAuthGoogle = true,
   currentPreset,
   baseUrl,
   accountLabel,
@@ -146,17 +151,27 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
           id="auth-tab-oauth"
           aria-selected={authTab === 'oauth'}
           aria-controls="auth-tabpanel-oauth"
+          disabled={!bolehOAuthGoogle}
+          aria-describedby={!bolehOAuthGoogle ? 'oauth-google-tidak-didukung' : undefined}
           onClick={() => setAuthTab('oauth')}
           className={`py-1 font-medium transition-colors flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-2 rounded-t cursor-pointer ${
-            authTab === 'oauth'
-              ? 'border-b-2 border-accent text-accent-text font-bold bg-accent/5'
-              : 'text-text-muted hover:text-white'
+            !bolehOAuthGoogle
+              ? 'text-text-muted opacity-50 cursor-not-allowed'
+              : authTab === 'oauth'
+                ? 'border-b-2 border-accent text-accent-text font-bold bg-accent/5'
+                : 'text-text-muted hover:text-white'
           }`}
         >
           <Shield className="w-3.5 h-3.5" aria-hidden="true" />
           {t('penyedia.tabOauthGoogle')}
         </button>
       </div>
+
+      {!bolehOAuthGoogle && (
+        <p id="oauth-google-tidak-didukung" className="text-label text-text-muted">
+          {t('penyedia.oauthGoogleTidakDidukung')}
+        </p>
+      )}
 
       {/* TAB 1: API KEY */}
       {authTab === 'apikey' && (

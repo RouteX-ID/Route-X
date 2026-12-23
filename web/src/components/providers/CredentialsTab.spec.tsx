@@ -156,7 +156,7 @@ describe('CredentialsTab — nama aksesibel textarea OAuth (B-907)', () => {
   it('textarea tempel URL/kode bernama "Salin URL redirect atau kode otorisasi"', async () => {
     render(
       <CredentialsTab
-        selectedProvider={PROVIDER}
+        selectedProvider={{ ...PROVIDER, kind: 'google', base_url: 'https://daily-cloudcode-pa.googleapis.com' } as unknown as Provider}
         credentials={[]}
         oauthSessions={[SESI_OAUTH]}
         handleToggleKey={vi.fn()}
@@ -488,12 +488,12 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
       },
     }) as unknown as typeof ApiClient;
 
-  const renderTab = (apiKuota: ReturnType<typeof buatApiKuota>) =>
+  const renderTab = (apiKuota: ReturnType<typeof buatApiKuota>, sesiId = 'sesi-1') =>
     render(
       <CredentialsTab
         selectedProvider={PROVIDER}
         credentials={[]}
-        oauthSessions={[SESI_OAUTH]}
+        oauthSessions={[{ ...SESI_OAUTH, id: sesiId } as unknown as OAuthSession]}
         handleToggleKey={vi.fn()}
         handleDeleteKey={vi.fn()}
         loadProviderDetails={vi.fn(async () => {})}
@@ -505,7 +505,7 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
     );
 
   it('cabang memuat kuota terumumkan lewat role=status aria-live=polite', async () => {
-    renderTab(buatApiKuota(vi.fn(() => new Promise(() => {}))));
+    renderTab(buatApiKuota(vi.fn(() => new Promise(() => {}))), 'sesi-kuota-memuat');
     fireEvent.click(
       screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
@@ -515,7 +515,7 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
   });
 
   it('cabang sukses kuota berada di dalam live region sopan', async () => {
-    renderTab(buatApiKuota(vi.fn(async () => KUOTA_OK)));
+    renderTab(buatApiKuota(vi.fn(async () => KUOTA_OK)), 'sesi-kuota-sukses');
     fireEvent.click(
       screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
@@ -532,6 +532,7 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
           throw new Error('jaringan putus');
         }),
       ),
+      'sesi-kuota-galat',
     );
     fireEvent.click(
       screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),

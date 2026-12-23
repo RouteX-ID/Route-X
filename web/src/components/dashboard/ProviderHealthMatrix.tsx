@@ -10,6 +10,10 @@ import type { Provider } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { t as terjemah } from '../../lib/bahasa/inti';
 import { RUTE } from '../../lib/navigasi';
+import {
+  statusKesehatanEfektif,
+  usePenandaKesehatanBelumTerverifikasi,
+} from '../../lib/kesehatanPenyedia';
 
 export interface ProviderHealthMatrixProps {
   providers: Provider[];
@@ -69,6 +73,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
   menyegarkan = false,
 }) => {
   const { t } = useBahasa();
+  const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
   return (
     // Tinjauan CodeRabbit PR #281: tanpa redaman opacity-60 saat
     // menyegarkan (kontras text-text-muted jatuh ke ±2,93:1); keadaan
@@ -133,15 +138,16 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
             // penyedia aktif yang belum pernah diuji
             // (last_health_status kosong/belum-dikenal) bersifat netral
             // 'Belum Diuji' — bukan 'unhealthy'/'Terganggu'.
-            const statusKey = !p.enabled
-              ? 'disabled'
-              : p.last_health_status === 'healthy'
-              ? 'healthy'
-              : p.last_health_status === 'degraded'
-              ? 'degraded'
-              : p.last_health_status === 'unhealthy'
-              ? 'unhealthy'
-              : 'neutral';
+            // Ronde 13 temuan 5 (sapuan): status efektif
+            // sama dengan kartu Penyedia.
+            const statusEfektif = statusKesehatanEfektif(p, penandaKesehatan);
+            const statusKey =
+              statusEfektif === 'healthy' ||
+              statusEfektif === 'degraded' ||
+              statusEfektif === 'unhealthy' ||
+              statusEfektif === 'disabled'
+                ? statusEfektif
+                : 'neutral';
 
             const protocolLabel = getProtocolBadge(p.kind);
 

@@ -92,3 +92,16 @@ export function usePenerimaMutasiHalaman(
     };
   }, [halaman]);
 }
+
+// Ronde 13 temuan 4: mutasi pemetaan model (sinkron/
+// tambah/hapus, termasuk galat ambigu yang mungkin
+// terapan) menyegarkan Perutean yang sudah terbuka —
+// daftar model lokal + hasil simulasinya tidak boleh
+// tertinggal dari pemetaan server terbaru. Draf aturan
+// tidak disentuh penerima (resetSimulasi + loadRules).
+export function umumkanMutasiPemetaanKePerutean(
+  sesiAsal: string | null,
+): void {
+  if (identitasSesiKini() !== sesiAsal) return;
+  penerimaMutasiHalamanAktif('perutean', sesiAsal)?.();
+}

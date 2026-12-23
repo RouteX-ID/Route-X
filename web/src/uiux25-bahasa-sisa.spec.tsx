@@ -211,7 +211,7 @@ const PROVIDER_ANTIGRAVITY = {
   name: 'antigravity',
   display_name: 'Antigravity',
   kind: 'google',
-  base_url: 'https://api.example.com/v1',
+  base_url: 'https://daily-cloudcode-pa.googleapis.com',
   enabled: true,
   credential_strategy: 'round_robin',
   created_at: '2026-01-01T00:00:00Z',

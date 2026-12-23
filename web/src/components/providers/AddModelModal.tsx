@@ -13,6 +13,7 @@ import { pesanGalatMentah } from '../../utils/error';
 import { segarkanKatalogPemetaan } from '../models/useKatalogModel';
 import { identitasSesiKini, useIdentitasSesi } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
+import { umumkanMutasiPemetaanKePerutean } from '../../lib/penerimaMutasiHalaman';
 import { useEntitasTerhapus } from '../../lib/entitasTerhapus';
 import {
   kunciPendingOperasi,
@@ -258,6 +259,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       // Sapuan ronde 10 temuan 5: sesi pengganti tidak
       // menerima rekonsiliasi/toast penyelesaian lama.
       if (identitasSesiKini() !== sesiAsal) return;
+      umumkanMutasiPemetaanKePerutean(sesiAsal);
       const penerima = penerimaRekonsiliasiAktif(sesiAsal, providerId);
       await Promise.all([
         queryClient

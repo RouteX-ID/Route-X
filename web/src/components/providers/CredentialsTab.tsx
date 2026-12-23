@@ -13,6 +13,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  mendukungGoogleOAuth,
   type KnownProviderPreset,
 } from './ProviderIcons';
 import { matchPresetForProvider } from './providerMatching';
@@ -47,7 +48,7 @@ import {
   umumkanInvalidasiHasilUji,
   umumkanKonfigurasiAktif,
 } from '../../lib/penerimaKonfigurasiPenyedia';
-import type { FieldProviderTermutasi, KeadaanKuotaSesi, MuatKuotaBerjalan } from './types';
+import { kuotaBerjalanModul, type FieldProviderTermutasi, type KeadaanKuotaSesi, type MuatKuotaBerjalan } from './types';
 
 export interface CredentialsTabProps {
   selectedProvider: Provider;
@@ -730,7 +731,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const epochReloadKuotaRef =
     epochReloadKuotaRefProp ?? epochReloadKuotaRefLokal;
   const kuotaBerjalanRefLokal = useRef<Map<string, MuatKuotaBerjalan>>(
-    new Map(),
+    kuotaBerjalanModul,
   );
   const kuotaBerjalanRef = kuotaBerjalanRefProp ?? kuotaBerjalanRefLokal;
   const invalidasiKuotaSesiSendiri = (sessionId: string) => {
@@ -869,11 +870,16 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     return matchPresetForProvider(selectedProvider);
   }, [selectedProvider]);
 
-  const isAntigravity =
-    matchedPreset?.id === 'antigravity' ||
-    (selectedProvider?.name || '').toLowerCase().includes('antigravity') ||
-    (selectedProvider?.display_name || '').toLowerCase().includes('antigravity') ||
-    (oauthSessions && oauthSessions.length > 0);
+  // Ronde 13 temuan 1: jalur Google OAuth inline hanya
+  // untuk target Google aktual (kind + host
+  // googleapis.com). Nama/display "antigravity" atau
+  // sesi OAuth lama pada penyedia non-Google tidak
+  // cukup — backend mengonversi penyedia itu ke Gemini
+  // saat exchange berhasil.
+  const isAntigravity = mendukungGoogleOAuth(
+    selectedProvider?.kind,
+    selectedProvider?.base_url,
+  );
   const isCustomProvider = !matchedPreset;
   const metodeBerubah =
     isAddingKeyInline &&
@@ -2337,7 +2343,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         versiEntitasTerhapus('penyedia', provId, sesiMuatKuota),
         versiEntitasTerhapus('sesiOAuth', sessionId, sesiMuatKuota),
       ]);
-    const tokenKuota = `${generasiKuota}:${epochReloadKuota}`;
+    // Ronde 13 temuan 6: token memuat identitas instance
+    // pemilik — epoch/generasi numerik yang kebetulan
+    // sama sesudah remount penuh bukan klik duplikat
+    // instance yang sama, melainkan muat pengganti yang
+    // wajib menahan di belakang muat lama.
+    const tokenKuota = `${instanceTabId}:${generasiKuota}:${epochReloadKuota}`;
     const berjalan = kuotaBerjalanRef.current.get(sessionId);
     if (berjalan?.token === tokenKuota) return;
     if (kuotaPerSesi[sessionId]?.memuat && berjalan === undefined) return;
@@ -2783,6 +2794,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // dibuka / pool yatim / pool sedang dihapus menahan
     // submit di handler juga (klik + fireEvent.submit).
     if (metodeBerubah || poolInlineYatim || poolInlineDihapus) return;
+    // Ronde 13 temuan 1: draf OAuth tidak pernah
+    // terkirim ke target non-Google aktual.
+    if (modeDrafOAuth && !isAntigravity) {
+      toast.error(t('penyedia.oauthGoogleDitolak'));
+      return;
+    }
     // Sapuan ronde 6 temuan 6: pool pilihan form inline
     // yang DELETE-nya berjalan tidak menerima
     // kredensial baru.

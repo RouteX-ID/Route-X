@@ -106,6 +106,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     setAccountLabelEdit,
     authTab,
     setAuthTab,
+    bolehOAuthGoogle,
     quickApiKey,
     setQuickApiKey,
     showApiKey,
@@ -376,6 +377,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         <TabAutentikasiProvider
           authTab={authTab}
           setAuthTab={setAuthTab}
+          bolehOAuthGoogle={bolehOAuthGoogle}
           currentPreset={currentPreset}
           baseUrl={urlSocket}
           accountLabel={accountLabel}

@@ -109,6 +109,14 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   // dibangun ulang dari target baru saat simpan — bukan
   // mempertahankan target lama sebagai catatan kustom.
   const [deskripsiOtomatis, setDeskripsiOtomatis] = useState(false);
+  // Ronde 13 temuan 8: penyedia yang dirujuk deskripsi
+  // otomatis saat inisialisasi (id + nama; nama ditangkap
+  // karena daftar penyedia sesudah reload tidak lagi
+  // memuat yang terhapus).
+  const [rujukanDeskripsiAuto, setRujukanDeskripsiAuto] = useState<{
+    id: string;
+    nama: string;
+  } | null>(null);
   const [editVirtualAlias, setEditVirtualAlias] = useState('');
   const [editPipeline, setEditPipeline] = useState<ComboPipeline>(pipelineKosong());
   const [showEditAdvanced, setShowEditAdvanced] = useState(false);
@@ -173,12 +181,59 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       prev.has(id) ? prev : new Set(prev).add(id),
     );
     setEditTargetProviderId((prev) => (prev === id ? '' : prev));
+    // Ronde 13 temuan 8: deskripsi otomatis yang masih
+    // menyebut penyedia terhapus ini dibangun ulang tanpa
+    // via-nya — providerDiubah TIDAK disentuh (flag itu
+    // juga mengatur penimpaan ikatan/bobot tersimpan).
+    // Deskripsi yang sudah disunting operator (tidak lagi
+    // bentuk otomatis persis) adalah kustom, tidak ditimpa.
+    let deskripsiBaru: string | null = null;
+    if (
+      deskripsiOtomatis &&
+      rujukanDeskripsiAuto?.id === id &&
+      editMode === 'model_only'
+    ) {
+      const namaModel = models.find(
+        (m) => m.id === editTargetModelId,
+      )?.model_id;
+      if (
+        namaModel &&
+        adalahDeskripsiAutoModelOnly(
+          editRuleForm.description.trim(),
+          namaModel,
+          rujukanDeskripsiAuto.nama,
+        )
+      ) {
+        const penyediaTersisa =
+          editTargetProviderId && editTargetProviderId !== id
+            ? providers.find((prov) => prov.id === editTargetProviderId)
+                ?.name
+            : undefined;
+        deskripsiBaru = bangunDeskripsiAutoModelOnly(
+          namaModel,
+          penyediaTersisa,
+        );
+        setEditRuleForm((prev) => ({
+          ...prev,
+          description: deskripsiBaru as string,
+        }));
+      }
+    }
     setPotretAwal((prev) => {
       if (prev === null) return prev;
       try {
-        const potret = JSON.parse(prev) as { tp?: string };
-        if (potret.tp !== id) return prev;
-        return JSON.stringify({ ...potret, tp: '' });
+        const potret = JSON.parse(prev) as {
+          tp?: string;
+          f?: { description?: string };
+        };
+        if (potret.tp !== id && deskripsiBaru === null) return prev;
+        return JSON.stringify({
+          ...potret,
+          tp: potret.tp === id ? '' : potret.tp,
+          ...(deskripsiBaru !== null && potret.f
+            ? { f: { ...potret.f, description: deskripsiBaru } }
+            : {}),
+        });
       } catch {
         return prev;
       }
@@ -277,6 +332,18 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           );
       const otomatis = tanpaPenyedia || penyediaCocok !== undefined;
       setDeskripsiOtomatis(otomatis);
+      const rpCocok = penyediaCocok
+        ? (rule.providers ?? []).find(
+            (rp) =>
+              providers.find((prov) => prov.id === rp.provider_id)
+                ?.name === penyediaCocok,
+          )
+        : undefined;
+      setRujukanDeskripsiAuto(
+        rpCocok && penyediaCocok
+          ? { id: rpCocok.provider_id, nama: penyediaCocok }
+          : null,
+      );
       cleanDesc = normalisasiDeskripsiAutoModelOnly(
         cleanDesc,
         modelTersimpan?.model_id,
@@ -284,6 +351,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       );
     } else {
       setDeskripsiOtomatis(false);
+      setRujukanDeskripsiAuto(null);
     }
 
     const aliasMatch = (rule.description || '').match(/\[combo:alias=([^\]]+)\]/);
@@ -486,8 +554,22 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         },
       );
 
+      // Ronde 13 temuan 8 (lapis simpan): rujukan
+      // deskripsi otomatis terhapus selagi drawer terbuka
+      // dan teksnya masih bentuk otomatis persis ->
+      // bangun ulang dari target tersisa; kustom utuh.
+      const rujukanTerhapus =
+        deskripsiOtomatis &&
+        rujukanDeskripsiAuto !== null &&
+        penyediaTerhapus.has(rujukanDeskripsiAuto.id) &&
+        adalahDeskripsiAutoModelOnly(
+          editRuleForm.description?.trim() ?? '',
+          modelsTampil.find((m) => m.id === editTargetModelId)?.model_id,
+          rujukanDeskripsiAuto.nama,
+        );
       const customDesc =
-        deskripsiOtomatis && (providerDiubah || editMode === 'combo_routing')
+        deskripsiOtomatis &&
+        (providerDiubah || editMode === 'combo_routing' || rujukanTerhapus)
           ? ''
           : editRuleForm.description?.trim();
 

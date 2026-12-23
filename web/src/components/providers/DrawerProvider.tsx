@@ -20,6 +20,10 @@ import type { KeadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { segarkanRingkasanPool } from '../../lib/useDataProviders';
+import {
+  statusKesehatanEfektif,
+  usePenandaKesehatanBelumTerverifikasi,
+} from '../../lib/kesehatanPenyedia';
 
 export interface DrawerProviderProps {
   isDrawerOpen: boolean;
@@ -164,6 +168,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   refetchProviders,
 }) => {
   const { t } = useBahasa();
+  const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
 
   return (
     <>
@@ -258,17 +263,23 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                 // `!= null` — backend kini menulis nil bila probe
                 // tidak pernah berjalan, jadi 0 adalah latensi
                 // terukur dan tampil "(0 ms)".
-                const s = !selectedProvider.enabled
+                // Ronde 13 temuan 5: badge dari status
+                // efektif (penanda probe lama = unknown).
+                const statusEfektif = statusKesehatanEfektif(
+                  selectedProvider,
+                  penandaKesehatan,
+                );
+                const s = statusEfektif === 'disabled'
                   ? { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('disabled').toUpperCase() }
-                  : selectedProvider.last_health_status === 'healthy'
+                  : statusEfektif === 'healthy'
                     ? {
                         kelas: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
                         titik: 'bg-emerald-400 animate-pulse',
                         teks: `${labelKesehatan('healthy').toUpperCase()}${selectedProvider.last_latency_ms != null ? ` (${selectedProvider.last_latency_ms} ms)` : ''}`,
                       }
-                    : selectedProvider.last_health_status === 'degraded'
+                    : statusEfektif === 'degraded'
                       ? { kelas: 'bg-amber-500/10 text-amber-400 border-amber-500/20', titik: 'bg-amber-400', teks: labelKesehatan('degraded').toUpperCase() }
-                      : selectedProvider.last_health_status === 'unhealthy'
+                      : statusEfektif === 'unhealthy'
                         ? { kelas: 'bg-red-500/10 text-red-400 border-red-500/20', titik: 'bg-red-400', teks: labelKesehatan('unhealthy').toUpperCase() }
                         : { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('unknown').toUpperCase() };
                 return (

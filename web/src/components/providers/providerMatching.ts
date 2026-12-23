@@ -88,6 +88,60 @@ export const matchPresetForProvider = (
   return null;
 };
 
+
+/**
+ * Ronde 13 temuan 2: penyedia MANUAL (form Pengaturan
+ * tampil) dinilai dari nama teknis + kind + endpoint
+ * preset sekaligus. Slug mirip preset (openai-main-2)
+ * dengan kind/URL relay sendiri adalah penyedia manual
+ * sah — nama saja tidak menghilangkan formulirnya.
+ * Placeholder template preset ({account_id} Cloudflare)
+ * dicocokkan sebagai satu segmen path.
+ */
+const normalisasiEndpoint = (url: string): string => {
+  const mentah = (url || '').trim().replace(/\/+$/, '');
+  try {
+    const u = new URL(mentah);
+    const path = u.pathname.replace(/\/+$/, '');
+    return `${u.protocol.toLowerCase()}//${u.host.toLowerCase()}${path}${u.search}`;
+  } catch {
+    return mentah.toLowerCase();
+  }
+};
+
+const endpointCocokPreset = (baseUrl: string, presetUrl: string): boolean => {
+  const aktual = normalisasiEndpoint(baseUrl);
+  const preset = normalisasiEndpoint(presetUrl);
+  if (!aktual || !preset) return false;
+  if (!preset.includes('{')) return aktual === preset;
+  const pola = preset
+    .split(/\{[^}]+\}/)
+    .map((bagian) => bagian.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]+');
+  return new RegExp(`^${pola}$`).test(aktual);
+};
+
+export const apakahPenyediaManual = (
+  p: Provider | null | undefined,
+): boolean => {
+  if (!p) return false;
+  const nameLower = (p.name || '').trim().toLowerCase();
+  const presetAsli = KNOWN_PROVIDERS.some(
+    (kp) =>
+      p.kind === kp.kind &&
+      endpointCocokPreset(p.base_url || '', kp.baseUrl) &&
+      [kp.id, kp.name].some((nama) => {
+        const dasar = nama.toLowerCase();
+        return (
+          nameLower === dasar ||
+          (nameLower.startsWith(`${dasar}-`) &&
+            /^\d+$/.test(nameLower.slice(dasar.length + 1)))
+        );
+      }),
+  );
+  return !presetAsli;
+};
+
 /**
  * Mencocokkan apakah preset yang dipilih sudah memiliki entitas provider aktif di sistem.
  */

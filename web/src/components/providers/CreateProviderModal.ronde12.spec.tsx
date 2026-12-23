@@ -293,24 +293,27 @@ describe('CreateProviderModal — ronde 12', () => {
     expect(api.providers.create).toHaveBeenCalledTimes(1);
   });
 
-  it('temuan 5: panel OAuth OpenAI/Anthropic tanpa instruksi API key konsol; Antigravity utuh', async () => {
-    for (const id of ['openai', 'anthropic']) {
+  it('temuan 5 + ronde 13 temuan 1: OAuth non-Google nonaktif, Antigravity utuh, HF/CF API key', async () => {
+    for (const id of ['openai', 'anthropic', 'huggingface', 'cloudflare']) {
       const preset = KNOWN_PROVIDERS.find((p) => p.id === id)!;
       const { unmount } = render(elemenModal({ selectedPreset: preset }));
-      fireEvent.click(screen.getByRole('tab', { name: /Google OAuth/ }));
-      const panel = screen.getByRole('tabpanel');
-      expect(panel.textContent).not.toMatch(/buat Secret Key|buat API key|Kunci API/i);
+      // Tab bawaan API key (HF/CF tidak lagi oauth_fallback).
+      expect(screen.getByRole('tab', { name: /Kunci API/ })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      const tabOauth = screen.getByRole('tab', { name: /Google OAuth/ });
+      expect(tabOauth).toBeDisabled();
       expect(
-        within(panel).getByText(/halaman otorisasi Google/),
+        screen.getByText(/Google OAuth hanya untuk penyedia Google/),
       ).toBeInTheDocument();
-      const tautan = within(panel).getByRole('link', {
-        name: /Masuk dengan Akun Google/,
-      });
-      expect(tautan.getAttribute('href')).toContain('accounts.google.com');
+      fireEvent.click(tabOauth);
+      expect(screen.queryByRole('link', { name: /Masuk dengan Akun Google/ })).toBeNull();
       unmount();
     }
     const antigravity = KNOWN_PROVIDERS.find((p) => p.id === 'antigravity')!;
     render(elemenModal({ selectedPreset: antigravity }));
+    expect(screen.getByRole('tab', { name: /Google OAuth/ })).not.toBeDisabled();
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).getByText(/halaman otorisasi Google/)).toBeInTheDocument();
     // Kembali ke API key manual tetap tersedia.
@@ -318,6 +321,32 @@ describe('CreateProviderModal — ronde 12', () => {
     expect(screen.getByLabelText(/Kunci Rahasia API/)).toBeInTheDocument();
   });
 
+  it('ronde 13 temuan 1: tambah akun OpenAI existing tidak mengirim oauthExchange', async () => {
+    const oauthExchange = vi.fn(async () => ({}));
+    const credentialsCreate = vi.fn(async () => ({}));
+    const api = {
+      providers: {
+        create: vi.fn(async () => penyedia('prov-baru')),
+        syncModels: vi.fn(async () => ({ count: 0 })),
+        oauthExchange,
+      },
+      credentials: { create: credentialsCreate },
+    };
+    const preset = KNOWN_PROVIDERS.find((p) => p.id === 'openai')!;
+    render(
+      elemenModal({
+        selectedPreset: preset,
+        providers: [penyedia('openai-main', { display_name: 'OpenAI' })],
+        api: api as unknown as typeof ApiClient,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-r13' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() => expect(credentialsCreate).toHaveBeenCalledTimes(1));
+    expect(oauthExchange).not.toHaveBeenCalled();
+  });
   it('temuan 7: penyegaran pesan galat tidak merebut langkah; submit gagal berikutnya kembali', async () => {
     const api = {
       providers: {

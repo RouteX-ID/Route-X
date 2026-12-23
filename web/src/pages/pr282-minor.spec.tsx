@@ -775,7 +775,9 @@ describe('PR #282 review 6444390123 — penyelesaian ke pemrakarsa + sapuan', ()
     render(bungkus(<RoutingRules />));
     await screen.findByText('Belum Ada Aturan Perutean Aktif');
     fireEvent.click(screen.getByRole('button', { name: 'Simulasi Perutean' }));
-    const laci = await screen.findByRole('dialog');
+    const laci = (await screen.findAllByRole('dialog')).find((d) =>
+      within(d).queryByText('-- Pilih Model --'),
+    )!;
     const pemicu = within(laci).getByText('-- Pilih Model --').closest('button');
     fireEvent.click(pemicu!);
     fireEvent.click(await screen.findByRole('option', { name: /gpt-5/ }));
@@ -1211,7 +1213,14 @@ describe('PR #282 review 6445528173 — generasi konfigurasi + reset simulasi + 
     expect(mockProbe).toHaveBeenCalledWith('prov-a');
 
     await bukaDrawerAlpha();
-    const provBaru = { ...PROV_A, base_url: 'https://api-baru.example.com/v2' };
+    // Ronde 13 temuan 5: GET pasca-probe mengembalikan
+    // URL B bersama status+latensi probe konfigurasi A.
+    const provBaru = {
+      ...PROV_A,
+      base_url: 'https://api-baru.example.com/v2',
+      last_health_status: 'healthy',
+      last_latency_ms: 10,
+    } as Provider;
     mockListAll.mockResolvedValue({ items: [provBaru, PROV_B] });
     await ubahUrlDasar('https://api-baru.example.com/v2');
 
@@ -1237,6 +1246,37 @@ describe('PR #282 review 6445528173 — generasi konfigurasi + reset simulasi + 
           !String(pesan).includes('hasil konfigurasi lama'),
       ),
     ).toBe(false);
+    // Kartu/drawer/KPI tidak mengklaim URL baru sehat.
+    const kartu = screen.getByTestId('provider-card-Provider Alpha');
+    expect(kartu.textContent).toContain('Netral');
+    expect(kartu.textContent).not.toContain('Sehat');
+    expect(kartu.textContent).not.toContain('10 ms');
+    expect(screen.getByText('BELUM DIUJI')).toBeInTheDocument();
+    expect(screen.getByTestId('ringkasan-penyedia').textContent).toContain(
+      '0 / 2',
+    );
+    // Probe segar terpasang membersihkan penanda.
+    mockProbe.mockResolvedValue({ status: 'healthy', latency_ms: 12 });
+    mockListAll.mockResolvedValue({
+      items: [{ ...provBaru, last_latency_ms: 12 }, PROV_B],
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Uji latensi koneksi Provider Alpha',
+        }),
+      );
+    });
+    expect(
+      screen.getByTestId('provider-card-Provider Alpha').textContent,
+    ).toContain('Sehat');
+    expect(
+      screen.getByTestId('provider-card-Provider Alpha').textContent,
+    ).toContain('12 ms');
+    expect(screen.getByText(/SEHAT \(12 ms\)/)).toBeInTheDocument();
+    expect(screen.getByTestId('ringkasan-penyedia').textContent).toContain(
+      '1 / 2',
+    );
   });
 
   it('loadRules sukses sesudah toggle: hasil simulasi lama hilang, masukan bertahan, lari berjalan dibuang', async () => {
@@ -3876,7 +3916,9 @@ describe('PR #282 review 6451829319 — galat kuota tidak awet melewati buka ula
     await screen.findByText('Belum Ada Aturan Perutean Aktif');
 
     fireEvent.click(screen.getByRole('button', { name: 'Simulasi Perutean' }));
-    const laci = await screen.findByRole('dialog');
+    const laci = (await screen.findAllByRole('dialog')).find((d) =>
+      within(d).queryByText('-- Pilih Model --'),
+    )!;
     const pemicu = within(laci).getByText('-- Pilih Model --').closest('button');
     fireEvent.click(pemicu!);
     fireEvent.click(await screen.findByRole('option', { name: /gpt-5/ }));
@@ -9016,6 +9058,71 @@ describe('Blacksmith PR h-black01#1 ronde 5 — perutean, wisaya, hasil remount,
     ).toBe(true);
   });
 
+  it('ronde 13 temuan 7: hasil uji mendarat walau drawer B/tanpa drawer saat respons tiba', async () => {
+    for (const bukaBeta of [false, true]) {
+      mockTestModel.mockClear();
+      mockModels.mockImplementation(async (id: string) => ({
+        items: id === 'prov-a' ? [modelAlpha, modelAlpha2] : [],
+      }));
+      let selesaikanUji!: (v: unknown) => void;
+      let tolakUji!: (e: unknown) => void;
+      mockTestModel.mockImplementation(
+        () =>
+          new Promise((res, rej) => {
+            selesaikanUji = res as (v: unknown) => void;
+            tolakUji = rej;
+          }),
+      );
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const halaman = (
+        <QueryClientProvider client={queryClient}>
+          <Providers />
+        </QueryClientProvider>
+      );
+      const pertama = render(halaman);
+      await bukaDrawerPenyedia('Provider Alpha');
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Uji inferensi model model-alpha',
+        }),
+      );
+      expect(mockTestModel).toHaveBeenCalledTimes(1);
+      pertama.unmount();
+      mockListAll.mockResolvedValue({
+        items: [
+          { ...PROV_A, base_url: 'https://api-baru.example.com/v1' },
+          PROV_B,
+        ],
+      });
+      const kedua = render(halaman);
+      if (bukaBeta) {
+        await bukaDrawerPenyedia('Provider Beta');
+      } else {
+        await screen.findByRole('button', {
+          name: 'Kelola model dan akun penyedia Provider Alpha',
+        });
+      }
+      await act(async () => {
+        // Varian drawer B lewat jalur galat (catch).
+        if (bukaBeta) tolakUji(new Error('upstream menolak'));
+        else selesaikanUji({ status: 'healthy', latency_ms: 12 });
+      });
+      if (bukaBeta) {
+        expect(
+          screen.queryByText(/konfigurasi kini belum terverifikasi/),
+        ).toBeNull();
+      }
+      await bukaDrawerPenyedia('Provider Alpha');
+      expect(
+        await screen.findByText(/konfigurasi kini belum terverifikasi/),
+      ).toBeInTheDocument();
+      expect(mockTestModel).toHaveBeenCalledTimes(1);
+      kedua.unmount();
+    }
+  });
+
   it('temuan 5 sapuan: probe pool Egress tertahan, remount — panel historis + rekonsiliasi daftar halaman aktif', async () => {
     let selesaikanProbe!: (v: unknown) => void;
     mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
@@ -10536,5 +10643,158 @@ describe('Blacksmith PR h-black01#1 ronde 10 — hasil baru, invalidasi halaman,
         expect.anything(),
       ),
     );
+  });
+});
+
+
+// Blacksmith Homebody-z ronde 13 temuan 3, 4, 6.
+describe('Blacksmith ronde 13 — pool terhapus, perutean segar, kuota remount', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    mockEgressDelete.mockResolvedValue({});
+    mockModels.mockResolvedValue({ items: [] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockRoutingListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockSyncModels.mockResolvedValue({ count: 1 });
+  });
+  afterEach(async () => {
+    const { catatIdentitasSesi } = await import('../lib/identitasSesi');
+    catatIdentitasSesi(null);
+  });
+
+  it('temuan 3: DELETE pool melepas assignment kredensial + sesi OAuth tampil, GET lama sesudahnya tidak menghidupkan', async () => {
+    const cred = {
+      id: 'cred-r13', provider_id: 'prov-a', label: 'Kunci R13',
+      masked_hint: 'sk-…1111', enabled: true, is_primary: true, weight: 1,
+      egress_pool_id: 'pool-a',
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Credential;
+    const sesi = {
+      id: 'sesi-r13-pool', provider_id: 'prov-a', credential_id: 'cred-r13-oauth',
+      account_email: 'r13@example.com', client_id: 'c', redirect_uri: 'https://example.com/cb',
+      scopes: [], enabled: true, egress_pool_id: 'pool-a',
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as OAuthSession;
+    // GET rincian selalu mengembalikan assignment lama
+    // (bacaan pra-DELETE yang selesai sesudah DELETE).
+    mockCredentialsList.mockResolvedValue({ items: [cred] });
+    mockListOAuthSessions.mockResolvedValue({ items: [sesi] });
+    render(bungkus(<><Providers /><Egress /></>));
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Kelola model dan akun penyedia Provider Alpha',
+    }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    const pemilihJalur = () =>
+      screen.getAllByRole('button', { name: /Jalur Keluar \(Proksi\)/ });
+    await vi.waitFor(() => {
+      expect(pemilihJalur().length).toBeGreaterThanOrEqual(2);
+      for (const b of pemilihJalur()) {
+        expect(b.textContent).toContain('Pool Alpha');
+      }
+    });
+    mockEgressList.mockResolvedValue({ items: [] });
+    const hapus = screen.getAllByRole('button').find(
+      (b) => b.textContent?.trim() === 'Hapus',
+    )!;
+    await act(async () => { fireEvent.click(hapus); });
+    expect(mockEgressDelete).toHaveBeenCalledWith('pool-a');
+    await vi.waitFor(() => {
+      for (const b of pemilihJalur()) {
+        expect(b.textContent).not.toContain('Pool Alpha');
+      }
+    });
+    await act(async () => {});
+    for (const b of pemilihJalur()) {
+      expect(b.textContent).not.toContain('Pool Alpha');
+    }
+  });
+
+  it('temuan 4: sinkron model menyegarkan Perutean terbuka (daftar model dimuat ulang)', async () => {
+    const modelBaru = {
+      id: 'm-r13', model_id: 'model-r13-baru', display_name: 'Model R13',
+      capabilities: [], enabled: true, routing_priority: 0,
+      created_at: '', updated_at: '',
+      providers: [{ provider_id: 'prov-a', provider_name: 'Provider Alpha', display_name: 'Provider Alpha', upstream_model_name: 'model-r13-baru' }],
+    } as unknown as Model;
+    let tersinkron = false;
+    mockModelsListAll.mockImplementation(async () => ({ items: tersinkron ? [modelBaru] : [] }));
+    mockSyncModels.mockImplementation(async () => { tersinkron = true; return { count: 1 }; });
+    render(bungkus(<><Providers /><RoutingRules /></>));
+    await screen.findByText('Belum Ada Aturan Perutean Aktif');
+    const panggilanSebelum = mockModelsListAll.mock.calls.length;
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Kelola model dan akun penyedia Provider Alpha',
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: /Tarik Model Upstream/ }));
+    await vi.waitFor(() => expect(mockSyncModels).toHaveBeenCalledWith('prov-a'));
+    await vi.waitFor(() =>
+      expect(mockModelsListAll.mock.calls.length).toBeGreaterThan(panggilanSebelum),
+    );
+    // Model baru kini dikenal Perutean: buka simulasi, opsi ada.
+    fireEvent.click(screen.getByRole('button', { name: 'Simulasi Perutean' }));
+    const laci = (await screen.findAllByRole('dialog')).find((d) => within(d).queryByText('-- Pilih Model --'))!;
+    const pemicu = within(laci).getByText('-- Pilih Model --').closest('button');
+    fireEvent.click(pemicu!);
+    expect(await screen.findByRole('option', { name: /model-r13-baru/ })).toBeInTheDocument();
+  });
+
+  it('temuan 6: penahanan kuota bertahan lintas remount penuh tab/halaman', async () => {
+    const sesi = {
+      id: 'sesi-r13-kuota', provider_id: 'prov-a', credential_id: 'cred-1',
+      account_email: 'kuota-r13@example.com', client_id: 'c',
+      redirect_uri: 'https://example.com/cb', scopes: [], enabled: true,
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as OAuthSession;
+    const penyelesai: Array<(v: KuotaSesi) => void> = [];
+    const oauthSessionQuota = vi.fn(
+      () => new Promise<KuotaSesi>((res) => { penyelesai.push(res); }),
+    );
+    const apiStub = {
+      auth: { me: vi.fn(async () => ({})) },
+      credentials: { setEgressPool: vi.fn(async () => ({})) },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota,
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+      },
+    } as unknown as typeof ApiClient;
+    const tab = (
+      <CredentialsTab
+        selectedProvider={PROV_A} credentials={[]} oauthSessions={[sesi]}
+        handleToggleKey={vi.fn()} handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)} api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />
+    );
+    const pertama = render(tab);
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Muat kuota akun kuota-r13@example.com (boleh dari cache)',
+    }));
+    expect(oauthSessionQuota).toHaveBeenCalledTimes(1);
+    pertama.unmount();
+    render(tab);
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Muat kuota akun kuota-r13@example.com (boleh dari cache)',
+    }));
+    await act(async () => {});
+    // Fetch kedua ditahan di belakang muat lama.
+    expect(oauthSessionQuota).toHaveBeenCalledTimes(1);
+    const kuotaOk = {
+      session_id: 'sesi-r13-kuota', account_email: 'kuota-r13@example.com',
+      status: 'ok', diambil_pada: new Date().toISOString(),
+      dari_cache: false, groups: [],
+    } as KuotaSesi;
+    await act(async () => { penyelesai[0](kuotaOk); });
+    await vi.waitFor(() => expect(oauthSessionQuota).toHaveBeenCalledTimes(2));
+    await act(async () => { penyelesai[1](kuotaOk); });
+    expect(await screen.findByText('Tidak ada grup kuota pada respons ini.')).toBeInTheDocument();
   });
 });

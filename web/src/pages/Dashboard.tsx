@@ -33,6 +33,10 @@ import { localeAktif } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { pesanGalatMentah } from '../utils/error';
+import {
+  statusKesehatanEfektif,
+  usePenandaKesehatanBelumTerverifikasi,
+} from '../lib/kesehatanPenyedia';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
 // bahasa mengubah banner yang sudah tampil; pesan backend mentah
@@ -698,7 +702,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // FE-14 (issue #49): upstream sehat hanya dihitung dari
   // penyedia yang AKTIF — penyedia nonaktif berriwayat sehat tidak
   // menaikkan hitungan "x/y upstream sehat".
-  const healthyProvidersCount = providers.filter((p) => p.enabled && p.last_health_status === 'healthy').length;
+  const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const healthyProvidersCount = providers.filter(
+    (p) => statusKesehatanEfektif(p, penandaKesehatan) === 'healthy',
+  ).length;
 
   // Butir 2: pembaca hanya memakai data jendela/metrik semasa.
   const summaryAktif = summary !== null && summaryWindow === timeWindow ? summary : null;
