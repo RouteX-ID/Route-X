@@ -19,7 +19,8 @@ import {
   ArrowDownNarrowWide,
   AlertTriangle,
 } from 'lucide-react';
-import { getRuleMode, adalahDeskripsiAutoModelOnly } from './types';
+import { getRuleMode, adalahDeskripsiAutoModelOnly, daftarPenyediaTerhapusDeskripsi } from './types';
+import { identitasSesiKini } from '../../lib/identitasSesi';
 import { parsePipeline, parsePipelineDariTag, LABEL_STRATEGI } from '../../lib/rulePipeline';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
@@ -94,6 +95,15 @@ export const RuleCard: React.FC<RuleCardProps> = ({
         cleanCustomDesc,
         matchedModel?.model_id,
         providers.find((prov) => prov.id === rp.provider_id)?.name,
+      ),
+    ) ||
+    // Ronde 15 temuan 9: deskripsi otomatis penyedia
+    // terhapus disembunyikan kartu seperti drawer.
+    daftarPenyediaTerhapusDeskripsi(identitasSesiKini()).some((entri) =>
+      adalahDeskripsiAutoModelOnly(
+        cleanCustomDesc,
+        matchedModel?.model_id,
+        entri.nama,
       ),
     ) ||
     cleanCustomDesc.startsWith('Smart Tiered Cascade:') ||

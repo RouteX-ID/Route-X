@@ -650,7 +650,7 @@ describe('PR #282 review 6443068612 — uji model + probe provider pending per I
     expect(probeB).toBeDisabled();
 
     await act(async () => {
-      tunda.selesaikan('prov-b', { status: 'healthy', latency_ms: 12 });
+      tunda.selesaikan('prov-b', { status: 'unhealthy', latency_ms: 12 });
     });
     expect(probeB).not.toBeDisabled();
   });

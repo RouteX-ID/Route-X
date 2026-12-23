@@ -36,6 +36,7 @@ import { pesanGalatMentah } from '../utils/error';
 import {
   statusKesehatanEfektif,
   usePenandaKesehatanBelumTerverifikasi,
+  usePengukuranKesehatan,
 } from '../lib/kesehatanPenyedia';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
@@ -703,8 +704,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // penyedia yang AKTIF — penyedia nonaktif berriwayat sehat tidak
   // menaikkan hitungan "x/y upstream sehat".
   const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const pengukuranKesehatan = usePengukuranKesehatan();
   const healthyProvidersCount = providers.filter(
-    (p) => statusKesehatanEfektif(p, penandaKesehatan) === 'healthy',
+    (p) => statusKesehatanEfektif(p, penandaKesehatan, pengukuranKesehatan) === 'healthy',
   ).length;
 
   // Butir 2: pembaca hanya memakai data jendela/metrik semasa.

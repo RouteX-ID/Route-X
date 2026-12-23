@@ -125,7 +125,7 @@ const endpointCocokPreset = (baseUrl: string, presetUrl: string): boolean => {
     .map((bagian) => bagian.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     // Segmen pengganti wajib ID konkret: tidak kosong,
     // bukan placeholder mentah/encoded yang belum diisi.
-    .join('(?![^/]*(?:\\{|%7B))[^/]+');
+    .join('(?![^/]*(?:\\{|%7B|%20|%2F))[^/]+');
   return new RegExp(`^${pola}$`, 'i').test(aktual);
 };
 
@@ -296,6 +296,28 @@ export function galatUrlDasar(baseUrlMentah: string): GalatProviderBaru | null {
   // endpoint sah.
   if (/\{[^}]+\}|%7B[^%]+%7D/i.test(baseUrl)) {
     return buatGalat('base_url', 'penyedia.urlDasarTidakValid', { url: baseUrl });
+  }
+  // Ronde 15 temuan 8: jalur template Cloudflare wajib
+  // account ID segmen konkret (tidak kosong/spasi/
+  // pemisah terenkode).
+  if (
+    parsed.hostname.toLowerCase() === 'api.cloudflare.com' &&
+    parsed.pathname.includes('/accounts/')
+  ) {
+    const segmen = parsed.pathname.split('/');
+    const idx = segmen.indexOf('accounts');
+    const idSegmen = segmen[idx + 1] ?? '';
+    let idTerurai = '';
+    try {
+      idTerurai = decodeURIComponent(idSegmen);
+    } catch {
+      idTerurai = '';
+    }
+    if (!idTerurai.trim() || idTerurai.includes('/')) {
+      return buatGalat('base_url', 'penyedia.urlDasarTidakValid', {
+        url: baseUrl,
+      });
+    }
   }
   return null;
 }

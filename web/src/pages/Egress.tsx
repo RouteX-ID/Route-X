@@ -11,6 +11,7 @@ import { useToast } from '../context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { QueryError } from '../components/common/QueryError';
 import { keadaanMuat } from '../lib/keadaanMuat';
+import { catatPerubahanDefinisiPool } from '../lib/kesehatanPenyedia';
 import {
   EgressProbeFeedback,
   EgressPoolCard,
@@ -863,7 +864,10 @@ const IsiEgress: React.FC = () => {
   usePenerimaMutasiHalaman(
     'egress',
     (poolBerubahId, termasukPenyedia, idTerhapus) => {
-      if (poolBerubahId) tandaiProbeFeedbackHistoris(poolBerubahId);
+      if (poolBerubahId) {
+        tandaiProbeFeedbackHistoris(poolBerubahId);
+        catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+      }
       segarkanKueriEgress(termasukPenyedia, poolBerubahId, idTerhapus);
       void loadPools();
     },
@@ -885,7 +889,10 @@ const IsiEgress: React.FC = () => {
       penerima(poolBerubahId, termasukPenyedia, idTerhapus);
       return;
     }
-    if (poolBerubahId) tandaiProbeFeedbackHistoris(poolBerubahId);
+    if (poolBerubahId) {
+      tandaiProbeFeedbackHistoris(poolBerubahId);
+      catatPerubahanDefinisiPool(identitasSesiKini(), poolBerubahId);
+    }
     segarkanKueriEgress(termasukPenyedia, poolBerubahId, idTerhapus);
     void loadPools();
   };

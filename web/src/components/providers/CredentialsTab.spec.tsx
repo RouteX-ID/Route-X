@@ -965,3 +965,61 @@ describe('CredentialsTab — Gemini biasa bawaan API key (ronde 14)', () => {
     ).toBeInTheDocument();
   });
 });
+
+// Blacksmith Homebody-z ronde 15 temuan 2+3.
+describe('CredentialsTab — tab OAuth Gemini + nama tampilan (ronde 15)', () => {
+  const buatApi = () => ({
+    credentials: {
+      setEgressPool: vi.fn(async () => ({})),
+      create: vi.fn(async () => ({})),
+    },
+    providers: {
+      setCredentialStrategy: vi.fn(async () => ({})),
+      refreshOAuth: vi.fn(async () => ({})),
+      oauthSessionQuota: vi.fn(async () => ({})),
+      toggleOAuthSession: vi.fn(async () => ({})),
+      deleteOAuthSession: vi.fn(async () => ({})),
+      oauthExchange: vi.fn(async () => ({ account_email: 'a@example.com' })),
+    },
+  }) as unknown as typeof ApiClient;
+  const gemini = {
+    ...PROVIDER, id: 'prov-gemini-r15', name: 'google-gemini',
+    display_name: 'Gemini migrasi Antigravity', kind: 'google',
+    base_url: 'https://generativelanguage.googleapis.com',
+  } as unknown as Provider;
+  const renderTab = (api: typeof ApiClient) =>
+    render(
+      <CredentialsTab
+        selectedProvider={gemini}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={api}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  it('nama tampilan Antigravity tidak memaksa OAuth; tab OAuth mengirim oauthExchange', async () => {
+    const api = buatApi();
+    renderTab(api);
+    // Bawaan API key walau display_name menyebut Antigravity.
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Masuk OAuth/ }));
+    const input = screen.getByLabelText('Salin URL redirect atau kode otorisasi');
+    fireEvent.change(input, {
+      target: { value: 'http://localhost:4567/?code=4/0A-r15' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Verifikasi & Hubungkan Akun/ }));
+    await waitFor(() =>
+      expect(api.providers.oauthExchange).toHaveBeenCalledWith(
+        'prov-gemini-r15',
+        expect.objectContaining({ code: expect.stringContaining('4/0A-r15') }),
+      ),
+    );
+    expect(api.credentials.create).not.toHaveBeenCalled();
+  });
+});

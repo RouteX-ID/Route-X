@@ -578,7 +578,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           selagi draf kotor tidak menyembunyikan formulir;
           klasifikasi baru berlaku sesudah simpan/batal
           (formKotor kembali false). */}
-      {(isManualProvider || formKotor) && (
+      {(isManualProvider ||
+        formKotor ||
+        // Ronde 15 temuan 7: URL preset lama berhostname
+        // kapital perlu form koreksi walau bersih.
+        /https?:\/\/[^/]*[A-Z]/.test(selectedProvider?.base_url ?? '')) && (
         <form noValidate onSubmit={handleSaveConfig} className="space-y-3">
           {/* Ronde 11 temuan 8: kontrol pembentuk payload
               beku selama simpan instance ini — koreksi

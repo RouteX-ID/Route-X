@@ -354,7 +354,10 @@ export function useSubmitProviderBaru({
   // isian create_new), bukan preset/nama tampilan.
   const bolehOAuthGoogle = mendukungGoogleOAuth(
     targetPoolSocket?.kind ?? newProv.kind,
-    urlSocket,
+    // Ronde 15 temuan 7: create_new dinilai dari URL
+    // ternormalisasi yang akan disimpan; existing dari
+    // URL tersimpan apa adanya.
+    targetPoolSocket ? urlSocket : normalisasiHostUrl(urlSocket),
   );
   const identitasSocket = JSON.stringify([
     modalMode,

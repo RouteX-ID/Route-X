@@ -66,11 +66,15 @@ import {
 import { labelKesehatan } from '../lib/labelStatus';
 import {
   bersihkanPenandaKesehatan,
+  catatPengukuranKesehatan,
   catatPerubahanKonfigurasiKesehatan,
+  catatSidikKesehatanAwal,
   generasiKesehatan,
   statusKesehatanEfektif,
   tandaiKesehatanBelumTerverifikasi,
   usePenandaKesehatanBelumTerverifikasi,
+  usePengukuranKesehatan,
+  versiPoolKesehatan,
 } from '../lib/kesehatanPenyedia';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -931,6 +935,13 @@ const IsiProviders: React.FC = () => {
         // sebelum pengamatan pertama): uji yang dimulai sesudah
         // mutasi mengasumsikan nilai lokal, bukan nilai server
         // yang baru terbaca ini.
+        catatSidikKesehatanAwal(identitasSesiKini(), p.id, {
+          base_url: komponen.base_url,
+          kind: komponen.kind,
+          egress_pool_id: komponen.egress_pool_id,
+          credential_strategy: komponen.credential_strategy,
+          system_as_user: komponen.system_as_user,
+        });
         if (catatSidik(p.id, komponen) || overlayBerbedaDiterima) {
           invalidasiHasilUjiProvider(p.id);
         }
@@ -1391,6 +1402,10 @@ const IsiProviders: React.FC = () => {
     // berlabel konfigurasi lama — bukan dibuang senyap dan bukan
     // bukti konfigurasi kini.
     const generasiProbe = generasiKesehatan(sesiAsalProbe, prov.id);
+    const versiPoolProbe = versiPoolKesehatan(
+      sesiAsalProbe,
+      prov.egress_pool_id,
+    );
     try {
       const res = await api.providers.probe(prov.id);
       // Ronde 6 temuan 5: hasil sesi lama tidak
@@ -1408,7 +1423,9 @@ const IsiProviders: React.FC = () => {
       // kini sah membersihkan penanda. Remount saja
       // (konfigurasi sama) tidak memasang/membersihkan.
       const generasiBerubah =
-        generasiKesehatan(sesiAsalProbe, prov.id) !== generasiProbe;
+        generasiKesehatan(sesiAsalProbe, prov.id) !== generasiProbe ||
+        versiPoolKesehatan(sesiAsalProbe, prov.egress_pool_id) !==
+          versiPoolProbe;
       if (generasiBerubah) {
         tandaiKesehatanBelumTerverifikasi(sesiAsalProbe, prov.id);
       }
@@ -1445,11 +1462,19 @@ const IsiProviders: React.FC = () => {
       if (
         !generasiBerubah &&
         generasiKesehatan(sesiAsalProbe, prov.id) === generasiProbe &&
+        versiPoolKesehatan(sesiAsalProbe, prov.egress_pool_id) ===
+          versiPoolProbe &&
         (res.status === 'healthy' ||
           res.status === 'degraded' ||
           res.status === 'unhealthy')
       ) {
-        bersihkanPenandaKesehatan(sesiAsalProbe, prov.id);
+        // Ronde 15 temuan 1: overlay pengukuran bersama —
+        // GET rekonsiliasi gagal/masih lama tidak
+        // menghidupkan kesehatan lama di konsumen mana pun.
+        catatPengukuranKesehatan(sesiAsalProbe, prov.id, {
+          status: res.status,
+          latencyMs: res.latency_ms,
+        });
       }
     } catch (err: unknown) {
       if (identitasSesiKini() !== sesiAsalProbe) return;
@@ -1966,12 +1991,13 @@ const IsiProviders: React.FC = () => {
   // AKTIF — selaras Dasbor; penyedia nonaktif tidak ikut pembilang
   // maupun penyebut.
   const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const pengukuranKesehatan = usePengukuranKesehatan();
   const healthyCount = useMemo(
     () =>
       providers.filter(
-        (p) => statusKesehatanEfektif(p, penandaKesehatan) === 'healthy',
+        (p) => statusKesehatanEfektif(p, penandaKesehatan, pengukuranKesehatan) === 'healthy',
       ).length,
-    [providers, penandaKesehatan],
+    [providers, penandaKesehatan, pengukuranKesehatan],
   );
   const jumlahProviderAktif = useMemo(
     () => providers.filter((p) => p.enabled).length,

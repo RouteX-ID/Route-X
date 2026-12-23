@@ -4,7 +4,10 @@ import {
   identitasSesiKini,
 } from './identitasSesi';
 import { versiPermintaanDaftarProviderKini } from './daftarProvider';
-import { catatPerubahanKonfigurasiKesehatan } from './kesehatanPenyedia';
+import {
+  catatPerubahanKonfigurasiKesehatan,
+  umumkanFieldPengukuranKesehatan,
+} from './kesehatanPenyedia';
 import type {
   FieldProviderTermutasi,
   ModelTestResult,
@@ -241,15 +244,7 @@ export function umumkanKonfigurasiAktif(
   // terkonfirmasi menandai kesehatan belum terverifikasi
   // di registri modul walau tanpa penerima aktif.
   // Nama tampilan/prioritas/bobot tidak memengaruhi.
-  if (
-    field.base_url !== undefined ||
-    field.kind !== undefined ||
-    field.egress_pool_id !== undefined ||
-    field.credential_strategy !== undefined ||
-    field.system_as_user !== undefined
-  ) {
-    catatPerubahanKonfigurasiKesehatan(sesiAsal, providerId);
-  }
+  umumkanFieldPengukuranKesehatan(sesiAsal, providerId, field);
   catatOverlayKonfigurasi(sesiAsal, providerId, field, versiMutasi);
   penerimaKonfigurasiAktif(sesiAsal)?.catatKonfigurasi(
     providerId,

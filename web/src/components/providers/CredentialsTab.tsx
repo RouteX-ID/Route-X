@@ -688,7 +688,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // (PUT berjalan) dilacak per ID — tombol Siaga/Aktifkan sesi itu
   // nonaktif selama pending, toggle sesi lain tidak
   // mengaktifkannya lagi.
-  const togglingSession = usePendingPerId();
+  const togglingSession = usePendingPerId('toggleSesiOAuth');
   // B-1072 (Putaran #20 K-02): sesi OAuth yang sedang dihapus —
   // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
   // render ulang; state-nya menonaktifkan tombol Hapus sesi.
@@ -884,8 +884,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // Hanya Antigravity aktual yang bawaan OAuth; Gemini
   // biasa (console_token) bawaan API key, OAuth hanya
   // bila operator memilihnya.
+  // Ronde 15 temuan 3: klasifikasi autentikasi dari
+  // endpoint aktual, bukan nama tampilan/preset merek.
   const isAntigravity =
-    bolehOAuthGoogle && matchedPreset?.id === 'antigravity';
+    bolehOAuthGoogle &&
+    (() => {
+      try {
+        return (
+          new URL(selectedProvider?.base_url ?? '').hostname.toLowerCase() ===
+          'daily-cloudcode-pa.googleapis.com'
+        );
+      } catch {
+        return false;
+      }
+    })();
   const isCustomProvider = !matchedPreset;
   const metodeBerubah =
     isAddingKeyInline &&
@@ -2597,10 +2609,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           return {
             ...prev,
             [sessionId]: {
+              ...lama,
               memuat: false,
               data: snapshotUsable,
               percobaanGagal: data,
               providerId: provId,
+              egressPoolId: lama?.egressPoolId ?? null,
             },
           };
         }
@@ -3014,7 +3028,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           poolInlineDihapus={poolInlineDihapus}
           isCustomProvider={isCustomProvider}
           inlineAuthTab={inlineAuthTab}
-          setInlineAuthTab={setInlineAuthTab}
+          setInlineAuthTab={(tab) => {
+            setInlineAuthTab(tab);
+            // Ronde 15 temuan 2: metode aktif satu sumber
+            // kebenaran — tab OAuth pada target Google
+            // mengirim oauthExchange, tab API key tidak.
+            setModeDrafOAuth(tab === 'authlogin' && bolehOAuthGoogle);
+          }}
           handleCreateKey={handleCreateKey}
           labelTampil={labelTampil}
           setLabelEdit={setLabelEdit}

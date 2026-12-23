@@ -118,3 +118,14 @@ describe('ronde 14 — hostname Google + template Cloudflare', () => {
     expect(galatUrlDasar('https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1')).toBeNull();
   });
 });
+
+// Blacksmith ronde 15 temuan 8.
+describe('ronde 15 — segmen Cloudflare konkret', () => {
+  it('kosong/%20/%2F ditolak validasi + manual', () => {
+    for (const id of ['', '%20', '%2F']) {
+      const url = `https://api.cloudflare.com/client/v4/accounts/${id}/ai/v1`;
+      expect(galatUrlDasar(url)).not.toBeNull();
+    }
+    expect(galatUrlDasar('https://relay.example.com/client/v4/accounts//ai/v1')).toBeNull();
+  });
+});

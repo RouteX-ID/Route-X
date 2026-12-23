@@ -17,6 +17,8 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import {
   statusKesehatanEfektif,
   usePenandaKesehatanBelumTerverifikasi,
+  usePengukuranKesehatan,
+  latensiKesehatanEfektif,
 } from '../../lib/kesehatanPenyedia';
 
 export interface ProviderCardProps {
@@ -93,6 +95,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
 }) => {
   const { t, tJamak } = useBahasa();
   const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const pengukuranKesehatan = usePengukuranKesehatan();
   const pool = poolSummary || { credentials: [], oauthSessions: [] };
   const directCreds = (pool.credentials || []).filter(
     (c: Credential) =>
@@ -108,7 +111,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
   // terverifikasi menurunkan hasil probe konfigurasi
   // lama jadi neutral (latensi ikut tertahan gerbang
   // healthy/degraded di bawah).
-  const statusEfektif = statusKesehatanEfektif(p, penandaKesehatan);
+  const statusEfektif = statusKesehatanEfektif(p, penandaKesehatan, pengukuranKesehatan);
   const providerStatus: 'healthy' | 'degraded' | 'unhealthy' | 'disabled' | 'neutral' =
     statusEfektif === 'unknown' ? 'neutral' : statusEfektif;
 
@@ -175,8 +178,8 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 // Audit UI/UX Des 2026: latensi hanya untuk probe yang
                 // dijawab (sehat/terdegradasi); durasi probe gagal bukan
                 // latensi layanan ("Terganggu 0 ms" menyesatkan).
-                p.last_latency_ms != null && (providerStatus === 'healthy' || providerStatus === 'degraded')
-                  ? p.last_latency_ms
+                latensiKesehatanEfektif(p, pengukuranKesehatan) != null && (providerStatus === 'healthy' || providerStatus === 'degraded')
+                  ? latensiKesehatanEfektif(p, pengukuranKesehatan)
                   : undefined
               }
             />

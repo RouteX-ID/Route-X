@@ -83,7 +83,7 @@ const IsiRoutingRules: React.FC = () => {
   // B-984 + CodeRabbit PR #282: aturan yang sedang ditoggle
   // (PUT berjalan) dilacak per ID — switch kartu itu nonaktif
   // selama pending, toggle aturan lain tidak mengaktifkannya lagi.
-  const togglingRule = usePendingPerId();
+  const togglingRule = usePendingPerId('toggleAturan');
   // B-1072 (Putaran #20 K-02): aturan yang sedang dihapus — pola
   // B-1050: ref sinkron menahan klik kedua bahkan sebelum render
   // ulang (penjaga konfirmasi tunggal lokal dipertahankan).

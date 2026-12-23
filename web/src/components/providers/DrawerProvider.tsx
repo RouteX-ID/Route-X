@@ -23,6 +23,8 @@ import { segarkanRingkasanPool } from '../../lib/useDataProviders';
 import {
   statusKesehatanEfektif,
   usePenandaKesehatanBelumTerverifikasi,
+  usePengukuranKesehatan,
+  latensiKesehatanEfektif,
 } from '../../lib/kesehatanPenyedia';
 
 export interface DrawerProviderProps {
@@ -169,6 +171,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
 }) => {
   const { t } = useBahasa();
   const penandaKesehatan = usePenandaKesehatanBelumTerverifikasi();
+  const pengukuranKesehatan = usePengukuranKesehatan();
 
   return (
     <>
@@ -268,6 +271,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                 const statusEfektif = statusKesehatanEfektif(
                   selectedProvider,
                   penandaKesehatan,
+                  pengukuranKesehatan,
                 );
                 const s = statusEfektif === 'disabled'
                   ? { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('disabled').toUpperCase() }
@@ -275,7 +279,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                     ? {
                         kelas: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
                         titik: 'bg-emerald-400 animate-pulse',
-                        teks: `${labelKesehatan('healthy').toUpperCase()}${selectedProvider.last_latency_ms != null ? ` (${selectedProvider.last_latency_ms} ms)` : ''}`,
+                        teks: `${labelKesehatan('healthy').toUpperCase()}${latensiKesehatanEfektif(selectedProvider, pengukuranKesehatan) != null ? ` (${latensiKesehatanEfektif(selectedProvider, pengukuranKesehatan)} ms)` : ''}`,
                       }
                     : statusEfektif === 'degraded'
                       ? { kelas: 'bg-amber-500/10 text-amber-400 border-amber-500/20', titik: 'bg-amber-400', teks: labelKesehatan('degraded').toUpperCase() }
