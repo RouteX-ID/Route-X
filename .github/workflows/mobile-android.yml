@@ -1,0 +1,103 @@
+# Workflow CI Android Route-X Mobile:
+# Memakai saklar runner CI_RUNNER yang sama dengan ci.yml (bawaan profil
+# Namespace `namespace-profile-routex`), menyiapkan Android SDK API 35 secara
+# mandiri bila belum terpasang di runner, menjalankan unit test JVM, meng-compile
+# APK debug & release (R8), membuat checksum SHA-256, dan mengunggah artefak APK.
+name: Mobile Android
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-android.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  android:
+    name: android — unit test & build APK (debug + release)
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Siapkan JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Siapkan Gradle 8.8
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '8.8'
+
+      - name: Pastikan Android SDK API 35 tersedia (kompatibel Namespace)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-$HOME/android-sdk}"
+          SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -x "${SDKMANAGER}" ]; then
+            echo "Android cmdline-tools belum ada di runner; mengunduh resmi dari dl.google.com..."
+            mkdir -p "${SDK_DIR}/cmdline-tools"
+            TMP_ZIP="$(mktemp /tmp/android-cmdline-tools-XXXXXX.zip)"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "${TMP_ZIP}"
+            TMP_UNZIP="$(mktemp -d /tmp/android-cmdline-extract-XXXXXX)"
+            unzip -q "${TMP_ZIP}" -d "${TMP_UNZIP}"
+            rm -rf "${SDK_DIR}/cmdline-tools/latest"
+            mv "${TMP_UNZIP}/cmdline-tools" "${SDK_DIR}/cmdline-tools/latest"
+            rm -rf "${TMP_ZIP}" "${TMP_UNZIP}"
+          fi
+
+          echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
+          echo "${SDK_DIR}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
+
+          yes | "${SDKMANAGER}" --sdk_root="${SDK_DIR}" --licenses > /dev/null || true
+          "${SDKMANAGER}" --sdk_root="${SDK_DIR}" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Jalankan unit test & kompilasi APK
+        run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
+
+      - name: Siapkan artefak APK & checksum SHA-256
+        run: |
+          mkdir -p dist-apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/routex-mobile-debug.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk dist-apk/routex-mobile-release-unsigned.apk
+          (cd dist-apk && sha256sum routex-mobile-debug.apk > routex-mobile-debug.apk.sha256)
+          (cd dist-apk && sha256sum routex-mobile-release-unsigned.apk > routex-mobile-release-unsigned.apk.sha256)
+          ls -lh dist-apk
+
+      - name: Unggah artefak APK (Debug & Release + SHA-256)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: routex-android-apk
+          path: mobile/dist-apk/*
+          retention-days: 30
+
+      - name: Unggah laporan JUnit Android
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: routex-android-junit
+          path: mobile/app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 14
