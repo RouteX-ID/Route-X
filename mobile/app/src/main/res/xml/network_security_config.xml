@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Route-X adalah gateway self-hosted yang sering dioperasikan di HTTPS publik
+  maupun jaringan lokal / Tailscale / emulator (http://10.0.2.2:8080).
+  Konfigurasi ini mengizinkan koneksi HTTP terarah saat operator memilih alamat
+  self-hosted privat, sambil tetap memprioritaskan TLS sistem untuk HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

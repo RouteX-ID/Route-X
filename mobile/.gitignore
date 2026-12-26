@@ -1,0 +1,20 @@
+# Artefak build Gradle & Android — tidak pernah masuk repo
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+.cxx/
+.kotlin/
+
+# Berkas penandatanganan rilis — rahasia lokal, dilarang di-commit
+*.keystore
+*.jks
+*.p12
+keystore.properties
+
+# Hasil kompilasi APK/AAB lokal
+*.apk
+*.aab

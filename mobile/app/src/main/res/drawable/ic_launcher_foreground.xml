@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Jalur routing diagonal bergaya X minimalis Route-X -->
+    <path
+        android:strokeColor="#0070E0"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M34,34 L74,74" />
+    <path
+        android:strokeColor="#5BACE6"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M74,34 L34,74" />
+    <!-- Simpul penyedia sehat -->
+    <path
+        android:fillColor="#3ECF8E"
+        android:pathData="M74,28 a6,6 0 1,0 0,12 a6,6 0 1,0 0,-12z" />
+    <path
+        android:fillColor="#ECECEC"
+        android:pathData="M54,49 a5,5 0 1,0 0,10 a5,5 0 1,0 0,-10z" />
+</vector>
